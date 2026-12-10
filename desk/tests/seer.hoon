@@ -166,6 +166,13 @@
   ^-  agent:gall
   =/  later  ~(. seer-agent %*(. bol now now))
   +:(on-load:later on-save:core)
+::  +when: the same agent at time .now, as a timer's wake finds it: no
+::  reload, so nothing overdue is settled first
+::
+++  when
+  |=  [core=agent:gall now=@da]
+  ^-  agent:gall
+  ~(. core %*(. bol now now))
 ++  take-clay
   |=  [core=agent:gall id=@tas generation=@ud content=@t]
   ^-  agent:gall
@@ -2005,7 +2012,8 @@
   =^  ignored  core
     (arvo core (login-wire %login-codex %usercode 1) (finished 200 ~ '{"device_auth_id":"dev-1","user_code":"ABCD-EFGH","interval":5}'))
   =^  polling  core  (arvo core (poll-wire %login-codex 1) wake)
-  =^  expired-cards  core  (arvo core (deadline-wire %login %login-codex 1) wake)
+  =^  expired-cards  core
+    (arvo (when core (add fixed-now login-window:oa)) (deadline-wire %login %login-codex 1) wake)
   =/  expired  (~(got by (peek-logins core)) %login-codex)
   =^  late  core
     (arvo core (login-wire %login-codex %poll 1) (finished 200 ~ '{"authorization_code":"code-1","code_verifier":"ver-1"}'))
@@ -2032,6 +2040,29 @@
     (expect-eq !>(~[(login-wire %login-codex %usercode 2)]) !>((cancels cancel-cards)))
     (expect-eq !>(~) !>((peek-logins core)))
     (expect-eq !>(~) !>((peek-accounts core)))
+  ==
+::
+::  a sign-in under an id the last one used starts at attempt 1 again,
+::  so the earlier sign-in's deadline timer names it too. that wake
+::  leaves it working; its own deadline expires it
+::
+++  test-earlier-sign-in-timer-spares-the-next
+  ^-  tang
+  =/  core  (do ag [%request-login %login-codex %codex])
+  =/  first  (need deadline:(~(got by (peek-logins core)) %login-codex))
+  =.  core  (do core [%cancel-login %login-codex])
+  =.  core  (at-time core (add fixed-now ~m10))
+  =.  core  (do core [%request-login %login-codex %codex])
+  =/  second  (~(got by (peek-logins core)) %login-codex)
+  =^  ignored  core  (arvo (when core first) (deadline-wire %login %login-codex 1) wake)
+  =/  spared  (~(got by (peek-logins core)) %login-codex)
+  =^  ignored  core
+    (arvo (when core (need deadline.second)) (deadline-wire %login %login-codex 1) wake)
+  =/  expired  (~(got by (peek-logins core)) %login-codex)
+  ;:  weld
+    (expect-eq !>(1) !>(attempt.second))
+    (expect-eq !>(%working) !>(status.spared))
+    (expect-eq !>([%failed 'expired']) !>([status message]:expired))
   ==
 ::
 ::  Claude sign-in is the paste-back flow: the ship holds the verifier and

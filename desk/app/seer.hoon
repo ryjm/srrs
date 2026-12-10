@@ -5066,6 +5066,11 @@
     =/  found  (~(get by logins.state) id)
     ?~  found  [~ state]
     ?.  ?&(?=(?(%working %challenge) status.u.found) =(attempt attempt.u.found))  [~ state]
+    ::  a new sign-in under this id restarts the attempts, so the timer
+    ::  of an earlier one can name this attempt; only this sign-in's own
+    ::  deadline expires it
+    ::
+    ?.  ?&(?=(^ deadline.u.found) (gte now.bol u.deadline.u.found))  [~ state]
     (system-command [%fail-login id attempt %expired])
   ==
 ::
