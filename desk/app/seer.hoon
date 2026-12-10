@@ -246,8 +246,10 @@
     ^-  (quip card _this)
     =^  cards  state
       ?+  path  (on-watch:def path)
-        [%seertile *]                (peer-seertile:sc t.path)
-        [%seer-primary *]            [~ state]
+        ::  local feeds: /seer-primary carries every library delta and
+        ::  /seertile the due count, so no other ship may watch them
+        [%seertile *]                ?>(=(our.bol src.bol) (peer-seertile:sc t.path))
+        [%seer-primary *]            ?>(=(our.bol src.bol) [~ state])
         ::  Eyre watches for its response as the request's identity, a
         ::  guest's included; no other watcher may read a response
         [%http-response @ ~]         ?>((from-eyre bol i.t.path) [~ state])

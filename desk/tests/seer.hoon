@@ -777,6 +777,30 @@
     (expect-fail (watch elsewhere))
   ==
 ::
+::  /seer-primary carries every library delta and /seertile the due
+::  count: this ship, and its own browser through eyre, may watch them;
+::  another ship or a guest is refused before it is added, while a
+::  shared stack stays open to any ship
+::
+++  test-local-feeds-are-owner-only
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack one' ~])
+  =/  watch
+    |=  [=bowl:gall =path]
+    |.((on-watch:(agent-via core bowl) path))
+  =/  stranger=bowl:gall  %*(. bol src ~nec, sap ~)
+  =/  guest=bowl:gall  (eyre-bowl guest-id 'blob')
+  ;:  weld
+    (expect-success (watch bol /seer-primary))
+    (expect-success (watch bol /seertile))
+    (expect-success (watch (eyre-bowl ~zod 'blob') /seer-primary))
+    (expect-fail (watch stranger /seer-primary))
+    (expect-fail (watch stranger /seertile))
+    (expect-fail (watch guest /seer-primary))
+    (expect-fail (watch guest /seertile))
+    (expect-success (watch stranger /stack/s1))
+  ==
+::
 ::  all blobs together stay within +rwkv-store-cap: an upload past it is
 ::  refused and not stored; one that lands exactly on it is stored, and
 ::  bytes already stored do not count twice
