@@ -869,10 +869,11 @@
   ::
   ++  update-review
     ^+  this
-    =/  del  [%update-review (silt all-reviews)]
+    =/  reviews  all-reviews
+    =/  del  [%update-review (silt reviews)]
     %-  emil
     :~  [%give %fact ~[/seer-primary] %seer-primary-delta !>(del)]
-        [%give %fact ~[/seertile] %json !>(make-tile-json)]
+        [%give %fact ~[/seertile] %json !>((make-tile-json reviews))]
     ==
   --
 ++  poke-sign-arvo
@@ -1653,13 +1654,14 @@
       ?:  =(%no-change reason.receipt)  `'No change was needed.'
       notice
     `(operation-outcome receipt)
-  =/  payload  (render-action-page page notice)
+  =/  reviews  all-reviews
+  =/  payload  (render-action-page page notice reviews)
   ::  a refused conditional answer is a 409; its receipt says why
   ::
   =?  status-code.response-header.payload
       ?&(?=(^ answer-fence) =(%conflict status.receipt))
     409
-  :_  (stamp-shown page)
+  :_  (stamp-shown page reviews)
   %+  weld  cards.u.ran
   (give-simple-payload:app eyre-id payload)
 ::
@@ -1713,9 +1715,9 @@
   payload(status-code.response-header status)
 ::
 ++  render-action-page
-  |=  [page=page:index notice=(unit @t)]
+  |=  [page=page:index notice=(unit @t) reviews=(list review)]
   ^-  simple-payload:http
-  =/  payload  (render-page page notice)
+  =/  payload  (render-page page notice reviews)
   =.  headers.response-header.payload
     :-  ['HX-Push-Url' (page-url page)]
     headers.response-header.payload
@@ -1742,18 +1744,19 @@
 ++  respond-page
   |=  [eyre-id=@ta page=page:index notice=(unit @t)]
   ^-  (quip card _state)
-  :_  (stamp-shown page)
+  =/  reviews  all-reviews
+  :_  (stamp-shown page reviews)
   %+  give-simple-payload:app  eyre-id
-  (render-page page notice)
+  (render-page page notice reviews)
 ::
 ::  +stamp-shown: record when the review page first shows its head card,
 ::  so the answer can log shown-at. A reload keeps the first stamp.
+::  .reviews is the queue the page rendered.
 ::
 ++  stamp-shown
-  |=  page=page:index
+  |=  [page=page:index reviews=(list review)]
   ^+  state
   ?.  ?=(%review -.page)  state
-  =/  reviews  all-reviews
   ?~  reviews  state
   =/  key=card-key  i.reviews
   ?:  (~(has by pending-show.state) key)  state
@@ -1781,7 +1784,7 @@
   [(give-simple-payload:app eyre-id payload) state]
 ::
 ++  render-page
-  |=  [page=page:index notice=(unit @t)]
+  |=  [page=page:index notice=(unit @t) reviews=(list review)]
   ^-  simple-payload:http
   =/  picker=(unit picker-data:index)
     ?.  ?=(%stack-browse -.page)  ~
@@ -1798,7 +1801,6 @@
     ==
   =/  desks=(list @tas)
     ?:(?=(?(%stack %stack-browse) -.page) clay-desks ~)
-  =/  reviews  all-reviews
   %-  manx-response:gen
   =/  stale=(map @tas ?(%stale %gone))
     ?.  ?=(?(%stack %stack-browse) -.page)  ~
@@ -5400,7 +5402,7 @@
   |=  wir=wire
   ^-  (quip card _state)
   :_  state
-  [%give %fact ~[/seertile] %json !>(make-tile-json)]~
+  [%give %fact ~[/seertile] %json !>((make-tile-json all-reviews))]~
 ::
 ++  peer-seer-primary
   |=  wir=wire
@@ -5541,9 +5543,10 @@
   ==
 ::
 ++  make-tile-json
+  |=  reviews=(list review)
   ^-  json
   %-  pairs:enjs:format
-  :~  review+(numb:enjs:format (lent all-reviews))
+  :~  review+(numb:enjs:format (lent reviews))
   ==
 ::
 ++  create-item
@@ -5562,7 +5565,7 @@
 ::
 ++  all-reviews
   ^-  (list review)
-  =/  r  live-predictions
+  =/  r  (live-predictions |.((live-head live-revlog)))
   ?~  r  sm2-reviews
   (rwkv-queue rwkv.state u.r all-cards sm2-reviews)
 ::
@@ -5605,17 +5608,19 @@
 ::
 ::  +live-predictions: the stored scores while rwkv is on and they are
 ::  fresh: made by the configured artifact less than +rwkv-max-age ago,
-::  from the replay input +live-head names now. the queue and the
-::  /x/rwkv scry both read freshness here.
+::  from the replay input .top names now. the queue and the /x/rwkv
+::  scry both read freshness here. .top runs only when every cheaper
+::  check passes, since it replays the whole review log.
 ::
 ++  live-predictions
+  |=  top=(trap (unit @ud))
   ^-  (unit (map card-key @rd))
   =/  pred  predictions.state
   ?~  pred  ~
   ?.  ?&  enabled.rwkv.state
           =(`artifact.u.pred artifact-hash.rwkv.state)
           (lth now.bol (add computed-at.u.pred rwkv-max-age))
-          =(`head.u.pred (live-head live-revlog))
+          =(`head.u.pred $:top)
       ==
     ~
   `r.u.pred
@@ -5688,7 +5693,7 @@
       ['artifact_url' ?~(artifact-url.cfg ~ [%s u.artifact-url.cfg])]
       ['artifact_hash' ?~(artifact-hash.cfg ~ [%s (crip ((x-co:co 64) u.artifact-hash.cfg))])]
       ['head' ?~(top ~ (numb u.top))]
-      ['fresh' [%b ?=(^ live-predictions)]]
+      ['fresh' [%b ?=(^ (live-predictions |.(top)))]]
       ['idempotency_epoch' [%s (scot %da epoch.operating.state)]]
       ['now_ms' (time now.bol)]
       :-  'revlog'
