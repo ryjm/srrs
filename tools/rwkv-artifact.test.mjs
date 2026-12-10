@@ -235,6 +235,33 @@ test("real artifact: the worker engine posts what the page-thread engine would",
   assert.equal(bodies[1], bodies[0], "same head, artifact and scores");
 });
 
+test("real artifact: one worker serves a page's reviews, each posting what a fresh engine would", { skip }, async () => {
+  let workers = 0;
+  const engine = workerEngine(() => {
+    workers++;
+    return nodeWorker();
+  });
+  const kept = {};
+  try {
+    for (const n of [events.length - 2, events.length - 1, events.length]) {
+      const revlog = events.slice(0, n);
+      const at = revlog.at(-1).answered_at + MINUTE;
+      const page = await stubShip(revlog, revlog.at(-1).id, at);
+      const body = await run({ fetch: page.fetch, engine, base: "https://ship.example/" }, kept);
+      const fresh = await stubShip(revlog, revlog.at(-1).id, at);
+      assert.notEqual(body, null, `${n} answers`);
+      assert.equal(body, await run({ fetch: fresh.fetch, engine: wasmEngine, base: "https://ship.example/" }),
+        `${n} answers`);
+      if (n > events.length - 2) {
+        assert.deepEqual(page.gets, [["/~/scry/seer/rwkv.json", "same-origin"]], "a later run fetches only the config");
+      }
+    }
+    assert.equal(workers, 1);
+  } finally {
+    kept.engine?.close();
+  }
+});
+
 // 4,096 answers over 256 cards, one learning start each, a day apart.
 function largeRevlog() {
   const grades = ["again", "hard", "good", "easy"];
@@ -275,8 +302,10 @@ test("real artifact: a long replay in the worker leaves the page thread free", {
     if (!done) setTimeout(tick, 0);
   };
   setTimeout(tick, 0);
-  const rows = await engine.predict(input);
-  done = true;
+  const rows = await engine.predict(input).finally(() => {
+    done = true;
+    engine.close();
+  });
   console.log(`page thread: ${blocked.toFixed(0)} ms blocked inline; ` +
     `${ticks} timer ticks, longest gap ${longest.toFixed(1)} ms with the worker`);
   assert.deepEqual(rows, expected);
