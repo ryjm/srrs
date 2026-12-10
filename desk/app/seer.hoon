@@ -1956,14 +1956,6 @@
   ^-  @t
   (fall (~(get by fields) key) '')
 ::
-++  clean-body
-  |=  raw=@t
-  ^-  @t
-  =/  marker  (find ";>" (trip raw))
-  ?~  marker  raw
-  =/  start  (add 3 u.marker)
-  (cut 3 [start (met 3 raw)] raw)
-::
 ++  parse-clay-locator
   |=  raw=@t
   ^-  (unit [who=@p dek=@tas rest=path])
@@ -1987,6 +1979,32 @@
   ?~  parsed  ~
   ?:  =(our.bol who.u.parsed)  ~
   parsed
+::
+::  +fetch-shared: watch the file a foreign clay locator names on its
+::  publisher for .generation of source .id, fenced by a two-minute
+::  timer on the same generation
+::
+++  fetch-shared
+  |=  [id=@tas generation=@ud foreign=[who=@p dek=@tas rest=path]]
+  ^-  (quip card _state)
+  =.  outstanding-keens.state
+    (~(put by outstanding-keens.state) id [who.foreign [dek.foreign rest.foreign] now.bol])
+  :_  state
+  :~  :*  %pass
+          [%shared-fetch id (scot %ud generation) ~]
+          %agent
+          [who.foreign %seer]
+          %watch
+          [%shared-context %file dek.foreign rest.foreign]
+      ==
+      :*  %pass
+          [%shared-timeout id (scot %ud generation) ~]
+          %arvo
+          %b
+          %wait
+          (add now.bol ~m2)
+      ==
+  ==
 ::
 ::  +clay-file-text: read one clay file as text.
 ::
@@ -2093,13 +2111,6 @@
   =/  inlined=(unit @t)  (clay-collection-text base files)
   ?^  inlined  [u.inlined %full origin]
   [(clay-manifest-text raw files shown) %listing origin]
-::
-++  local-stack-title
-  |=  =stack
-  ^-  @t
-  ?.  ?=(%.y -.info.stack)
-    name.stack
-  title.p.info.stack
 ::
 ++  context-stack
   |=  [owner=@p stak=@tas]
@@ -2226,13 +2237,13 @@
   ?~  parent  base
   =/  detail
     ?:  =(%stack kind.key)
-      (pairs:enjs:format ~[['title' s+(local-stack-title u.parent)]])
+      (pairs:enjs:format ~[['title' s+(stack-title u.parent)]])
     =/  card  (~(get by items.u.parent) id.key)
     ?~  card  (pairs:enjs:format ~)
     %-  pairs:enjs:format
     :~  ['title' s+title.content.u.card]
-        ['front' ?:(content.fence s+(clean-body front.content.u.card) ~)]
-        ['back' ?:(content.fence s+(clean-body back.content.u.card) ~)]
+        ['front' ?:(content.fence s+(clean-body:effects front.content.u.card) ~)]
+        ['back' ?:(content.fence s+(clean-body:effects back.content.u.card) ~)]
     ==
   (merge-json:reader base detail)
 ::
@@ -2275,7 +2286,7 @@
     %+  sort
       %+  turn  ~(tap by stacks.state)
       |=  [id=@tas =stack]
-      =/  base  (overlap-score words (local-stack-title stack))
+      =/  base  (overlap-score words (stack-title stack))
       =/  cards
         %+  roll  ~(tap by items.stack)
         |=  [[name=@tas =item] acc=@ud]
@@ -2451,8 +2462,8 @@
       mode           mode.question
       objective      prompt.question
       title          title.question
-      front          (clean-body front.question)
-      back           (clean-body back.question)
+      front          (clean-body:effects front.question)
+      back           (clean-body:effects back.question)
       selections     (complete-selections [%stack owner.question stack.question `card.question] selections)
       max-bytes      max-bytes
       excerpt-bytes  excerpt-bytes
@@ -3294,25 +3305,7 @@
         ==
       =.  contexts.state  (~(put by contexts.state) id.act source(status %failed, error 'remote-file-required'))
       (fail-action %blocked %remote-file-required)
-    =.  outstanding-keens.state
-      %+  ~(put by outstanding-keens.state)  id.act
-      [who.u.foreign [dek.u.foreign rest.u.foreign] now.bol]
-    :_  state
-    :~  :*  %pass
-            [%shared-fetch id.act (scot %ud generation.source) ~]
-            %agent
-            [who.u.foreign %seer]
-            %watch
-            [%shared-context %file dek.u.foreign rest.u.foreign]
-        ==
-        :*  %pass
-            [%shared-timeout id.act (scot %ud generation.source) ~]
-            %arvo
-            %b
-            %wait
-            (add now.bol ~m2)
-        ==
-    ==
+    (fetch-shared id.act generation.source u.foreign)
       %set-context-egress
     =/  found  (~(get by contexts.state) id.act)
     ?~  found  [~ state]
@@ -3399,25 +3392,7 @@
       =.  updated-at.source  now.bol
       =.  contexts.state
         (~(put by contexts.state) id.act source)
-      =.  outstanding-keens.state
-        %+  ~(put by outstanding-keens.state)  id.act
-        [who.u.foreign [dek.u.foreign rest.u.foreign] now.bol]
-      :_  state
-      :~  :*  %pass
-              [%shared-fetch id.act (scot %ud generation.source) ~]
-              %agent
-              [who.u.foreign %seer]
-              %watch
-              [%shared-context %file dek.u.foreign rest.u.foreign]
-          ==
-          :*  %pass
-              [%shared-timeout id.act (scot %ud generation.source) ~]
-              %arvo
-              %b
-              %wait
-              (add now.bol ~m2)
-          ==
-      ==
+      (fetch-shared id.act generation.source u.foreign)
     =/  parsed  (parse-clay-locator locator.source)
     ?~  parsed  [~ state]
     =/  loaded=(each acquired-context tang)
@@ -3446,25 +3421,7 @@
     =/  foreign
       (foreign-clay-locator kind.source locator.source)
     ?~  foreign  [~ state]
-    =.  outstanding-keens.state
-      %+  ~(put by outstanding-keens.state)  id.act
-      [who.u.foreign [dek.u.foreign rest.u.foreign] now.bol]
-    :_  state
-    :~  :*  %pass
-            [%shared-fetch id.act (scot %ud generation.source) ~]
-            %agent
-            [who.u.foreign %seer]
-            %watch
-            [%shared-context %file dek.u.foreign rest.u.foreign]
-        ==
-        :*  %pass
-            [%shared-timeout id.act (scot %ud generation.source) ~]
-            %arvo
-            %b
-            %wait
-            (add now.bol ~m2)
-        ==
-    ==
+    (fetch-shared id.act generation.source u.foreign)
       %fetch-remote-manifest
     ?.  =(our.bol src.bol)  [~ state]
     (fetch-remote-manifest who.act)
@@ -5531,7 +5488,7 @@
       rev
       (bind found |=(=stack (~(get by items.stack) item.rev)))
       (~(get by versions.operating.state) [%card who.rev stack.rev item.rev])
-      (bind found local-stack-title)
+      (bind found stack-title)
       next-review-id.state
   ==
 ::
