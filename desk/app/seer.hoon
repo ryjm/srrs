@@ -5629,29 +5629,34 @@
 ::  no live answers, and a card recreated under its name has none until
 ::  its own first answer. the full history stays in .review-log.
 ::
+::    one pass, newest answer first: a card's newest answer decides
+::    whether its incarnation is live, and .open keeps taking that card's
+::    older answers until its %learn. only cards with answers are looked
+::    up, so the cost follows the log, not the library.
+::
 ++  live-revlog
   ^-  (list [id=@ud ev=review-event])
-  =/  log  (tap:revlog-on review-log.state)
-  =/  runs=(map card-key [at=@da ids=(set @ud)])
-    %+  roll  log
-    |=  [[id=@ud ev=review-event] runs=(map card-key [at=@da ids=(set @ud)])]
-    =/  run=[at=@da ids=(set @ud)]  (~(gut by runs) key.ev [*@da ~])
-    =?  ids.run  ?=(%learn kind.ev)  ~
-    (~(put by runs) key.ev [answered-at.ev (~(put in ids.run) id)])
-  =/  heads=(list [key=card-key at=(unit @da)])
-    %-  zing
-    %+  turn  ~(tap by stacks)
-    |=  [stak=@tas =stack]
-    %+  turn  ~(tap by items.stack)
-    |=([name=@tas =item] [[our.bol stak name] last-review.item])
-  =/  live=(set @ud)
-    %+  roll  heads
-    |=  [[key=card-key at=(unit @da)] live=(set @ud)]
-    =/  run  (~(get by runs) key)
-    ?~  run  live
-    ?.  =(at `at.u.run)  live
-    (~(uni in live) ids.u.run)
-  (skim log |=([id=@ud *] (~(has in live) id)))
+  =/  log  (bap:revlog-on review-log.state)
+  =|  open=(map card-key ?)
+  =|  out=(list [id=@ud ev=review-event])
+  |-  ^+  out
+  ?~  log  out
+  =/  [id=@ud ev=review-event]  i.log
+  =/  run  (~(get by open) key.ev)
+  ?^  run
+    ?.  u.run  $(log t.log)
+    =?  open  ?=(%learn kind.ev)  (~(put by open) key.ev %.n)
+    $(log t.log, out [i.log out])
+  =/  live=?
+    ?.  =(our.bol owner.key.ev)  %.n
+    =/  stk  (~(get by stacks.state) stack.key.ev)
+    ?~  stk  %.n
+    =/  itm  (~(get by items.u.stk) item.key.ev)
+    ?~  itm  %.n
+    =(last-review.u.itm `answered-at.ev)
+  =.  open  (~(put by open) key.ev &(live !?=(%learn kind.ev)))
+  ?.  live  $(log t.log)
+  $(log t.log, out [i.log out])
 ::
 ::  +live-head: names a replay input, so a batch made from one input is
 ::  never stored against another: 52 bits of a hash of its ids, which

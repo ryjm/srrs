@@ -1179,6 +1179,149 @@
     (expect-eq !>(`(list review)`~[(card-in %a)]) !>((peek-queue core)))
   ==
 ::
+::  +log-at: when review log row .id was answered, in a crafted log
+::
+++  log-at
+  |=  id=@ud
+  ^-  @da
+  (add fixed-now (mul ~m1 +(id)))
+::  +revlog-of: a review log of .rows, ids from 0, answered at +log-at
+::
+++  revlog-of
+  |=  rows=(list [who=@p stak=@tas name=@tas kind=review-kind])
+  ^-  revlog
+  =|  log=revlog
+  =/  id  0
+  |-
+  ?~  rows  log
+  =/  ev=review-event
+    :*  id  [who.i.rows stak.i.rows name.i.rows]  %good  kind.i.rows
+        (log-at id)  (log-at id)  stak.i.rows  %default
+    ==
+  $(rows t.rows, id +(id), log (put:revlog-on log id ev))
+::  +reviewed-at: .st with card .name of our stack .stak last reviewed .at
+::
+++  reviewed-at
+  |=  [st=seer-state stak=@tas name=@tas at=(unit @da)]
+  ^-  seer-state
+  =/  stk  (~(got by stacks.st) stak)
+  =/  itm  (~(got by items.stk) name)
+  st(stacks (~(put by stacks.st) stak stk(items (~(put by items.stk) name itm(last-review at)))))
+::  +load-state: an agent reloaded from .st, as an upgrade loads a save
+::
+++  load-state
+  |=  st=seer-state
+  ^-  agent:gall
+  +:(on-load:~(. seer-agent bol) !>([%3 st]))
+::  +reference-live-ids: the ids of the live revlog as the two-pass
+::  replay states them: each card's run from its last %learn, kept when
+::  the card is an item of one of our stacks whose last-review is the
+::  run's newest answer
+::
+++  reference-live-ids
+  |=  st=seer-state
+  ^-  (list @ud)
+  =/  log  (tap:revlog-on review-log.st)
+  =/  runs=(map card-key [at=@da ids=(set @ud)])
+    %+  roll  log
+    |=  [[id=@ud ev=review-event] runs=(map card-key [at=@da ids=(set @ud)])]
+    =/  run=[at=@da ids=(set @ud)]  (~(gut by runs) key.ev [*@da ~])
+    =?  ids.run  ?=(%learn kind.ev)  ~
+    (~(put by runs) key.ev [answered-at.ev (~(put in ids.run) id)])
+  =/  heads=(list [key=card-key at=(unit @da)])
+    %-  zing
+    %+  turn  ~(tap by stacks.st)
+    |=  [stak=@tas =stack]
+    %+  turn  ~(tap by items.stack)
+    |=([name=@tas =item] [[~zod stak name] last-review.item])
+  =/  live=(set @ud)
+    %+  roll  heads
+    |=  [[key=card-key at=(unit @da)] live=(set @ud)]
+    =/  run  (~(get by runs) key)
+    ?~  run  live
+    ?.  =(at `at.u.run)  live
+    (~(uni in live) ids.u.run)
+  (turn (skim log |=([id=@ud *] (~(has in live) id))) head)
+::
+::  the replay keeps each card's answers from its newest %learn on, and
+::  only while the card is an item of one of our stacks whose last-review
+::  is its newest answer: not a card whose last-review moved on (c), a
+::  deleted card (x), another ship's card, or answers before a newer
+::  %learn (b); the same name in another stack is another card
+::
+++  test-rwkv-live-revlog-runs
+  ^-  tang
+  =/  core  (do (do ag [%new-stack %s1 'Stack one' ~]) [%new-stack %s2 'Stack two' ~])
+  =/  make
+    |=  [c=agent:gall stak=@tas name=@tas]
+    (do c [%new-item ~zod ~zod stak name 'Card' *perm-config 'front' 'back'])
+  =.  core  (make (make (make (make (make core %s1 %a) %s1 %b) %s1 %c) %s1 %d) %s1 %e)
+  =.  core  (make core %s2 %a)
+  =/  rows=(list [who=@p stak=@tas name=@tas kind=review-kind])
+    :~  [~zod %s1 %a %learn]  [~zod %s1 %a %review]  [~zod %s1 %b %learn]
+        [~zod %s1 %b %review]  [~zod %s1 %c %learn]  [~zod %s1 %a %review]
+        [~zod %s1 %b %learn]  [~zod %s1 %e %review]  [~zod %s1 %b %relearn]
+        [~zod %s1 %x %learn]  [~zod %s1 %x %review]  [~nec %s1 %a %learn]
+        [~zod %s2 %a %learn]
+    ==
+  =/  st  (saved core)
+  =.  review-log.st  (revlog-of rows)
+  =.  next-review-id.st  (lent rows)
+  =.  st  (reviewed-at st %s1 %a `(log-at 5))
+  =.  st  (reviewed-at st %s1 %b `(log-at 8))
+  =.  st  (reviewed-at st %s1 %c `(log-at 99))
+  =.  st  (reviewed-at st %s1 %e `(log-at 7))
+  =.  st  (reviewed-at st %s2 %a `(log-at 12))
+  =/  ids  (rwkv-ids (load-state st))
+  ;:  weld
+    (expect-eq !>(`(list @ud)`~[0 1 5 6 7 8 12]) !>(ids))
+    (expect-eq !>((reference-live-ids st)) !>(ids))
+  ==
+::
+::  on a long log mixing learns, reviews, relearns, a deleted card and
+::  another ship's cards, with some last-reviews moved on, the replay
+::  keeps exactly the ids +reference-live-ids keeps
+::
+++  test-rwkv-live-revlog-matches-reference
+  ^-  tang
+  =/  names=(list @tas)  ~[%a %b %c %d %e %f]
+  =/  core  (do (do ag [%new-stack %s1 'Stack one' ~]) [%new-stack %s2 'Stack two' ~])
+  =.  core
+    %+  roll  names
+    |=  [name=@tas c=_core]
+    =.  c  (do c [%new-item ~zod ~zod %s1 name 'Card' *perm-config 'front' 'back'])
+    (do c [%new-item ~zod ~zod %s2 name 'Card' *perm-config 'front' 'back'])
+  =/  kinds=(list review-kind)  ~[%learn %review %relearn %review]
+  =/  rows=(list [who=@p stak=@tas name=@tas kind=review-kind])
+    %+  turn  (gulf 0 239)
+    |=  i=@ud
+    =/  r  (mug i)
+    :^    ?:(=(0 (mod r 17)) ~nec ~zod)
+        ?:(=(0 (mod (div r 3) 3)) %s2 %s1)
+      (snag (mod (div r 11) 7) (snoc names %gone))
+    (snag (mod (div r 77) 4) kinds)
+  =/  newest=(map [@tas @tas] @ud)
+    =|  acc=(map [@tas @tas] @ud)
+    =/  id  0
+    =/  left  rows
+    |-
+    ?~  left  acc
+    =?  acc  =(~zod who.i.left)  (~(put by acc) [stak.i.left name.i.left] id)
+    $(left t.left, id +(id))
+  =/  st  (saved core)
+  =.  review-log.st  (revlog-of rows)
+  =.  next-review-id.st  (lent rows)
+  =.  st
+    %-  ~(rep by newest)
+    |=  [[[stak=@tas name=@tas] id=@ud] s=_st]
+    ?.  (~(has by items:(~(got by stacks.s) stak)) name)  s
+    (reviewed-at s stak name `(log-at ?:(=(0 (mod (mug stak name) 4)) 999 id)))
+  =/  ids  (rwkv-ids (load-state st))
+  ;:  weld
+    (expect-eq !>((reference-live-ids st)) !>(ids))
+    (expect-eq !>(%.y) !>(&((gth (lent ids) 0) (lth (lent ids) (lent rows)))))
+  ==
+::
 ::  the engine queries at the ship's time, the clock the revlog uses, so
 ::  a lagging browser clock cannot query before the newest answer
 ::
