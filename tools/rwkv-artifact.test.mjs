@@ -58,6 +58,19 @@ function maxDiff(rows, reference) {
   return Math.max(...rows.map((row) => Math.abs(row.r - byKey.get(key(row)))));
 }
 
+test("real artifact: weights.bin and engine.wasm are the pinned files, and the manifest names them", { skip }, async () => {
+  const build = readFileSync(new URL("build-rwkv-artifact", import.meta.url), "utf8");
+  const weights = build.match(/^WEIGHTS_SHA256=([0-9a-f]{64})$/m)?.[1];
+  const engine = readFileSync(new URL("../rwkv-engine/engine.wasm.sha256", import.meta.url), "utf8").trim();
+  assert.match(weights, /^[0-9a-f]{64}$/);
+  assert.equal(await sha256Hex(read("weights.bin")), weights, "weights.bin is the upstream file the build pins");
+  assert.equal(await sha256Hex(read("engine.wasm")), engine, "engine.wasm is the build rwkv-engine/engine.wasm.sha256 pins");
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(read("manifest.json"))), {
+    engine: { url: "engine.wasm", sha256: engine },
+    weights: { url: "weights.bin", sha256: weights },
+  });
+});
+
 async function quiet(fn) {
   const warn = console.warn;
   console.warn = () => {};
