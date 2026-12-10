@@ -1220,6 +1220,34 @@
     (expect-eq !>(~s5) !>(`@dr`interval.l3))
   ==
 ::
+::  from box two on, sm-2 moves ease by the grade and keeps it within
+::  [1.3, 5.0]: easy at 4.95 stops at 5.0, again at 1.4 and hard at
+::  1.35 stop at 1.3; below box two the grade leaves ease alone
+::
+++  test-sm2-ease-stays-in-bounds
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack one' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c1 'Card' *perm-config 'front' 'back'])
+  =/  ease-after
+    |=  [from=learn grade=recall-grade]
+    ^-  @rs
+    =/  st  (saved core)
+    =/  stk  (~(got by stacks.st) %s1)
+    =/  itm  (~(got by items.stk) %c1)
+    =.  stacks.st  (~(put by stacks.st) %s1 stk(items (~(put by items.stk) %c1 itm(learn from))))
+    =/  primed  +:(on-load:~(. seer-agent bol) !>([%3 st]))
+    =/  done  (do primed [%answered-item ~zod %s1 %c1 grade])
+    ease.learn:(~(got by items:(need (peek-stack done %s1))) %c1)
+  ;:  weld
+    (expect-eq !>(.5.0) !>((ease-after [.4.95 ~d6 3] %easy)))
+    (expect-eq !>(.5.0) !>((ease-after [.5.0 ~d6 3] %easy)))
+    (expect-eq !>(.1.3) !>((ease-after [.1.4 ~d6 3] %again)))
+    (expect-eq !>(.1.3) !>((ease-after [.1.35 ~d6 3] %hard)))
+    (expect-eq !>((add:rs .2.5 .0.15)) !>((ease-after [.2.5 ~d1 2] %easy)))
+    (expect-eq !>(.2.5) !>((ease-after [.2.5 ~d1 2] %good)))
+    (expect-eq !>(.2.5) !>((ease-after [.2.5 ~m15 1] %easy)))
+  ==
+::
 ::  an early second answer supersedes the first answer's timer: the
 ::  older wake leaves the card out of the sm-2 queue; the newer one
 ::  admits it
