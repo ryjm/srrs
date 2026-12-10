@@ -5380,16 +5380,27 @@
     (~(put by remote-manifests.state) who [0 *@da ~])
   [~ state]
 ::
+::  +take-remote-manifest: the answer to a browse, taken once. the
+::  serving ship kicks after one fact, but one that keeps the watch open
+::  could replace what we hold whenever it likes, so the first manifest
+::  after a browse is kept and the subscription is left
+::
 ++  take-remote-manifest
   |=  [who=@p =cage]
   ^-  (quip card _state)
+  =/  existing  (~(get by remote-manifests.state) who)
+  ?.  ?&(?=(^ existing) =(0 rev.u.existing))  [~ state]
+  =/  leave=card
+    [%pass [%shared-manifest (scot %p who) ~] %agent [who %seer] %leave ~]
   =/  payload
     ((soft ,[%0 entries=(list manifest-entry)]) q.q.cage)
-  ?~  payload  (fail-remote-manifest who)
+  ?~  payload
+    =^  cards  state  (fail-remote-manifest who)
+    [[leave cards] state]
   =.  remote-manifests.state
     %+  ~(put by remote-manifests.state)  who
     [1 now.bol (scag 500 entries.u.payload)]
-  [~ state]
+  [~[leave] state]
 ::
 ++  remote-manifest-timeout
   |=  who=@p
