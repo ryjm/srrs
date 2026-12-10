@@ -196,6 +196,36 @@ test("real artifact: the ABI refuses negative lengths and null pointers", { skip
   )).length, cards.size);
 });
 
+// The features a module was compiled for, from its target_features custom
+// section: a count, then per feature a prefix byte ("+" for used) and a
+// length-prefixed name.
+function targetFeatures(bytes) {
+  const [section] = WebAssembly.Module.customSections(new WebAssembly.Module(bytes), "target_features");
+  const data = new Uint8Array(section ?? new ArrayBuffer(0));
+  let at = 0;
+  const uleb = () => {
+    let value = 0;
+    for (let shift = 0; ; shift += 7) {
+      const byte = data[at++];
+      value |= (byte & 0x7f) << shift;
+      if (byte < 0x80) return value;
+    }
+  };
+  const features = [];
+  for (let count = data.length ? uleb() : 0; count > 0; count--) {
+    const prefix = String.fromCharCode(data[at++]);
+    const length = uleb();
+    features.push(prefix + new TextDecoder().decode(data.subarray(at, at + length)));
+    at += length;
+  }
+  return features;
+}
+
+test("real artifact: engine.wasm is compiled for WebAssembly SIMD", { skip }, () => {
+  const features = targetFeatures(read("engine.wasm"));
+  assert.ok(features.includes("+simd128"), features.join(" "));
+});
+
 test("real artifact: wasm R equals the native engine and the fork", { skip }, async () => {
   const engine = await wasmEngine(read("engine.wasm"), read("weights.bin"));
   const rows = engine.predict({ now_ms, events });

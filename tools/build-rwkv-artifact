@@ -68,7 +68,11 @@ cp -f "$engine/WEIGHTS-NOTICE.md" "$out/WEIGHTS-NOTICE.md"
 rm -f "$wasm"
 # Paths in panic locations would otherwise embed this machine's directories.
 # One remap per encoded argument, so a path with spaces stays one argument.
-flags=(--remap-path-prefix="$cargo_home=/cargo" --remap-path-prefix="$engine=/rwkv-engine")
+# simd128 lets LLVM vectorize the elementwise loops. Without fast-math it
+# cannot reorder a sum, so each lane computes what the scalar loop does and
+# the scores keep their bits (RWKV.md, "Engine ABI").
+flags=(--remap-path-prefix="$cargo_home=/cargo" --remap-path-prefix="$engine=/rwkv-engine"
+  -Ctarget-feature=+simd128)
 (
   cd "$engine"
   rustc --version
