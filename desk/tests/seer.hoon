@@ -1244,21 +1244,6 @@
     (expect-eq !>(`(list review)`~[(card-in %c1)]) !>((peek-queue due)))
   ==
 ::
-::  a grade form names one of the four grades; any other value is a bad
-::  form, so nothing is logged and the card stays due
-::
-++  test-unknown-grade-grades-nothing
-  ^-  tang
-  =/  core  rwkv-deck
-  =/  queue  (peek-queue core)
-  =/  sent  (plain-answer core 'bogus' (card-in %c2) 'bogus')
-  =/  graded  (plain-answer core 'good' (card-in %c2) 'good')
-  ;:  weld
-    (expect-eq !>(next-review-id:(saved core)) !>(next-review-id:(saved core.sent)))
-    (expect-eq !>(queue) !>((peek-queue core.sent)))
-    (expect-eq !>(+(next-review-id:(saved core))) !>(next-review-id:(saved core.graded)))
-  ==
-::
 ::  Each answer appends one ordered review event; SM-2 state is unchanged.
 ::
 ++  test-review-log-records-answers
@@ -1308,6 +1293,21 @@
     (expect-eq !>(~m15) !>(`@dr`interval.l1))
     (expect-eq !>(1) !>(`@`box.l3))
     (expect-eq !>(~m15) !>(`@dr`interval.l3))
+  ==
+::
+::  a grade form names one of the four grades; any other value is a bad
+::  form, so nothing is logged and the card stays due
+::
+++  test-unknown-grade-grades-nothing
+  ^-  tang
+  =/  core  rwkv-deck
+  =/  queue  (peek-queue core)
+  =/  sent  (plain-answer core 'bogus' (card-in %c2) 'bogus')
+  =/  graded  (plain-answer core 'good' (card-in %c2) 'good')
+  ;:  weld
+    (expect-eq !>(next-review-id:(saved core)) !>(next-review-id:(saved core.sent)))
+    (expect-eq !>(queue) !>((peek-queue core.sent)))
+    (expect-eq !>(+(next-review-id:(saved core))) !>(next-review-id:(saved core.graded)))
   ==
 ::
 ::  A copy starts its own review history unless the learner keeps it.
