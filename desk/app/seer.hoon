@@ -11,12 +11,6 @@
 ::
 =,  seer-types
 |%
-+$  versioned-state
-  $%  [%0 seer-state-0]
-      [%1 seer-state-1]
-      [%2 seer-state-2]
-      [%3 seer-state]
-  ==
 ++  migrate-0-to-1
   |=  old=seer-state-0
   ^-  seer-state-1
@@ -275,7 +269,7 @@
     ?.  current-fetch  [~ this]
     =/  before  observation-view:sc
     =^  moves  this
-      |^  ^-  (quip card _this)
+      ^-  (quip card _this)
       ?+    -.sign  (on-agent:def wire sign)
           %watch-ack
         ?:  ?=([%shared-manifest @ ~] wire)
@@ -353,11 +347,6 @@
           ==
         ==
       ==
-      ++  pass-through
-        |=  =cage
-        ^-  card
-        (fact:io cage ~[wire])
-      --
     =/  act=(unit action)
       ?+  wire  ~
         [%shared-fetch @ @ ~]  `[%refresh-context-source i.t.wire]
@@ -844,13 +833,6 @@
       %.  item(learn learn, last-review `now.bol)
       %~  edit-item  stack-emit  stak
     (emit schedule-card)
-  ::
-  ++  clear-learn
-    ^+  this
-    =-  %~  update-stack  stack-emit  stack(items -)
-    %-  ~(run by items.stack)
-    |=  =item
-    item(learn (learn [.2.5 0 0]))
   ::
   ++  update-owner
     ^+  this
@@ -2137,14 +2119,6 @@
       ?~  found  %.n
       ?~  card.scope  %.y
       (~(has by items.u.found) u.card.scope)
-  ==
-::
-++  context-applies
-  |=  [source=context-source owner=@p stak=@tas card=(unit @tas)]
-  ^-  ?
-  ?&  active.source
-      =(%ready status.source)
-      (scope-applies:ev scope.source [%stack owner stak card])
   ==
 ::
 ++  accept-context
@@ -4293,40 +4267,6 @@
   =.  operating.state  (stamp:tracker key %.y %.n ?~(version %.n present.u.version))
   state
 ::
-++  work-input-error
-  |=  [key=entity-key job=work-record]
-  ^-  (unit @tas)
-  ?.  ?=(?(%question %change) kind.key)  ~
-  ?~  packet.job  `%packet-unavailable
-  =/  packet  (~(get by packets.evidence.state) u.packet.job)
-  ?~  packet  `%packet-unavailable
-  ?.  ?&  =(packet-digest.job `prompt-digest.u.packet)
-          =(schema-version.u.packet seer-schema-version)
-          =(schema-version.job seer-schema-version)
-          =(prompt-version.job prompt-version.u.packet)
-          =(policy-version.job 1)
-          =(provider.job `provider.profile.request.u.packet)
-          =(model-id.job id.profile.request.u.packet)
-          =(input-bytes.job prompt-bytes.u.packet)
-          (lte prompt-bytes.u.packet max-input-bytes.job)
-      ==
-    `%packet-mismatch
-  =/  profile  (~(get by models.state) model-id.job)
-  =/  version  (~(get by versions.operating.state) [%model our.bol %root model-id.job])
-  ?~  profile  `%model-unavailable
-  ?~  version  `%model-unavailable
-  ?.  ?&  present.u.version
-          =(model-revision.job content-revision.u.version)
-          =(u.profile(origin '', description '', registered-at *@da) profile.request.u.packet)
-      ==
-    `%model-changed
-  =/  error  (packet-egress-error:ev u.packet contexts.state evidence.state)
-  ?^  error  error
-  ?.  =(%question kind.key)  ~
-  =/  question  (~(get by questions.state) id.key)
-  ?~  question  `%subject-not-found
-  (question-input-error u.question)
-::
 ++  stop-work
   |=  [key=entity-key reason=@tas requeue=?]
   ^-  (quip card _state)
@@ -5401,14 +5341,6 @@
   ^-  (quip card _state)
   :_  state
   [%give %fact ~[/seertile] %json !>(make-tile-json)]~
-::
-++  peer-seer-primary
-  |=  wir=wire
-  ^-  (quip card _state)
-  ?.  =(our.bol src.bol)
-    :_  state
-    [%give %kick ~ ~]~
-  [~ state]
 ::
 ++  peer-stack
   |=  stack-name=@tas
