@@ -1684,6 +1684,93 @@
     (expect-eq !>('replay-expired') !>((json-text (peek-receipt core original) 'status')))
   ==
 ::
+::  the idempotency digests are fixed: a command's payload digest is the
+::  hash of its jammed action and its submission the hash of the jammed
+::  [epoch operation action]; a conditional answer's digest hashes
+::  [%conditional-answer revision action]
+::
+++  test-command-digests-are-fixed
+  ^-  tang
+  =/  act=action  [%new-stack %s1 'Stack one' ~]
+  =/  answer=action  [%answered-item ~zod %s1 %c1 %good]
+  =/  cmd  (make-command fixed-now 'op' act)
+  ;:  weld
+    (expect-eq !>(seer-schema-version) !>(schema.cmd))
+    (expect-eq !>(`@ux`(shax (jam act))) !>(digest.cmd))
+    (expect-eq !>(`@ux`(shax (jam [fixed-now 'op' act]))) !>(submission.cmd))
+    (expect-eq !>(`@ux`(shax (jam act))) !>((payload-digest ~ act)))
+    %+  expect-eq  !>(`@ux`(shax (jam [%conditional-answer 'rev' answer])))
+    !>((payload-digest `'rev' answer))
+  ==
+::
+::  a command whose digest is not its payload's is refused as invalid,
+::  with no effect, and that refusal is its operation's outcome: the
+::  same operation resent with the right digest changes nothing and is
+::  told its id belongs to other content
+::
+++  test-command-digest-must-match-its-payload
+  ^-  tang
+  =/  core  ag
+  =/  good  (command-for core [%new-stack %s1 'Stack one' ~])
+  =/  forged  good(digest (shax (jam `action`[%new-stack %s2 'Stack two' ~])))
+  =.  core  (do-command core forged)
+  =/  refused  (peek-receipt core forged)
+  =.  core  (do-command core good)
+  ;:  weld
+    (expect-eq !>('invalid') !>((json-text refused 'status')))
+    (expect-eq !>('invalid-command') !>((json-text refused 'reason')))
+    (expect-eq !>('none') !>((json-text refused 'effect')))
+    (expect-eq !>(~) !>((peek-stack core %s1)))
+    (expect-eq !>(refused) !>((peek-receipt core forged)))
+    (expect-eq !>('conflict') !>((json-text (peek-receipt core good) 'status')))
+  ==
+::
+::  a command for any epoch but the current one is not applied and
+::  leaves no receipt: its result reads as expired, and the receipt
+::  count does not move
+::
+++  test-command-outside-the-epoch-changes-nothing
+  ^-  tang
+  =/  core  ag
+  =/  current  (slav %da (peek-epoch core))
+  =/  early  (make-command (sub current ~s1) 'early' [%new-stack %s1 'Stack one' ~])
+  =/  late  (make-command (add current ~s1) 'late' [%new-stack %s2 'Stack two' ~])
+  =/  count  receipt-count.operating:(saved core)
+  =.  core  (do-command (do-command core early) late)
+  ;:  weld
+    (expect-eq !>(~) !>((peek-stack core %s1)))
+    (expect-eq !>(~) !>((peek-stack core %s2)))
+    (expect-eq !>(count) !>(receipt-count.operating:(saved core)))
+    (expect-eq !>('replay-expired') !>((json-text (peek-receipt core early) 'status')))
+    (expect-eq !>('replay-expired') !>((json-text (peek-receipt core late) 'status')))
+  ==
+::
+::  once the epoch holds 4,096 receipts a new operation is refused
+::  before it runs and leaves no receipt; retiring the epoch is still
+::  accepted, and the next epoch takes operations again
+::
+++  test-full-receipt-budget-admits-only-retirement
+  ^-  tang
+  =/  st  (saved ag)
+  =.  receipt-count.operating.st  4.096
+  =/  core  +:(on-load:~(. seer-agent bol) !>([%3 st]))
+  =/  blocked  (command-for core [%new-stack %s1 'Stack one' ~])
+  =/  full  (do-command core blocked)
+  =/  refused  (peek-receipt full blocked)
+  =/  retired  (do full [%retire-operation-epoch ~])
+  =/  again  (command-for retired [%new-stack %s1 'Stack one' ~])
+  =/  open  (do-command retired again)
+  ;:  weld
+    (expect-eq !>(~) !>((peek-stack full %s1)))
+    (expect-eq !>(4.096) !>(receipt-count.operating:(saved full)))
+    (expect-eq !>('budget-exhausted') !>((json-text refused 'status')))
+    (expect-eq !>('receipt-limit') !>((json-text refused 'reason')))
+    (expect-eq !>(%.n) !>(=((peek-epoch full) (peek-epoch retired))))
+    (expect-eq !>(1) !>(receipt-count.operating:(saved retired)))
+    (expect-eq !>('ok') !>((json-text (peek-receipt open again) 'status')))
+    (expect-eq !>(%.y) !>(?=(^ (peek-stack open %s1))))
+  ==
+::
 ++  test-reset-epoch
   ^-  tang
   =/  current  ag
