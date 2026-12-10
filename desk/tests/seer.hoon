@@ -978,6 +978,45 @@
     (expect-eq !>((skip sm2 |=(rev=review =(%c2 item.rev)))) !>(later))
   ==
 ::
+::  an answer's queue facts are the queue it leaves. a first answer
+::  under fresh scores is the case to watch: until the graded row is
+::  written, that answer is not live in the replay, so the scores look
+::  fresh and the queue is the rwkv one; once it is written they are
+::  stale and the queue is sm-2's. /seer-primary must get the latter,
+::  and /seertile its length
+::
+++  test-rwkv-answer-facts-follow-the-grade
+  ^-  tang
+  =/  core  rwkv-deck
+  =.  core  (do core [%set-rwkv-config (rwkv-on 200)])
+  =.  core
+    (do core (predict (head-of core) ~[[%c2 .~0.5] [%c3 .~0.99] [%c4 .~0.99] [%c5 .~0.99]]))
+  =/  held  (peek-queue core)
+  =^  cards  core  (run core [%answered-item ~zod %s1 %c3 %good])
+  =/  queue  (peek-queue core)
+  =/  sets=(list (set review))
+    %+  murn  cards
+    |=  =card:agent:gall
+    ^-  (unit (set review))
+    ?.  ?=([%give %fact [[%seer-primary ~] ~] %seer-primary-delta *] card)  ~
+    =/  del  !<(primary-delta q.cage.p.card)
+    ?.  ?=(%update-review -.del)  ~
+    `+.del
+  =/  counts=(list json)
+    %+  murn  cards
+    |=  =card:agent:gall
+    ?.  ?=([%give %fact [[%seertile ~] ~] %json *] card)  ~
+    `!<(json q.cage.p.card)
+  ;:  weld
+    (expect-eq !>(`(list review)`~[(card-in %c2)]) !>(held))
+    (expect-eq !>(b+%.n) !>((json-field (peek-rwkv core) 'fresh')))
+    %+  expect-eq  !>(`(list review)`~[(card-in %c2) (card-in %c4) (card-in %c5)])
+    !>((sort queue aor))
+    (expect-eq !>(`(list (set review))`~[(silt queue)]) !>(sets))
+    %+  expect-eq  !>(`(list json)`~[(pairs:enjs:format ~[review+(numb:enjs:format 3)])])
+    !>(counts)
+  ==
+::
 ::  predictions expire by ship time: with no new answer, sm-2 due cards
 ::  held back by high scores come back once the scores are too old.
 ::

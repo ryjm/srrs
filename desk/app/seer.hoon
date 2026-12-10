@@ -816,13 +816,11 @@
   ++  update-learn
     |=  [=item =recall-grade]
     ^+  this
-    =.  ..emit
-      (~(delete-review-item stack-emit stack) item)
     =/  =learn  (generate-learn item recall-grade)
     =/  review-date=@da  (add now.bol interval.learn)
     =/  =path
       :~  %review-schedule
-        (scot %tas name.stak)
+        (scot %tas name.stack)
         (scot %tas name.item)
         (scot %da review-date)
       ==
@@ -831,9 +829,14 @@
           path
           [%arvo %b %wait review-date]
       ==
-    =.  ..emit
-      %.  item(learn learn, last-review `now.bol)
-      %~  edit-item  stack-emit  stak
+    =/  graded  item(learn learn, last-review `now.bol)
+    ::  write the graded row before the card leaves the queue, so the
+    ::  queue facts +delete-review-item sends are the queue the answer
+    ::  leaves: the row's last-review decides whether its answers are
+    ::  live in the rwkv replay
+    ::
+    =.  ..emit  (~(edit-item stack-emit stack) graded)
+    =.  ..emit  (~(delete-review-item stack-emit stak) graded)
     (emit schedule-card)
   ::
   ++  update-owner
