@@ -5,7 +5,7 @@
 // RWKV_ARTIFACT_OPTIONAL=1 they skip it instead, for a local run that
 // has not built them.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import test from "node:test";
@@ -172,6 +172,21 @@ test("real artifact: a query before the newest answer gets no scores", { skip },
   const { fetch, posts } = await stubShip(events, events.at(-1).id, early);
   assert.equal(await quiet(() => run({ fetch, engine: wasmEngine, base: "https://ship.example/" })), null);
   assert.equal(posts.length, 0);
+});
+
+// The engine's own scores on the fixtures, from the pinned build. An engine
+// change that moves any score, however little, fails here until the golden
+// is rewritten: RWKV_GOLDEN=write rewrites it from the built artifact.
+test("real artifact: wasm scores on the fixtures are the committed golden, bit for bit", { skip }, async () => {
+  const engine = await wasmEngine(read("engine.wasm"), read("weights.bin"));
+  const cases = JSON.parse(readFileSync(new URL("cases.json", fixtures)));
+  const scores = {
+    "revlog.json": engine.predict({ now_ms, events }),
+    "cases.json": cases.map(({ name, input }) => ({ name, rows: engine.predict(input) })),
+  };
+  const golden = new URL("wasm-r.json", fixtures);
+  if (process.env.RWKV_GOLDEN === "write") writeFileSync(golden, `${JSON.stringify(scores, null, 1)}\n`);
+  assert.deepEqual(scores, JSON.parse(readFileSync(golden)));
 });
 
 test("real artifact: the ABI refuses negative lengths and null pointers", { skip }, async () => {
