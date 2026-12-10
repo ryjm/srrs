@@ -976,6 +976,100 @@
     (expect-eq !>(b+%.n) !>((json-field (peek-rwkv core) 'fresh')))
   ==
 ::
+::  +queue-facts: the queue sets /seer-primary and the due counts
+::  /seertile get from one event's cards, in order
+::
+++  queue-facts
+  |=  cards=(list card:agent:gall)
+  ^-  [sets=(list (set review)) counts=(list json)]
+  :-  %+  murn  cards
+      |=  =card:agent:gall
+      ^-  (unit (set review))
+      ?.  ?=([%give %fact [[%seer-primary ~] ~] %seer-primary-delta *] card)  ~
+      =/  del  !<(primary-delta q.cage.p.card)
+      ?.  ?=(%update-review -.del)  ~
+      `+.del
+  %+  murn  cards
+  |=  =card:agent:gall
+  ^-  (unit json)
+  ?.  ?=([%give %fact [[%seertile ~] ~] %json *] card)  ~
+  `!<(json q.cage.p.card)
+::  +expect-queue-facts: an event that changes the review queue sends
+::  the queue it leaves, as the last set /seer-primary and the last
+::  count /seertile get from it. sending none, or a queue computed
+::  before the event's last write, fails; an event that leaves the
+::  queue as it was may send nothing
+::
+++  expect-queue-facts
+  |=  [before=(list review) cards=(list card:agent:gall) core=agent:gall]
+  ^-  tang
+  =/  queue  (peek-queue core)
+  =/  facts  (queue-facts cards)
+  ?:  ?&  =((silt before) (silt queue))
+          ?=(~ sets.facts)
+          ?=(~ counts.facts)
+      ==
+    ~
+  ;:  weld
+    %+  expect-eq  !>(`(unit (set review))``(silt queue))
+    !>(?~(sets.facts ~ `(rear sets.facts)))
+    %+  expect-eq
+      !>(`(unit json)``(pairs:enjs:format ~[review+(numb:enjs:format (lent queue))]))
+    !>(?~(counts.facts ~ `(rear counts.facts)))
+  ==
+::
+::  every event that changes the review queue tells /seer-primary and
+::  /seertile the queue it leaves: adding, deleting, raising and
+::  answering cards, a review timer, reviewing a stack, rwkv config and
+::  scores, deleting a card the scores replayed, an applied change, a
+::  copied stack and a deleted stack
+::
+++  test-queue-facts-follow-every-change
+  ^-  tang
+  =/  step
+    |=  [core=agent:gall act=action]
+    ^-  [tang agent:gall]
+    =/  before  (peek-queue core)
+    =^  cards  core  (run core act)
+    [(expect-queue-facts before cards core) core]
+  =/  core  rwkv-deck
+  =^  added  core
+    (step core [%new-item ~zod ~zod %s1 %c6 'Card' *perm-config 'front' 'back'])
+  =^  deleted  core  (step core [%delete-item %s1 %c3])
+  =^  raised  core  (step core [%raise-item ~zod %s1 %c1])
+  =^  answered  core  (step core [%answered-item ~zod %s1 %c2 %good])
+  =/  before  (peek-queue core)
+  =^  cards  core
+    (arvo core /review-schedule/s1/c2/(scot %da (add fixed-now ~m15)) wake)
+  =/  woken  (expect-queue-facts before cards core)
+  =^  reviewed  core  (step core [%review-stack ~zod %s1])
+  =^  configured  core  (step core [%set-rwkv-config (rwkv-on 200)])
+  =^  scored  core
+    (step core (predict (head-of core) ~[[%c1 .~0.5] [%c2 .~0.99] [%c4 .~0.2]]))
+  =/  ranked  (peek-queue core)
+  =^  replayed  core  (step core [%delete-item %s1 %c1])
+  =/  stack-op=state-operation  [%create-stack %planned '' 'Planned' '' '' '' '' '']
+  =/  card-op=state-operation  [%create-card %planned %card 'Card' 'front' 'back' '' '' '']
+  =/  fences=(list entity-precondition)
+    ~[[[%stack ~zod %root %planned] ~ %.y %.n] [[%card ~zod %planned %card] ~ %.y %.y]]
+  =.  core
+    (do core [%propose-change %plan 'Create' 'Create two entities' ~[stack-op card-op] fences])
+  =/  plan  (need plan:(~(got by changes:(peek-ai core)) %plan))
+  =^  applied  core  (step core [%apply-change %plan plan])
+  =/  peer  ~(. seer-agent %*(. bol our ~nec, src ~nec))
+  =.  peer  (do peer [%new-stack %shared 'Remote' ~])
+  =.  peer  (do peer [%new-item ~nec ~nec %shared %r1 'Card' *perm-config 'front' 'back'])
+  =/  source  (need (peek-stack peer %shared))
+  =.  core  +:(on-agent:core /import/~nec/shared [%fact %seer-stack !>(source)])
+  =^  copied  core  (step core [%copy-stack ~nec %shared %.n])
+  =^  gone  core  (step core [%delete-stack ~zod %s1])
+  ;:  weld
+    %+  expect-eq  !>(`(list review)`~[(card-in %c4) (card-in %c1)])
+    !>((scag 2 ranked))
+    added  deleted  raised  answered  woken  reviewed  configured  scored
+    replayed  applied  copied  gone
+  ==
+::
 ::  +post-predictions: the loader's POST through the real HTTP decoder;
 ::  the response status and the next core
 ::
