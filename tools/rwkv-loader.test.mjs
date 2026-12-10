@@ -258,6 +258,57 @@ test("a digest that is not 64 hex digits is never fetched", async () => {
   }
 });
 
+// One page's scheduler against the stubbed ship, which answers each POST
+// with `status`; the first `failLoads` engine loads throw. Returns
+// request() and what the page did.
+async function scheduled({ status = 200, fields = {}, failLoads = 0 } = {}) {
+  const hash = await sha256Hex(await manifestBytes());
+  const served = await files(hash);
+  served["/~/scry/seer/rwkv.json"] = { ...config(hash), ...fields };
+  const stub = stubFetch(served);
+  const did = { loads: 0, posts: 0, refreshes: 0 };
+  const request = scheduler({
+    fetch: async (url, init) => {
+      if (init?.method !== "POST") return stub.fetch(url, init);
+      did.posts++;
+      return { ok: status === 200, status };
+    },
+    engine: async (engine, weights) => {
+      did.loads++;
+      if (did.loads <= failLoads) throw new Error("rwkv: engine rejected weights");
+      return stubEngine(engine, weights);
+    },
+    base: "http://ship/",
+    refresh: () => { did.refreshes++; },
+  });
+  return { request, did, requests: stub.requests };
+}
+
+test("a run the ship refuses refreshes nothing", async () => {
+  for (const status of [400, 409]) {
+    const page = await scheduled({ status });
+    const [, warnings] = await quiet(() => page.request({ isConnected: true }));
+    assert.deepEqual(page.did, { loads: 1, posts: 1, refreshes: 0 }, String(status));
+    assert.match(warnings[0], new RegExp(`poke ${status}`));
+  }
+});
+
+test("fresh predictions load nothing, post nothing and refresh nothing", async () => {
+  const page = await scheduled({ fields: { fresh: true } });
+  await page.request({ isConnected: true });
+  assert.deepEqual(inits(page.requests), [["/~/scry/seer/rwkv.json", "same-origin"]]);
+  assert.deepEqual(page.did, { loads: 0, posts: 0, refreshes: 0 });
+});
+
+test("a failed run leaves the page free: the next request runs and refreshes once", async () => {
+  const page = await scheduled({ failLoads: 1 });
+  const [, warnings] = await quiet(() => page.request({ isConnected: true }));
+  assert.match(warnings[0], /engine rejected weights/);
+  assert.deepEqual(page.did, { loads: 1, posts: 0, refreshes: 0 });
+  await page.request({ isConnected: true });
+  assert.deepEqual(page.did, { loads: 2, posts: 1, refreshes: 1 });
+});
+
 // Holds the first weights fetch until release(); atWeights settles when a
 // run is parked there.
 async function heldRun() {
