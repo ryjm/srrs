@@ -5672,7 +5672,9 @@
   |=  =item  [author.content.item name.stack name.item]
 ::
 ::  +rwkv-json: what the browser loader needs to run the engine.
-::  probabilities cross the boundary as integer parts per million.
+::  probabilities cross the boundary as integer parts per million. the
+::  loader stops at fresh scores before it reads the revlog, so a fresh
+::  read, as the refresh after each accepted batch makes, carries none
 ::
 ++  rwkv-json
   ^-  json
@@ -5680,6 +5682,7 @@
   =/  cfg  rwkv.state
   =/  live  live-revlog
   =/  top  (live-head live)
+  =/  fresh=?  ?=(^ live-predictions)
   %-  pairs
   :~  ['enabled' [%b enabled.cfg]]
       ['target_ppm' (numb (abs:si (need (toi:rd (mul:rd target.cfg (sun:rd 1.000.000))))))]
@@ -5688,11 +5691,12 @@
       ['artifact_url' ?~(artifact-url.cfg ~ [%s u.artifact-url.cfg])]
       ['artifact_hash' ?~(artifact-hash.cfg ~ [%s (crip ((x-co:co 64) u.artifact-hash.cfg))])]
       ['head' ?~(top ~ (numb u.top))]
-      ['fresh' [%b ?=(^ live-predictions)]]
+      ['fresh' [%b fresh]]
       ['idempotency_epoch' [%s (scot %da epoch.operating.state)]]
       ['now_ms' (time now.bol)]
       :-  'revlog'
       :-  %a
+      ?:  fresh  ~
       %+  turn  live
       |=  [id=@ud ev=review-event]
       %-  pairs
