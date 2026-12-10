@@ -1022,32 +1022,37 @@
 ::  /seertile the queue it leaves: adding, deleting, raising and
 ::  answering cards, a review timer, reviewing a stack, rwkv config and
 ::  scores, deleting a card the scores replayed, an applied change, a
-::  copied stack and a deleted stack
+::  copied stack and a deleted stack. each step states whether it moves
+::  the queue, so a step that stops doing anything cannot pass unseen
 ::
 ++  test-queue-facts-follow-every-change
   ^-  tang
   =/  step
-    |=  [core=agent:gall act=action]
+    |=  [core=agent:gall act=action moves=?]
     ^-  [tang agent:gall]
     =/  before  (peek-queue core)
     =^  cards  core  (run core act)
-    [(expect-queue-facts before cards core) core]
+    :_  core
+    %+  weld  (expect-queue-facts before cards core)
+    (expect-eq !>(moves) !>(!=(before (peek-queue core))))
   =/  core  rwkv-deck
   =^  added  core
-    (step core [%new-item ~zod ~zod %s1 %c6 'Card' *perm-config 'front' 'back'])
-  =^  deleted  core  (step core [%delete-item %s1 %c3])
-  =^  raised  core  (step core [%raise-item ~zod %s1 %c1])
-  =^  answered  core  (step core [%answered-item ~zod %s1 %c2 %good])
+    (step core [%new-item ~zod ~zod %s1 %c6 'Card' *perm-config 'front' 'back'] &)
+  =^  deleted  core  (step core [%delete-item %s1 %c3] &)
+  =^  raised  core  (step core [%raise-item ~zod %s1 %c1] &)
+  =^  answered  core  (step core [%answered-item ~zod %s1 %c2 %good] &)
   =/  before  (peek-queue core)
   =^  cards  core
     (arvo core /review-schedule/s1/c2/(scot %da (add fixed-now ~m15)) wake)
-  =/  woken  (expect-queue-facts before cards core)
-  =^  reviewed  core  (step core [%review-stack ~zod %s1])
-  =^  configured  core  (step core [%set-rwkv-config (rwkv-on 200)])
+  =/  woken
+    %+  weld  (expect-queue-facts before cards core)
+    (expect-eq !>(&) !>(!=(before (peek-queue core))))
+  =^  reviewed  core  (step core [%review-stack ~zod %s1] |)
+  =^  configured  core  (step core [%set-rwkv-config (rwkv-on 200)] |)
   =^  scored  core
-    (step core (predict (head-of core) ~[[%c1 .~0.5] [%c2 .~0.99] [%c4 .~0.2]]))
+    (step core (predict (head-of core) ~[[%c1 .~0.5] [%c2 .~0.99] [%c4 .~0.2]]) &)
   =/  ranked  (peek-queue core)
-  =^  replayed  core  (step core [%delete-item %s1 %c1])
+  =^  replayed  core  (step core [%delete-item %s1 %c1] &)
   =/  stack-op=state-operation  [%create-stack %planned '' 'Planned' '' '' '' '' '']
   =/  card-op=state-operation  [%create-card %planned %card 'Card' 'front' 'back' '' '' '']
   =/  fences=(list entity-precondition)
@@ -1055,14 +1060,14 @@
   =.  core
     (do core [%propose-change %plan 'Create' 'Create two entities' ~[stack-op card-op] fences])
   =/  plan  (need plan:(~(got by changes:(peek-ai core)) %plan))
-  =^  applied  core  (step core [%apply-change %plan plan])
+  =^  applied  core  (step core [%apply-change %plan plan] &)
   =/  peer  ~(. seer-agent %*(. bol our ~nec, src ~nec))
   =.  peer  (do peer [%new-stack %shared 'Remote' ~])
   =.  peer  (do peer [%new-item ~nec ~nec %shared %r1 'Card' *perm-config 'front' 'back'])
   =/  source  (need (peek-stack peer %shared))
   =.  core  +:(on-agent:core /import/~nec/shared [%fact %seer-stack !>(source)])
-  =^  copied  core  (step core [%copy-stack ~nec %shared %.n])
-  =^  gone  core  (step core [%delete-stack ~zod %s1])
+  =^  copied  core  (step core [%copy-stack ~nec %shared %.n] &)
+  =^  gone  core  (step core [%delete-stack ~zod %s1] &)
   ;:  weld
     %+  expect-eq  !>(`(list review)`~[(card-in %c4) (card-in %c1)])
     !>((scag 2 ranked))
