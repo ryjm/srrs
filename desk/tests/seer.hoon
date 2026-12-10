@@ -976,10 +976,10 @@
     (expect-eq !>(b+%.n) !>((json-field (peek-rwkv core) 'fresh')))
   ==
 ::
-::  +queue-facts: the queue sets /seer-primary and the due counts
+::  +feed-facts: the queue sets /seer-primary and the due counts
 ::  /seertile get from one event's cards, in order
 ::
-++  queue-facts
+++  feed-facts
   |=  cards=(list card:agent:gall)
   ^-  [sets=(list (set review)) counts=(list json)]
   :-  %+  murn  cards
@@ -1004,7 +1004,7 @@
   |=  [before=(list review) cards=(list card:agent:gall) core=agent:gall]
   ^-  tang
   =/  queue  (peek-queue core)
-  =/  facts  (queue-facts cards)
+  =/  facts  (feed-facts cards)
   ?:  ?&  =((silt before) (silt queue))
           ?=(~ sets.facts)
           ?=(~ counts.facts)
