@@ -208,6 +208,22 @@ test("real artifact: wasm R equals the native engine and the fork", { skip }, as
   assert.ok(vsFork <= 1e-4, `wasm vs fork: ${vsFork}`);
 });
 
+test("real artifact: an engine kept across reviews predicts what a fresh one does", { skip }, async () => {
+  const load = () => wasmEngine(read("engine.wasm"), read("weights.bin"));
+  const kept = await load();
+  const first = key(events[0]);
+  const inputs = [
+    ...[events.length - 3, events.length - 2, events.length]
+      .map((n) => ({ now_ms, events: events.slice(0, n) })),
+    { now_ms: now_ms + 15 * MINUTE, events },
+    { now_ms, events: events.filter((event) => key(event) !== first) },
+  ];
+  for (const input of inputs) {
+    assert.deepEqual(kept.predict(input), (await load()).predict(input),
+      `${input.events.length} answers at ${input.now_ms}`);
+  }
+});
+
 test("real artifact: the worker engine posts what the page-thread engine would", { skip }, async () => {
   const head = events.at(-1).id;
   const bodies = [];
@@ -217,6 +233,33 @@ test("real artifact: the worker engine posts what the page-thread engine would",
   }
   assert.notEqual(bodies[1], null);
   assert.equal(bodies[1], bodies[0], "same head, artifact and scores");
+});
+
+test("real artifact: one worker serves a page's reviews, each posting what a fresh engine would", { skip }, async () => {
+  let workers = 0;
+  const engine = workerEngine(() => {
+    workers++;
+    return nodeWorker();
+  });
+  const kept = {};
+  try {
+    for (const n of [events.length - 2, events.length - 1, events.length]) {
+      const revlog = events.slice(0, n);
+      const at = revlog.at(-1).answered_at + MINUTE;
+      const page = await stubShip(revlog, revlog.at(-1).id, at);
+      const body = await run({ fetch: page.fetch, engine, base: "https://ship.example/" }, kept);
+      const fresh = await stubShip(revlog, revlog.at(-1).id, at);
+      assert.notEqual(body, null, `${n} answers`);
+      assert.equal(body, await run({ fetch: fresh.fetch, engine: wasmEngine, base: "https://ship.example/" }),
+        `${n} answers`);
+      if (n > events.length - 2) {
+        assert.deepEqual(page.gets, [["/~/scry/seer/rwkv.json", "same-origin"]], "a later run fetches only the config");
+      }
+    }
+    assert.equal(workers, 1);
+  } finally {
+    kept.engine?.close();
+  }
 });
 
 // 4,096 answers over 256 cards, one learning start each, a day apart.
@@ -259,8 +302,10 @@ test("real artifact: a long replay in the worker leaves the page thread free", {
     if (!done) setTimeout(tick, 0);
   };
   setTimeout(tick, 0);
-  const rows = await engine.predict(input);
-  done = true;
+  const rows = await engine.predict(input).finally(() => {
+    done = true;
+    engine.close();
+  });
   console.log(`page thread: ${blocked.toFixed(0)} ms blocked inline; ` +
     `${ticks} timer ticks, longest gap ${longest.toFixed(1)} ms with the worker`);
   assert.deepEqual(rows, expected);
