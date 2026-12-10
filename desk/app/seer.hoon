@@ -5645,11 +5645,9 @@
     ease.learn
   =/  chg  (~(got by ease-changes) recall-grade)
   =/  a  (add:rs ease.learn chg)
-  ?:  (gte a ease-min)
-    a
-  ?:  (gte a ease-max)
-    ease-max
-  ease-min
+  ?:  (lth:rs a ease-min)  ease-min
+  ?:  (gth:rs a ease-max)  ease-max
+  a
 ::
 ++  next-box
   |=  [=recall-grade =learn]
