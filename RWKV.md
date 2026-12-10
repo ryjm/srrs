@@ -147,6 +147,8 @@ The engine is reproducible in a clean environment: no `CARGO_PROFILE_*`, `CARGO_
 
 `tools/verify-rwkv` is the required check. It builds the artifact into `rwkv-engine/dist/`, writes the native engine's output on the fixture beside it, runs the engine's tests against the committed fork numbers, and runs every Node test, which put the built artifact through the loader with a stubbed ship. It fails on any failure, missing input, or skipped test. Run alone, `node --test tools/*.test.mjs` fails when the artifact is missing; `RWKV_ARTIFACT_OPTIONAL=1` skips the artifact tests instead, for a local run that has not built it.
 
+The pins are tested too. `tools/build-rwkv-artifact.test.mjs`, offline, runs the build against a stand-in download of other bytes and checks it stops with no manifest, weights or engine in `OUT`, and that `RWKV.md`, `NOTICE` and `parity/run.sh` name the pinned weights and commit. With the artifact built, `tools/rwkv-artifact.test.mjs` checks that `weights.bin` and `engine.wasm` are the pinned files and that the manifest names them.
+
 ### Weights: evaluation only
 
 `weights.bin` is byte for byte `rwkv-small-instant-only/weights.int8.bin` from the SM98 release [`rwkv-family-2026-11-13`](https://github.com/JSchoreels/anki-rwkv/releases/tag/rwkv-family-2026-11-13) of anki-rwkv (SHA-256 `b2f335bd712b9d602150201de41ab5a0f0a4c291644705e2aa1ed2a1bf1592c3`). That release ships [`WEIGHTS-NOTICE.md`](rwkv-engine/WEIGHTS-NOTICE.md), copied unchanged into `rwkv-engine/` and by the build into `OUT`. It says:
