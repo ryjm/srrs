@@ -208,6 +208,22 @@ test("real artifact: wasm R equals the native engine and the fork", { skip }, as
   assert.ok(vsFork <= 1e-4, `wasm vs fork: ${vsFork}`);
 });
 
+test("real artifact: an engine kept across reviews predicts what a fresh one does", { skip }, async () => {
+  const load = () => wasmEngine(read("engine.wasm"), read("weights.bin"));
+  const kept = await load();
+  const first = key(events[0]);
+  const inputs = [
+    ...[events.length - 3, events.length - 2, events.length]
+      .map((n) => ({ now_ms, events: events.slice(0, n) })),
+    { now_ms: now_ms + 15 * MINUTE, events },
+    { now_ms, events: events.filter((event) => key(event) !== first) },
+  ];
+  for (const input of inputs) {
+    assert.deepEqual(kept.predict(input), (await load()).predict(input),
+      `${input.events.length} answers at ${input.now_ms}`);
+  }
+});
+
 test("real artifact: the worker engine posts what the page-thread engine would", { skip }, async () => {
   const head = events.at(-1).id;
   const bodies = [];

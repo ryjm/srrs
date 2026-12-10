@@ -89,7 +89,7 @@ Output: UTF-8 JSON `[{"owner": "~zod", "stack": "s1", "item": "c1", "r": 0.83}, 
 
 ### Replay
 
-The engine in `rwkv-engine/` runs RWKV-Instant model SM98 from the Anki fork [JSchoreels/anki](https://github.com/JSchoreels/anki) ("the fork"; commit in [Artifact](#artifact)). It was trained on Anki revlog rows, so each predict replays the whole scry revlog as Anki rows, from a fresh state, in `answered_at` order (ties by `id`), then asks for each card's recall at `now_ms`:
+The engine in `rwkv-engine/` runs RWKV-Instant model SM98 from the Anki fork [JSchoreels/anki](https://github.com/JSchoreels/anki) ("the fork"; commit in [Artifact](#artifact)). It was trained on Anki revlog rows, so each predict gives the scores of a replay of the whole scry revlog as Anki rows, from a fresh state, in `answered_at` order (ties by `id`), followed by a query for each card's recall at `now_ms`:
 
 | model input | from the scry |
 | --- | --- |
@@ -104,7 +104,9 @@ The engine in `rwkv-engine/` runs RWKV-Instant model SM98 from the Anki fork [JS
 
 Each card's answers must be one incarnation, as the live revlog sends them: a `learn` answer only as the card's first. `predict` fails on an input with a later `learn` for a card. Replayed as the same card, a second learning start would put the card's cumulative elapsed time outside the model's input domain, and the shared deck, preset and global state would carry it to every card, which can collapse all scores to one plausible value.
 
-State is kept in f32; the fork's desktop default quantizes it to save memory across sessions, which a run that replays and discards does not need.
+An instance keeps the state of its last replay. When a predict's rows begin with all the rows of that replay, as they do after the scry adds an answer, it replays only the rows after them; any other input, such as a revlog without a deleted card's answers, is replayed from a fresh state. The output is the same either way, byte for byte, so a review costs one replayed row and one query per card instead of a replay of the whole history.
+
+State is kept in f32; the fork's desktop default quantizes it to save memory across sessions, which an instance that keeps it for one page does not need.
 
 ### Predictions POST
 
