@@ -300,6 +300,69 @@ test("a run that outlives its review view posts but does not refresh", async () 
   assert.deepEqual(held.refreshes, []);
 });
 
+// A review view as the page has it, with `remaining` cards left.
+const reviewView = (remaining) => ({
+  isConnected: true,
+  getAttribute: (name) => (name === "data-remaining" ? String(remaining) : null),
+});
+
+// A page whose scheduler runs on a stub clock against the stubbed ship;
+// configure() sets config fields over the default config and `fields`.
+async function clocked(fields) {
+  const hash = await sha256Hex(await manifestBytes());
+  const served = await files(hash);
+  const configure = (more) => {
+    served["/~/scry/seer/rwkv.json"] = { ...config(hash), ...fields, ...more };
+  };
+  configure({});
+  const stub = stubFetch(served);
+  const clock = { now: 0 };
+  const request = scheduler({
+    fetch: stub.fetch, engine: stubEngine, base: "http://ship/", refresh: () => {},
+    now: () => clock.now,
+  });
+  const reads = () => stub.requests.filter(({ url }) => url === "/~/scry/seer/rwkv.json").length;
+  return { request, clock, configure, reads, posts: stub.posts };
+}
+
+test("an idle empty review reads the config once a minute, not on every poll", async () => {
+  const page = await clocked({ fresh: true });
+  for (page.clock.now = 0; page.clock.now < 600_000; page.clock.now += 5_000) {
+    await page.request(reviewView(0));
+  }
+  assert.equal(page.reads(), 10, "120 polls over 10 minutes");
+});
+
+test("the first empty review after an answer here runs at once", async () => {
+  const page = await clocked({});
+  await page.request(reviewView(1));
+  page.clock.now = 3_000;
+  page.configure({ head: 4 });
+  await page.request(reviewView(0));
+  assert.deepEqual(postedHeads(page.posts), ["3", "4"]);
+});
+
+test("a review with cards left runs on every request", async () => {
+  const page = await clocked({ fresh: true });
+  for (page.clock.now = 0; page.clock.now < 5_000; page.clock.now += 1_000) {
+    await page.request(reviewView(3));
+  }
+  assert.equal(page.reads(), 5);
+});
+
+test("an idle empty review notices an answer made elsewhere within a minute", async () => {
+  const page = await clocked({ fresh: true });
+  await page.request(reviewView(0));
+  page.configure({ head: 4, fresh: false });
+  for (page.clock.now = 5_000; page.clock.now < 60_000; page.clock.now += 5_000) {
+    await page.request(reviewView(0));
+  }
+  assert.deepEqual(page.posts, [], "polls in the quiet minute read nothing");
+  page.clock.now = 60_000;
+  await page.request(reviewView(0));
+  assert.deepEqual(postedHeads(page.posts), ["4"]);
+});
+
 test("requests during a run coalesce into one rerun at the latest head", async () => {
   const held = await heldRun();
   const views = [{ isConnected: true }, { isConnected: true }, { isConnected: true }];
