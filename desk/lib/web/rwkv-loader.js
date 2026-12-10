@@ -9,6 +9,8 @@
   var LOADER_URL = "/apps/seer/rwkv-loader.js";
   // the ship's artifact store; each file is at its sha-256
   var STORE_PATH = "/apps/seer/rwkv/";
+  // how long an idle empty review goes between runs (see scheduler)
+  var QUIET_MS = 60000;
 
   async function sha256Hex(bytes) {
     var digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -270,11 +272,27 @@
       busy = null;
       if (accepted && view.isConnected) deps.refresh();
     }
+    // The review with nothing left to review polls every few seconds, and
+    // each poll asks for a run, which reads the whole revlog. A request
+    // from such a view that follows another from one is skipped while it
+    // comes less than QUIET_MS after the last run started: an answer made
+    // elsewhere, or predictions aging out, shows up that much later. The
+    // first empty view after a review on this page always runs. deps.now
+    // is the clock, for tests; Date.now otherwise.
+    var clock = deps.now || Date.now;
+    var polling = false;
+    var quietUntil = 0;
     return function request(view) {
+      var empty = typeof view.getAttribute === "function" &&
+        view.getAttribute("data-remaining") === "0";
+      var poll = empty && polling;
+      polling = empty;
       if (busy) {
         next = view;
         return busy;
       }
+      if (poll && clock() < quietUntil) return Promise.resolve();
+      quietUntil = clock() + QUIET_MS;
       busy = loop(view);
       return busy;
     };

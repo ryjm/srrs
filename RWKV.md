@@ -58,6 +58,8 @@ The config read and the POST use `credentials: "same-origin"`. An artifact fetch
 
 htmx runs the script again each time it swaps in a review view. One run is in flight per page. A request that arrives during a run waits, replacing any earlier waiting request, and gets one more run against the latest config and head when the current run ends. After a run the ship accepted (HTTP 200), the loader refreshes `#seer-app` only if the review view that made the latest request is still in the document, so a late result never replaces another page.
 
+The review with nothing left to review (`data-remaining="0"`) polls the ship every 5 s, and each poll swaps in a review view. A request from such a view that follows another one from such a view, less than 60 s after the last run started, gets no run: an idle page reads the config, and with it the whole revlog, once a minute instead of every 5 s. An answer made elsewhere, or predictions aging past their 15 minutes, is noticed up to a minute later. The first empty view after a review on the same page always runs, so the last answer of a session is scored at once.
+
 ### Manifest
 
 ```json
