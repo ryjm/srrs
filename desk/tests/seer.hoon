@@ -914,20 +914,29 @@
   ==
 ::
 ::  cards with equal scores keep the order the queue lists cards in, as
-::  they always have, however many share a score
+::  they always have, however many share a score; 0 and -0 are equal
+::  scores, so cards scored with either keep that order too
 ::
 ++  test-rwkv-equal-scores-keep-card-order
   ^-  tang
   =/  core  rwkv-deck
   =.  core  (do core [%set-rwkv-config (rwkv-on 200)])
-  =.  core
-    %+  do  core
-    (predict (head-of core) ~[[%c1 .~0.5] [%c2 .~0.5] [%c3 .~0.2] [%c4 .~0.5] [%c5 .~0.5]])
   =/  tied=(list @tas)
     %+  murn  ~(val by items:(need (peek-stack core %s1)))
     |=(=item ?:(=(%c3 name.item) ~ `name.item))
-  %+  expect-eq  !>(`(list @tas)`[%c3 tied])
-  !>((turn (peek-queue core) |=(rev=review item.rev)))
+  =/  halves=(list [@tas @rd])
+    (turn tied |=(name=@tas [name .~0.5]))
+  =/  zeros=(list [@tas @rd])
+    p:(spin tied & |=([name=@tas plus=?] [[name ?:(plus .~0 .~-0)] !plus]))
+  =/  queue
+    |=  rows=(list [@tas @rd])
+    ^-  (list @tas)
+    =/  scored  (do core (predict (head-of core) rows))
+    (turn (peek-queue scored) |=(rev=review item.rev))
+  ;:  weld
+    (expect-eq !>(`(list @tas)`[%c3 tied]) !>((queue [[%c3 .~0.2] halves])))
+    (expect-eq !>(`(list @tas)`(snoc tied %c3)) !>((queue [[%c3 .~0.5] zeros])))
+  ==
 ::
 ::  min-daily counts unpredicted sm-2 cards before padding with the
 ::  lowest-r cards above target.

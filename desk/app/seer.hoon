@@ -145,14 +145,16 @@
   ::  +sort pivots on a list's first element, so a run of equal scores,
   ::  as a collapsed model gives every card, costs it a pass per card.
   ::  it sorts the distinct scores instead, each keeping its cards in
-  ::  .cards order, the order a stable sort gives
+  ::  .cards order, the order a stable sort gives. -0 and 0 are equal
+  ::  scores with different bits, so they share one run
   ::
   =/  runs=(map @rd (list review))
     %+  roll  (flop cards)
     |=  [rev=review runs=(map @rd (list review))]
     =/  p  (~(get by r) `card-key`[who.rev stack.rev item.rev])
     ?~  p  runs
-    (~(put by runs) u.p [rev (~(gut by runs) u.p ~)])
+    =/  k=@rd  ?:(=(.~-0 u.p) .~0 u.p)
+    (~(put by runs) k [rev (~(gut by runs) k ~)])
   =/  scored=(list [rev=review p=@rd])
     %-  zing
     %+  turn  (sort ~(tap in ~(key by runs)) lth:rd)
