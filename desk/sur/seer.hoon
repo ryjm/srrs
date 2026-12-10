@@ -241,7 +241,6 @@
       review-revision=@ud
       present=?
   ==
-+$  entity-reference  [key=entity-key incarnation=@ud]
 +$  entity-precondition
   [key=entity-key seen=(unit entity-version) content=? review=?]
 +$  work-checkpoint
