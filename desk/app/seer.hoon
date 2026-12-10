@@ -2844,6 +2844,13 @@
         (~(got by stacks) stak.act)
       (~(got by stack-subs) who.act stak.act)
     =.  state  (archive-context-scope [%stack who.act stak.act ~])
+    ::  our stack's cards take their provenance with them, as a deleted
+    ::  card does; a followed stack of the same name has none of ours
+    ::
+    =?  provenance.state  =(our.bol who.act)
+      %-  malt
+      %+  skip  ~(tap by provenance.state)
+      |=([[stack=@tas card=@tas] *] =(stack stak.act))
     =<  abet
     (~(delete-stack stack-emit stack-to-delete) who.act)
       %delete-item

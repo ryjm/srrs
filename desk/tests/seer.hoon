@@ -1392,6 +1392,35 @@
     (expect-eq !>(%.y) !>((~(has by review-items.committed) %card)))
   ==
 ::
+::  deleting our stack drops the provenance of its cards, as deleting a
+::  card drops its own, so a card made again under those names has none;
+::  unfollowing another ship's stack of the same name keeps ours
+::
+++  test-deleted-stack-takes-its-provenance
+  ^-  tang
+  =/  stack-op=state-operation  [%create-stack %planned '' 'Planned' '' '' '' '' '']
+  =/  card-op=state-operation  [%create-card %planned %card 'Card' 'front' 'back' '' '' '']
+  =/  fences=(list entity-precondition)
+    ~[[[%stack ~zod %root %planned] ~ %.y %.n] [[%card ~zod %planned %card] ~ %.y %.y]]
+  =/  core
+    (do ag [%propose-change %good 'Create' 'Create two entities' ~[stack-op card-op] fences])
+  =.  core  (do core [%apply-change %good (need plan:(~(got by changes:(peek-ai core)) %good))])
+  =/  applied  provenance:(peek-ai core)
+  =/  peer  ~(. seer-agent %*(. bol our ~nec, src ~nec))
+  =.  peer  (do peer [%new-stack %planned 'Remote' ~])
+  =.  core
+    +:(on-agent:core /import/~nec/planned [%fact %seer-stack !>((need (peek-stack peer %planned)))])
+  =.  core  (do core [%delete-stack ~nec %planned])
+  =/  unfollowed  provenance:(peek-ai core)
+  =.  core  (do core [%delete-stack ~zod %planned])
+  =.  core  (do core [%new-stack %planned 'Planned' ~])
+  =.  core  (do core [%new-item ~zod ~zod %planned %card 'Card' *perm-config 'front' 'back'])
+  ;:  weld
+    (expect-eq !>(%.y) !>((~(has by applied) [%planned %card])))
+    (expect-eq !>(applied) !>(unfollowed))
+    (expect-eq !>(%.n) !>((~(has by provenance:(peek-ai core)) [%planned %card])))
+  ==
+::
 ++  test-operation-replay-and-retirement
   ^-  tang
   =/  core  ag
