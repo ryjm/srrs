@@ -2450,6 +2450,52 @@
     (expect-eq !>(%.y) !>((lte (met 3 (en:json:html unchanged)) 1.024)))
   ==
 ::
+::  each way a source on another ship is fetched watches the publisher's
+::  file for the source's current generation, with a two-minute timer on
+::  that generation, and records the fetch as outstanding: adding the
+::  source, retrying it after its timer failed it, refreshing it loaded
+::
+++  test-shared-fetch-follows-the-generation
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack one' ~])
+  =/  shared
+    |=  cards=(list card:agent:gall)
+    ^-  (list card:agent:gall)
+    %+  skim  cards
+    |=  =card:agent:gall
+    ?=([%pass [?(%shared-fetch %shared-timeout) *] *] card)
+  =/  fetch
+    |=  gen=@ud
+    ^-  (list card:agent:gall)
+    :~  [%pass /shared-fetch/clay/(scot %ud gen) %agent [~nec %seer] %watch /shared-context/file/base/fixture/txt]
+        [%pass /shared-timeout/clay/(scot %ud gen) %arvo %b %wait (add fixed-now ~m2)]
+    ==
+  =/  generation
+    |=  c=agent:gall
+    ^-  @ud
+    generation:(~(got by contexts:(peek-ai c)) %clay)
+  =^  added  core
+    (run core [%add-context-source %clay [%stack ~zod %s1 ~] %clay 'Clay' '/~nec/base/fixture/txt' ''])
+  =/  first  (generation core)
+  =^  timed-out  core  (arvo core /shared-timeout/clay/(scot %ud first) wake)
+  =/  failed  status:(~(got by contexts:(peek-ai core)) %clay)
+  =^  retried  core  (run core [%retry-context-source %clay])
+  =/  second  (generation core)
+  =.  core  (take-clay core %clay second 'Clay text')
+  =/  loaded  status:(~(got by contexts:(peek-ai core)) %clay)
+  =^  refreshed  core  (run core [%refresh-context-source %clay])
+  =/  third  (generation core)
+  ;:  weld
+    (expect-eq !>((fetch first)) !>((shared added)))
+    (expect-eq !>(%failed) !>(failed))
+    (expect-eq !>((fetch second)) !>((shared retried)))
+    (expect-eq !>(%ready) !>(loaded))
+    (expect-eq !>((fetch third)) !>((shared refreshed)))
+    (expect-eq !>(%.y) !>(&((lth first second) (lth second third))))
+    %+  expect-eq  !>(`(unit keen-track)``[~nec /base/fixture/txt fixed-now])
+    !>((~(get by outstanding-keens:(saved core)) %clay))
+  ==
+::
 ::  Unlink exact owner/card scopes, retaining the immutable queued input.
 ::  A late response for an unlinked fetch changes nothing.
 ::
