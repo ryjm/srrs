@@ -1925,6 +1925,29 @@
     (expect-eq !>([%failed 'fetch-failed']) !>(empty))
   ==
 ::
+::  a work id need not parse as a symbol: the reply to a web source
+::  named 1web settles it, and so does the deadline of one named 2web
+::
+++  test-work-ids-need-not-be-symbols
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =/  fetched  (@tas '1web')
+  =/  slow  (@tas '2web')
+  =^  ignored  core  (web-source core fetched 'https://example.com/a')
+  =^  ignored  core  (web-source core slow 'https://example.com/b')
+  =^  ignored  core
+    %^  arvo  core  (request-wire %context fetched 1)
+    (finished 200 ~[['content-type' 'text/plain']] 'Hello')
+  =^  ignored  core  (arvo core (deadline-wire %context slow 1) wake)
+  =/  outcome
+    |=  id=@tas
+    =/  source  (~(got by contexts:(peek-ai core)) id)
+    [status.source error.source]
+  ;:  weld
+    (expect-eq !>([%ready '']) !>((outcome fetched)))
+    (expect-eq !>([%failed 'timeout']) !>((outcome slow)))
+  ==
+::
 ::  Codex sign-in is the device flow, run entirely by the ship: usercode,
 ::  self-polling, exchange, and an account slot whose secrets no read shows.
 ::

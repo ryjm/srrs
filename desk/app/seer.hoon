@@ -397,12 +397,16 @@
         (shared-fetch-timeout:sc i.t.wire)
           [%shared-manifest-timeout @ ~]
         (remote-manifest-timeout:sc (slav %p i.t.wire))
+        ::  a wire carries a work or sign-in id as the action named it,
+        ::  which need not parse as a symbol (1web, a uuid); read it back
+        ::  as it is, so the reply and the deadline still reach the work
+        ::
           [%seer-request @ @ @ ~]
         ?.  ?=([%iris %http-response *] sign-arvo)  [~ state]
-        (take-response:sc (slav %tas i.t.wire) (slav %tas i.t.t.wire) (slav %ud i.t.t.t.wire) client-response.sign-arvo)
+        (take-response:sc (slav %tas i.t.wire) (@tas i.t.t.wire) (slav %ud i.t.t.t.wire) client-response.sign-arvo)
           [%seer-login @ @ @ ~]
         ?.  ?=([%iris %http-response *] sign-arvo)  [~ state]
-        (take-login-response:sc (slav %tas i.t.wire) (slav %tas i.t.t.wire) (slav %ud i.t.t.t.wire) client-response.sign-arvo)
+        (take-login-response:sc (@tas i.t.wire) (slav %tas i.t.t.wire) (slav %ud i.t.t.t.wire) client-response.sign-arvo)
           [%seer-renew @ @ ~]
         ?.  ?=([%iris %http-response *] sign-arvo)  [~ state]
         =/  provider  ((soft ai-provider) (slav %tas i.t.wire))
@@ -414,9 +418,9 @@
         ?~  provider  [~ state]
         (take-catalog:sc u.provider (slav %ud i.t.t.wire) client-response.sign-arvo)
           [%seer-deadline @ @ @ ~]
-        (take-deadline:sc (slav %tas i.t.wire) (slav %tas i.t.t.wire) (slav %ud i.t.t.t.wire))
+        (take-deadline:sc (slav %tas i.t.wire) (@tas i.t.t.wire) (slav %ud i.t.t.t.wire))
           [%seer-poll @ @ ~]
-        (take-login-poll:sc (slav %tas i.t.wire) (slav %ud i.t.t.wire))
+        (take-login-poll:sc (@tas i.t.wire) (slav %ud i.t.t.wire))
           [%seer-renew-deadline @ @ ~]
         =/  provider  ((soft ai-provider) (slav %tas i.t.wire))
         ?~  provider  [~ state]
