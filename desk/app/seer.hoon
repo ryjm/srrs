@@ -3745,8 +3745,12 @@
       next-attempt
     ==
       %delete-card-question
+    =/  question  (~(get by questions.state) id.act)
+    ?~  question  [~ state]
     =.  questions.state  (~(del by questions.state) id.act)
-    [~ state]
+    ?.  =(%working status.u.question)  [~ state]
+    =/  key=entity-key  [%question our.bol %root id.act]
+    [(cancel-cards key attempt.u.question) (mark-unknown key %cancelled)]
       %request-change
     ?:  (~(has by changes.state) id.act)  (fail-action %conflict %change-id-in-use)
     ?.  ?&(!=('' prompt.act) (bounded-text:ev prompt.act 131.072))
