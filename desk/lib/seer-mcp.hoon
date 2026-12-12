@@ -715,7 +715,7 @@
           (text-arg args 'source' 4.096)  (text-arg args 'created_by' 128)
           (text-arg args 'objective' 4.096)  (text-arg args 'claim' 4.096)
           (text-arg args 'why_new' 4.096)  (text-arg args 'caveat' 4.096)
-          ?~((string-arg args 'packet_ref') ~ `(hex-arg args 'packet_ref'))
+          `(hex-arg args 'packet_ref')
           (need (citations-arg args))  (preconditions-arg args 'preconditions' 256)
       ==
     %add-context-source
@@ -771,8 +771,8 @@
 ++  stage-card-tool
   %-  mutation-tool
   :*  'seer/stage-card'  %stage-card
-      'Stage one supported proposal in an existing stack. Include objective, claim, novelty and caveat; evidence citations qualify provenance, not truth. Read learning memory before generating. For a new stack plus cards use one propose-change plan.'
-      ~['capture_id' 'proposal_id' 'stack_id' 'card_id' 'title' 'front' 'back' 'rationale' 'source' 'created_by' 'objective' 'claim' 'why_new' 'caveat' 'citations' 'preconditions']  ~['packet_ref']
+      'Stage one supported proposal in an existing stack using the prepared capture packet_ref. Include objective, claim, novelty and caveat; evidence citations qualify provenance, not truth. Read learning memory before generating. For a new stack plus cards use one propose-change plan.'
+      ~['capture_id' 'proposal_id' 'stack_id' 'card_id' 'title' 'front' 'back' 'rationale' 'source' 'created_by' 'objective' 'claim' 'why_new' 'caveat' 'packet_ref' 'citations' 'preconditions']  ~
   ==
 ::
 ++  ask-card-tool

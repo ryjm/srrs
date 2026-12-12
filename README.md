@@ -388,7 +388,8 @@ For an existing stack:
 1. Orient, inspect the target, and query `seer/lookup-learning`.
 2. Open one capture and attach the relevant evidence.
 3. Select a published profile and freeze the evidence with `seer/prepare-capture`.
-4. Stage supported, nonduplicate proposals with citations and preconditions.
+4. Read the capture's `packet_ref` from `seer/list-captures`. Pass it to
+   `seer/stage-card` with the proposal, citations, and preconditions.
 5. Inspect the packet and exact proposal preview in `/apps/seer/inbox`.
 6. Approve or reject as the human operator, then study approved cards.
 
