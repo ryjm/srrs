@@ -4793,6 +4793,21 @@
   ^-  @t
   (clean-body:effects front.content:(~(got by items.stack) name))
 ::
+++  test-imported-stack-references
+  ^-  tang
+  =/  name  (string-to-symbol "1Deck")
+  =/  core  (do ag [%new-stack name 'Deck' ~])
+  =.  core  (do core [%new-item ~zod ~zod name %c1 'Card' *perm-config 'front' 'back'])
+  =/  states  -:(send core owner %'GET' '/seer/learn/1deck.json' ~ ~)
+  =/  card  -:(send core owner %'GET' '/seer/learn/1deck/c1.json' ~ ~)
+  =/  graded  (answer-form core 'grade' [~zod name %c1] 'good' `(head-revision-of core))
+  ;:  weld
+    (expect-eq !>(200) !>((status states)))
+    (expect-eq !>(200) !>((status card)))
+    (expect-eq !>(~) !>((peek-queue core.graded)))
+    (expect-eq !>(1) !>((lent (review-timers cards.graded))))
+  ==
+::
 ++  test-imported-card-forms
   ^-  tang
   ::  A digit-leading key from a file imported before answers entered the hash.
