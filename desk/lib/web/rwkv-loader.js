@@ -9,6 +9,8 @@
   var LOADER_URL = "/apps/seer/rwkv-loader.js";
   // the ship's artifact store; each file is at its sha-256
   var STORE_PATH = "/apps/seer/rwkv/";
+  // how long an idle empty review goes between runs (see scheduler)
+  var QUIET_MS = 60000;
 
   async function sha256Hex(bytes) {
     var digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -101,72 +103,137 @@
   }
 
   // The engine in a Web Worker, so a long replay never blocks the page.
-  // makeWorker() returns a worker running serveEngine; it gets the bytes
-  // run() already checked against the manifest, and serves one prediction.
+  // makeWorker() returns a worker running serveEngine. The worker gets the
+  // bytes run() checked against the manifest once, and keeps the engine,
+  // with the state of its last replay, for every predict until close().
+  // One request is in flight at a time.
   function workerEngine(makeWorker) {
-    return async function (engineBytes, weightBytes) {
-      return {
+    return function (engineBytes, weightBytes) {
+      var worker = makeWorker();
+      var waiting = null;
+      var ended = null;
+      function settle(data) {
+        var answer = waiting;
+        waiting = null;
+        if (answer) answer(data);
+      }
+      function end(why) {
+        if (!ended) {
+          ended = why;
+          worker.terminate();
+        }
+        settle({ error: ended });
+      }
+      function ask(message) {
+        return new Promise(function (resolve, reject) {
+          if (ended) throw new Error(ended);
+          waiting = function (data) {
+            if (data.error) reject(new Error(data.error));
+            else resolve(data);
+          };
+          worker.postMessage(message);
+        });
+      }
+      worker.onmessage = function (e) { settle(e.data); };
+      worker.onerror = function (e) { end("rwkv: engine worker: " + (e && e.message)); };
+      var engine = {
         predict: function (input) {
-          return new Promise(function (resolve, reject) {
-            var worker = makeWorker();
-            worker.onmessage = function (e) {
-              worker.terminate();
-              if (e.data.error) reject(new Error(e.data.error));
-              else resolve(e.data.rows);
-            };
-            worker.onerror = function (e) {
-              worker.terminate();
-              reject(new Error("rwkv: engine worker: " + (e && e.message)));
-            };
-            worker.postMessage({ engine: engineBytes, weights: weightBytes, input: input });
-          });
+          return ask({ input: input }).then(function (data) { return data.rows; });
         },
+        close: function () { end("rwkv: engine closed"); },
       };
+      return ask({ engine: engineBytes, weights: weightBytes }).then(
+        function () { return engine; },
+        function (err) { engine.close(); throw err; },
+      );
     };
   }
 
-  // The worker side of workerEngine; scope is the worker's global.
+  // The worker side of workerEngine; scope is the worker's global. The
+  // first message loads the engine, and each later one is a predict.
   function serveEngine(scope) {
+    var engine = null;
     scope.onmessage = async function (e) {
       try {
-        var engine = await wasmEngine(e.data.engine, e.data.weights);
-        scope.postMessage({ rows: engine.predict(e.data.input) });
+        if (engine === null) {
+          engine = await wasmEngine(e.data.engine, e.data.weights);
+          scope.postMessage({ loaded: true });
+        } else {
+          scope.postMessage({ rows: engine.predict(e.data.input) });
+        }
       } catch (err) {
         scope.postMessage({ error: String((err && err.message) || err) });
       }
     };
   }
 
-  // deps: {fetch, engine, base}. Returns the poke body sent, or null.
-  async function run(deps) {
+  // Ends the engine kept holds, if any, so that the next run loads one.
+  function release(kept) {
+    var engine = kept.engine;
+    kept.engine = kept.manifest = kept.files = null;
+    if (engine && engine.close) engine.close();
+  }
+
+  // The engine for config's artifact. kept holds the engine an earlier run
+  // loaded, with the sha-256 of the manifest it was checked against and of
+  // its two files. While that manifest is the configured one, the engine
+  // serves with no fetch; a new manifest that names the same files keeps
+  // it too. Otherwise the files are fetched, checked, and loaded afresh.
+  async function engineFor(deps, config, kept) {
+    var manifestHash = digest(config.artifact_hash);
+    if (kept.engine && kept.manifest === manifestHash) return kept.engine;
+    // this page's store entry for a checked sha-256
+    var storeUrl = function (hex) { return new URL(STORE_PATH + hex, deps.base).href; };
+    var fetchFile = function (url, hex) {
+      return fetchVerified(deps.fetch, url, hex, url === storeUrl(hex));
+    };
+    var base = new URL(config.artifact_url, deps.base);
+    // a manifest in the ship's store names its files by sha-256 there
+    var onShip = base.href === storeUrl(manifestHash);
+    var manifest = JSON.parse(new TextDecoder().decode(
+      await fetchFile(base.href, manifestHash),
+    ));
+    var files = [manifest.engine, manifest.weights].map(function (file) {
+      var hex = digest(file.sha256);
+      return { hex: hex, url: onShip ? storeUrl(hex) : new URL(file.url, base).href };
+    });
+    var key = files[0].hex + " " + files[1].hex;
+    if (!kept.engine || kept.files !== key) {
+      var engineBytes = await fetchFile(files[0].url, files[0].hex);
+      var weightBytes = await fetchFile(files[1].url, files[1].hex);
+      release(kept);
+      kept.engine = await deps.engine(engineBytes, weightBytes);
+      kept.files = key;
+    }
+    kept.manifest = manifestHash;
+    return kept.engine;
+  }
+
+  // deps: {fetch, engine, base}. kept: where a page keeps its engine from
+  // run to run (see engineFor); a run without it ends the engine it loads.
+  // Returns the poke body sent, or null.
+  async function run(deps, kept) {
+    var held = kept || {};
     try {
       var configRes = await deps.fetch(CONFIG_URL, { credentials: "same-origin" });
       if (!configRes.ok) throw new Error("rwkv: config " + configRes.status);
       var config = await configRes.json();
-      if (!config.enabled || !config.artifact_url || !config.artifact_hash) return null;
+      if (!config.enabled || !config.artifact_url || !config.artifact_hash) {
+        release(held);
+        return null;
+      }
       if (config.head === null || config.fresh) return null;
-      // this page's store entry for a checked sha-256
-      var storeUrl = function (hex) { return new URL(STORE_PATH + hex, deps.base).href; };
-      var fetchFile = function (url, hex) {
-        return fetchVerified(deps.fetch, url, hex, url === storeUrl(hex));
-      };
-      var manifestHash = digest(config.artifact_hash);
-      var base = new URL(config.artifact_url, deps.base);
-      // a manifest in the ship's store names its files by sha-256 there
-      var onShip = base.href === storeUrl(manifestHash);
-      var manifest = JSON.parse(new TextDecoder().decode(
-        await fetchFile(base.href, manifestHash),
-      ));
-      var fileBytes = function (file) {
-        var hex = digest(file.sha256);
-        return fetchFile(onShip ? storeUrl(hex) : new URL(file.url, base).href, hex);
-      };
-      var engineBytes = await fileBytes(manifest.engine);
-      var weightBytes = await fileBytes(manifest.weights);
-      var engine = await deps.engine(engineBytes, weightBytes);
-      // the ship's clock, the one its revlog uses: a browser clock behind
-      // the newest answer would query before the history it replays
-      var rows = await engine.predict({ now_ms: config.now_ms, events: config.revlog });
+      var engine = await engineFor(deps, config, held);
+      var rows;
+      try {
+        // the ship's clock, the one its revlog uses: a browser clock behind
+        // the newest answer would query before the history it replays
+        rows = await engine.predict({ now_ms: config.now_ms, events: config.revlog });
+      } catch (err) {
+        // the engine may be broken; the next run loads a new one
+        release(held);
+        throw err;
+      }
       var body = pokeBody(config, rows, "rwkv-" + config.head + "-" + config.now_ms);
       var res = await deps.fetch(POKE_URL, {
         method: "POST",
@@ -179,6 +246,8 @@
     } catch (err) {
       console.warn(err);
       return null;
+    } finally {
+      if (!kept) release(held);
     }
   }
 
@@ -186,14 +255,16 @@
   // replacing any earlier waiting request; when the run ends, one more run
   // serves it against the latest config and head. The page refreshes only
   // if some run was accepted and the latest requesting review view is
-  // still in the document. deps: run's deps plus refresh().
+  // still in the document. The runs share one kept engine (see engineFor).
+  // deps: run's deps plus refresh().
   function scheduler(deps) {
     var busy = null;
     var next = null;
+    var kept = {};
     async function loop(view) {
       var accepted = false;
       for (;;) {
-        if (await run(deps)) accepted = true;
+        if (await run(deps, kept)) accepted = true;
         if (!next) break;
         view = next;
         next = null;
@@ -201,11 +272,27 @@
       busy = null;
       if (accepted && view.isConnected) deps.refresh();
     }
+    // The review with nothing left to review polls every few seconds, and
+    // each poll asks for a run, which reads the whole revlog. A request
+    // from such a view that follows another from one is skipped while it
+    // comes less than QUIET_MS after the last run started: an answer made
+    // elsewhere, or predictions aging out, shows up that much later. The
+    // first empty view after a review on this page always runs. deps.now
+    // is the clock, for tests; Date.now otherwise.
+    var clock = deps.now || Date.now;
+    var polling = false;
+    var quietUntil = 0;
     return function request(view) {
+      var empty = typeof view.getAttribute === "function" &&
+        view.getAttribute("data-remaining") === "0";
+      var poll = empty && polling;
+      polling = empty;
       if (busy) {
         next = view;
         return busy;
       }
+      if (poll && clock() < quietUntil) return Promise.resolve();
+      quietUntil = clock() + QUIET_MS;
       busy = loop(view);
       return busy;
     };

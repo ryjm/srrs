@@ -11,12 +11,6 @@
 ::
 =,  seer-types
 |%
-+$  versioned-state
-  $%  [%0 seer-state-0]
-      [%1 seer-state-1]
-      [%2 seer-state-2]
-      [%3 seer-state]
-  ==
 ++  migrate-0-to-1
   |=  old=seer-state-0
   ^-  seer-state-1
@@ -252,8 +246,10 @@
     ^-  (quip card _this)
     =^  cards  state
       ?+  path  (on-watch:def path)
-        [%seertile *]                (peer-seertile:sc t.path)
-        [%seer-primary *]            [~ state]
+        ::  local feeds: /seer-primary carries every library delta and
+        ::  /seertile the due count, so no other ship may watch them
+        [%seertile *]                ?>(=(our.bol src.bol) (peer-seertile:sc t.path))
+        [%seer-primary *]            ?>(=(our.bol src.bol) [~ state])
         ::  Eyre watches for its response as the request's identity, a
         ::  guest's included; no other watcher may read a response
         [%http-response @ ~]         ?>((from-eyre bol i.t.path) [~ state])
@@ -275,7 +271,7 @@
     ?.  current-fetch  [~ this]
     =/  before  observation-view:sc
     =^  moves  this
-      |^  ^-  (quip card _this)
+      ^-  (quip card _this)
       ?+    -.sign  (on-agent:def wire sign)
           %watch-ack
         ?:  ?=([%shared-manifest @ ~] wire)
@@ -353,11 +349,6 @@
           ==
         ==
       ==
-      ++  pass-through
-        |=  =cage
-        ^-  card
-        (fact:io cage ~[wire])
-      --
     =/  act=(unit action)
       ?+  wire  ~
         [%shared-fetch @ @ ~]  `[%refresh-context-source i.t.wire]
@@ -654,24 +645,44 @@
   |=  car=card
   this(cards [car cards])
 ::
+::  Keep the wire molds the follower reads, with a new card's schedule.
+::
+++  shared-item
+  |=  =item
+  item(learn (learn [.2.5 0 0]), last-review ~)
+::
+++  shared-stack
+  |=  =stack
+  stack(items (~(run by items.stack) shared-item), review-items ~)
+::
+++  emit-local
+  |=  del=primary-delta
+  (emit [%give %fact ~[/seer-primary] %seer-primary-delta !>(del)])
+::  A path fact reaches every watcher, including those from before
+::  reload. Only /seer-primary can carry the owner's full deltas.
+::
 ++  emit-primary
   |=  del=primary-delta
-  =/  target=(unit @tas)
-    ?+  del  ~
-      [%add-item * * *]            ?:(=(our.bol who.del) `stack.del ~)
-      [%add-review-item * * *]     ?:(=(our.bol who.del) `stack.del ~)
-      [%delete-item * * *]         ?:(=(our.bol who.del) `stack.del ~)
-      [%delete-review-item * * *]  ?:(=(our.bol who.del) `stack.del ~)
-      [%update-stack * *]          ?:(=(our.bol who.del) `name.data.del ~)
-      [%delete-stack * *]          ?:(=(our.bol who.del) `stack.del ~)
+  =.  ..emit  (emit-local del)
+  ?.  ?=(?(%add-item %delete-item %update-stack %delete-stack) -.del)  this
+  ?.  =(our.bol who.del)  this
+  =/  name
+    ?-  -.del
+      %add-item      stack.del
+      %delete-item   stack.del
+      %update-stack  name.data.del
+      %delete-stack  stack.del
     ==
-  %-  emil
-  %-  zing
-  :~  ~[[%give %fact ~[/seer-primary] %seer-primary-delta !>(del)]]
-    ::
-      ?~  target  ~
-      ~[[%give %fact ~[/stack/[u.target]] %seer-primary-delta !>(del)]]
-  ==
+  =/  feed=path  /stack/[name]
+  ?.  (~(any by sup.bol) |=([=ship =path] =(feed path)))  this
+  =/  public=primary-delta
+    ?-  -.del
+      %add-item      del(data (shared-item data.del))
+      %delete-item   del
+      %update-stack  del(data (shared-stack data.del))
+      %delete-stack  del
+    ==
+  (emit [%give %fact ~[feed] %seer-primary-delta !>(public)])
 ::
 ++  emit-action
   |=  =action
@@ -746,21 +757,23 @@
       ==
     ~(update-review stack-emit stak)
   ::
-  ++  update-stack
+  ++  update-stack  (save-stack %.y)
+  ::  Answers and timer wakes are private even in their timing.
+  ::
+  ++  save-stack
+    |=  publish=?
     ^+  this
     =.  ..emit  this(stak stack)
-    ?:  (~(has by stacks) name.stack)
-      %.  [%update-stack our.bol stack]
-      %=  emit-primary
-        stacks  (~(put by stacks) name.stack stack)
-      ==
-    this
+    ?.  (~(has by stacks) name.stack)  this
+    =.  stacks.state  (~(put by stacks) name.stack stack)
+    (?:(publish emit-primary emit-local) [%update-stack our.bol stack])
   ::
   ++  review-stack
     |=  owner=@p
     ^+  this
     =.  ..emit
-      %~  update-stack  stack-emit
+      %.  %.n
+      %~  save-stack  stack-emit
       %=  stack
         review-items  items.stack
       ==
@@ -790,9 +803,10 @@
     (~(add-review-item stack-emit stak) item)
   ::
   ++  edit-item
-    |=  =item
+    |=  [=item publish=?]
     ^+  this
-    %~  update-stack  stack-emit
+    %.  publish
+    %~  save-stack  stack-emit
     %=  stack
       items  (~(uni by items.stack) (my ~[[name.item item]]))
       review-items
@@ -805,7 +819,8 @@
     |=  =item
     ^+  this
     =.  ..emit
-      %~  update-stack  stack-emit
+      %.  %.n
+      %~  save-stack  stack-emit
       %=    stack
           review-items
         (~(uni by review-items.stack) (my ~[[name.item item]]))
@@ -816,7 +831,8 @@
     |=  =item
     ^+  this
     =.  ..emit
-      %~  update-stack  stack-emit
+      %.  %.n
+      %~  save-stack  stack-emit
       %=  stack
         review-items  (~(del by review-items.stack) name.item)
       ==
@@ -825,13 +841,11 @@
   ++  update-learn
     |=  [=item =recall-grade]
     ^+  this
-    =.  ..emit
-      (~(delete-review-item stack-emit stack) item)
     =/  =learn  (generate-learn item recall-grade)
     =/  review-date=@da  (add now.bol interval.learn)
     =/  =path
       :~  %review-schedule
-        (scot %tas name.stak)
+        (scot %tas name.stack)
         (scot %tas name.item)
         (scot %da review-date)
       ==
@@ -840,39 +854,55 @@
           path
           [%arvo %b %wait review-date]
       ==
-    =.  ..emit
-      %.  item(learn learn, last-review `now.bol)
-      %~  edit-item  stack-emit  stak
+    =/  graded  item(learn learn, last-review `now.bol)
+    ::  write the graded row before the card leaves the queue, so the
+    ::  queue facts +delete-review-item sends are the queue the answer
+    ::  leaves: the row's last-review decides whether its answers are
+    ::  live in the rwkv replay
+    ::
+    =.  ..emit  (~(edit-item stack-emit stack) graded %.n)
+    =.  ..emit  (~(delete-review-item stack-emit stak) graded)
     (emit schedule-card)
   ::
-  ++  clear-learn
+  ++  copy-stack
+    |=  keep-learned=?
     ^+  this
-    =-  %~  update-stack  stack-emit  stack(items -)
-    %-  ~(run by items.stack)
-    |=  =item
-    item(learn (learn [.2.5 0 0]))
-  ::
-  ++  update-owner
-    ^+  this
-    =/  updated-items=(map @tas item)
-      %-  ~(run by items.stack)
-      |=  =item
-      =.  author.content.item  our.bol
-      item
-    %~  update-stack  stack-emit
     ?>  ?=(%.y -.info.stack)
     =/  =stack-info  +.info.stack
+    =/  local  (~(get by stacks) name.stack)
+    =/  reset  |=(=item item(learn (learn [.2.5 0 0]), last-review ~))
+    =/  copied=items
+      %-  ~(urn by items.stack)
+      |=  [id=@tas =item]
+      =.  author.content.item  our.bol
+      ?:  keep-learned  item
+      =/  old  ?~(local ~ (~(get by items.u.local) id))
+      ?~  old  (reset item)
+      item(learn learn.u.old, last-review last-review.u.old)
+    ::  An absent slot matters too: a scheduled card must stay out of
+    ::  the queue even if the other stack has it due.
+    =/  reviews=items
+      ?:  keep-learned
+        ?~  local  review-items.stack
+        (~(uni by (~(dif by review-items.u.local) items.stack)) review-items.stack)
+      =/  fresh  ?~(local review-items.stack (~(dif by review-items.stack) items.u.local))
+      =/  due=items  (~(run by fresh) reset)
+      ?~  local  due
+      (~(uni by due) review-items.u.local)
+    %~  add-stack  stack-emit
     %=  stack
-      items  updated-items
-      info  [%.y stack-info(owner our.bol)]
+      items         copied
+      review-items  reviews
+      info          [%.y stack-info(owner our.bol)]
     ==
   ::
   ++  update-review
     ^+  this
-    =/  del  [%update-review (silt all-reviews)]
+    =/  reviews  all-reviews
+    =/  del  [%update-review (silt reviews)]
     %-  emil
     :~  [%give %fact ~[/seer-primary] %seer-primary-delta !>(del)]
-        [%give %fact ~[/seertile] %json !>(make-tile-json)]
+        [%give %fact ~[/seertile] %json !>((make-tile-json reviews))]
     ==
   --
 ++  poke-sign-arvo
@@ -1591,7 +1621,7 @@
     =/  stack-name  (slav %tas (form-got fields 'stack'))
     %:  apply-web-action
       eyre-id
-      [%copy-stack owner stack-name %.y]
+      [%copy-stack owner stack-name %.n]
       [%stacks ~]
       `'Stack copied.'
     ==
@@ -1653,13 +1683,14 @@
       ?:  =(%no-change reason.receipt)  `'No change was needed.'
       notice
     `(operation-outcome receipt)
-  =/  payload  (render-action-page page notice)
+  =/  reviews  all-reviews
+  =/  payload  (render-action-page page notice reviews)
   ::  a refused conditional answer is a 409; its receipt says why
   ::
   =?  status-code.response-header.payload
       ?&(?=(^ answer-fence) =(%conflict status.receipt))
     409
-  :_  (stamp-shown page)
+  :_  (stamp-shown page reviews)
   %+  weld  cards.u.ran
   (give-simple-payload:app eyre-id payload)
 ::
@@ -1713,9 +1744,9 @@
   payload(status-code.response-header status)
 ::
 ++  render-action-page
-  |=  [page=page:index notice=(unit @t)]
+  |=  [page=page:index notice=(unit @t) reviews=(list review)]
   ^-  simple-payload:http
-  =/  payload  (render-page page notice)
+  =/  payload  (render-page page notice reviews)
   =.  headers.response-header.payload
     :-  ['HX-Push-Url' (page-url page)]
     headers.response-header.payload
@@ -1742,18 +1773,19 @@
 ++  respond-page
   |=  [eyre-id=@ta page=page:index notice=(unit @t)]
   ^-  (quip card _state)
-  :_  (stamp-shown page)
+  =/  reviews  all-reviews
+  :_  (stamp-shown page reviews)
   %+  give-simple-payload:app  eyre-id
-  (render-page page notice)
+  (render-page page notice reviews)
 ::
 ::  +stamp-shown: record when the review page first shows its head card,
 ::  so the answer can log shown-at. A reload keeps the first stamp.
+::  .reviews is the queue the page rendered.
 ::
 ++  stamp-shown
-  |=  page=page:index
+  |=  [page=page:index reviews=(list review)]
   ^+  state
   ?.  ?=(%review -.page)  state
-  =/  reviews  all-reviews
   ?~  reviews  state
   =/  key=card-key  i.reviews
   ?:  (~(has by pending-show.state) key)  state
@@ -1781,7 +1813,7 @@
   [(give-simple-payload:app eyre-id payload) state]
 ::
 ++  render-page
-  |=  [page=page:index notice=(unit @t)]
+  |=  [page=page:index notice=(unit @t) reviews=(list review)]
   ^-  simple-payload:http
   =/  picker=(unit picker-data:index)
     ?.  ?=(%stack-browse -.page)  ~
@@ -1798,7 +1830,6 @@
     ==
   =/  desks=(list @tas)
     ?:(?=(?(%stack %stack-browse) -.page) clay-desks ~)
-  =/  reviews  all-reviews
   %-  manx-response:gen
   =/  stale=(map @tas ?(%stale %gone))
     ?.  ?=(?(%stack %stack-browse) -.page)  ~
@@ -1974,14 +2005,6 @@
   ^-  @t
   (fall (~(get by fields) key) '')
 ::
-++  clean-body
-  |=  raw=@t
-  ^-  @t
-  =/  marker  (find ";>" (trip raw))
-  ?~  marker  raw
-  =/  start  (add 3 u.marker)
-  (cut 3 [start (met 3 raw)] raw)
-::
 ++  parse-clay-locator
   |=  raw=@t
   ^-  (unit [who=@p dek=@tas rest=path])
@@ -2005,6 +2028,32 @@
   ?~  parsed  ~
   ?:  =(our.bol who.u.parsed)  ~
   parsed
+::
+::  +fetch-shared: watch the file a foreign clay locator names on its
+::  publisher for .generation of source .id, fenced by a two-minute
+::  timer on the same generation
+::
+++  fetch-shared
+  |=  [id=@tas generation=@ud foreign=[who=@p dek=@tas rest=path]]
+  ^-  (quip card _state)
+  =.  outstanding-keens.state
+    (~(put by outstanding-keens.state) id [who.foreign [dek.foreign rest.foreign] now.bol])
+  :_  state
+  :~  :*  %pass
+          [%shared-fetch id (scot %ud generation) ~]
+          %agent
+          [who.foreign %seer]
+          %watch
+          [%shared-context %file dek.foreign rest.foreign]
+      ==
+      :*  %pass
+          [%shared-timeout id (scot %ud generation) ~]
+          %arvo
+          %b
+          %wait
+          (add now.bol ~m2)
+      ==
+  ==
 ::
 ::  +clay-file-text: read one clay file as text.
 ::
@@ -2112,13 +2161,6 @@
   ?^  inlined  [u.inlined %full origin]
   [(clay-manifest-text raw files shown) %listing origin]
 ::
-++  local-stack-title
-  |=  =stack
-  ^-  @t
-  ?.  ?=(%.y -.info.stack)
-    name.stack
-  title.p.info.stack
-::
 ++  context-stack
   |=  [owner=@p stak=@tas]
   ^-  (unit stack)
@@ -2137,14 +2179,6 @@
       ?~  found  %.n
       ?~  card.scope  %.y
       (~(has by items.u.found) u.card.scope)
-  ==
-::
-++  context-applies
-  |=  [source=context-source owner=@p stak=@tas card=(unit @tas)]
-  ^-  ?
-  ?&  active.source
-      =(%ready status.source)
-      (scope-applies:ev scope.source [%stack owner stak card])
   ==
 ::
 ++  accept-context
@@ -2252,13 +2286,13 @@
   ?~  parent  base
   =/  detail
     ?:  =(%stack kind.key)
-      (pairs:enjs:format ~[['title' s+(local-stack-title u.parent)]])
+      (pairs:enjs:format ~[['title' s+(stack-title u.parent)]])
     =/  card  (~(get by items.u.parent) id.key)
     ?~  card  (pairs:enjs:format ~)
     %-  pairs:enjs:format
     :~  ['title' s+title.content.u.card]
-        ['front' ?:(content.fence s+(clean-body front.content.u.card) ~)]
-        ['back' ?:(content.fence s+(clean-body back.content.u.card) ~)]
+        ['front' ?:(content.fence s+(clean-body:effects front.content.u.card) ~)]
+        ['back' ?:(content.fence s+(clean-body:effects back.content.u.card) ~)]
     ==
   (merge-json:reader base detail)
 ::
@@ -2301,7 +2335,7 @@
     %+  sort
       %+  turn  ~(tap by stacks.state)
       |=  [id=@tas =stack]
-      =/  base  (overlap-score words (local-stack-title stack))
+      =/  base  (overlap-score words (stack-title stack))
       =/  cards
         %+  roll  ~(tap by items.stack)
         |=  [[name=@tas =item] acc=@ud]
@@ -2346,9 +2380,11 @@
   ?:  (gth (add bytes cost) 98.304)
     $(card-rows t.card-rows, omissions [[%byte-limit ref] omissions])
   =/  card-key=entity-key  [%card our.bol id name]
+  ::  Delete and queue need both revisions. A stack observation does
+  ::  not cover its omitted cards, so only cards get a review fence.
   %=  $
     card-rows  t.card-rows
-    fences     [[card-key (~(get by versions.operating.state) card-key) %.y %.n] fences]
+    fences     [[card-key (~(get by versions.operating.state) card-key) %.y %.y] fences]
     taken      +(taken)
     cards      +(cards)
     bytes      (add bytes cost)
@@ -2477,8 +2513,8 @@
       mode           mode.question
       objective      prompt.question
       title          title.question
-      front          (clean-body front.question)
-      back           (clean-body back.question)
+      front          (clean-body:effects front.question)
+      back           (clean-body:effects back.question)
       selections     (complete-selections [%stack owner.question stack.question `card.question] selections)
       max-bytes      max-bytes
       excerpt-bytes  excerpt-bytes
@@ -2583,6 +2619,11 @@
   ^-  (list entity-precondition)
   (turn keys |=(key=entity-key [key (~(get by versions) key) %.y %.y]))
 ::
+::  A whole-stack command can change 1,024 cards and their parent.
+::  Plans have a separate 256-entity limit in +validate-plan:effects.
+::
+++  stack-entity-limit  1.025
+::
 ++  apply-command
   |=  cmd=command
   ^-  (quip card _state)
@@ -2632,7 +2673,11 @@
   =.  moves  -.p.result
   =.  state  +.p.result
   =/  keys  ~(tap in changed.operating.state)
-  ?:  ?&  (gth (lent keys) 256)
+  =/  limit
+    ?:  ?=(?(%new-stack %copy-stack %delete-stack %review-stack) -.semantic)
+      stack-entity-limit
+    256
+  ?:  ?&  (gth (lent keys) limit)
           !?=(?(%archive-orphan-contexts %collect-retained %purge-evidence %retire-operation-epoch) -.semantic)
       ==
     =.  state  original
@@ -2877,7 +2922,7 @@
     =/  item=item  (~(got by items.stack) name.act)
     =/  next  (edit-item:effects src.bol now.bol item title.act front.act back.act)
     =<  abet
-    %.  next
+    %.  [next %.y]
     %~  edit-item  stack-emit  stack
       %raise-item
     =/  stack  (~(got by stacks) stak.act)
@@ -2888,17 +2933,8 @@
       %copy-stack
     =/  their-stack=stack
       (~(got by stack-subs) [owner.act stak.act])
-    ::  A fresh copy starts its own review history unless the learner
-    ::  explicitly keeps what was learned from the subscription.
-    =?  their-stack  !keep-learned.act
-      =/  reset  |=(=item item(learn (learn [.2.5 0 0]), last-review ~))
-      %=  their-stack
-        items         (~(run by items.their-stack) reset)
-        review-items  (~(run by review-items.their-stack) reset)
-      ==
     =<  abet
-    =.  ..emit  ~(update-owner stack-emit their-stack)
-    ~(add-stack stack-emit stak:emit)
+    (~(copy-stack stack-emit their-stack) keep-learned.act)
       %answered-item
     ::  a refused conditional answer changes nothing, so check first
     ::
@@ -3320,25 +3356,7 @@
         ==
       =.  contexts.state  (~(put by contexts.state) id.act source(status %failed, error 'remote-file-required'))
       (fail-action %blocked %remote-file-required)
-    =.  outstanding-keens.state
-      %+  ~(put by outstanding-keens.state)  id.act
-      [who.u.foreign [dek.u.foreign rest.u.foreign] now.bol]
-    :_  state
-    :~  :*  %pass
-            [%shared-fetch id.act (scot %ud generation.source) ~]
-            %agent
-            [who.u.foreign %seer]
-            %watch
-            [%shared-context %file dek.u.foreign rest.u.foreign]
-        ==
-        :*  %pass
-            [%shared-timeout id.act (scot %ud generation.source) ~]
-            %arvo
-            %b
-            %wait
-            (add now.bol ~m2)
-        ==
-    ==
+    (fetch-shared id.act generation.source u.foreign)
       %set-context-egress
     =/  found  (~(get by contexts.state) id.act)
     ?~  found  [~ state]
@@ -3425,25 +3443,7 @@
       =.  updated-at.source  now.bol
       =.  contexts.state
         (~(put by contexts.state) id.act source)
-      =.  outstanding-keens.state
-        %+  ~(put by outstanding-keens.state)  id.act
-        [who.u.foreign [dek.u.foreign rest.u.foreign] now.bol]
-      :_  state
-      :~  :*  %pass
-              [%shared-fetch id.act (scot %ud generation.source) ~]
-              %agent
-              [who.u.foreign %seer]
-              %watch
-              [%shared-context %file dek.u.foreign rest.u.foreign]
-          ==
-          :*  %pass
-              [%shared-timeout id.act (scot %ud generation.source) ~]
-              %arvo
-              %b
-              %wait
-              (add now.bol ~m2)
-          ==
-      ==
+      (fetch-shared id.act generation.source u.foreign)
     =/  parsed  (parse-clay-locator locator.source)
     ?~  parsed  [~ state]
     =/  loaded=(each acquired-context tang)
@@ -3472,25 +3472,7 @@
     =/  foreign
       (foreign-clay-locator kind.source locator.source)
     ?~  foreign  [~ state]
-    =.  outstanding-keens.state
-      %+  ~(put by outstanding-keens.state)  id.act
-      [who.u.foreign [dek.u.foreign rest.u.foreign] now.bol]
-    :_  state
-    :~  :*  %pass
-            [%shared-fetch id.act (scot %ud generation.source) ~]
-            %agent
-            [who.u.foreign %seer]
-            %watch
-            [%shared-context %file dek.u.foreign rest.u.foreign]
-        ==
-        :*  %pass
-            [%shared-timeout id.act (scot %ud generation.source) ~]
-            %arvo
-            %b
-            %wait
-            (add now.bol ~m2)
-        ==
-    ==
+    (fetch-shared id.act generation.source u.foreign)
       %fetch-remote-manifest
     ?.  =(our.bol src.bol)  [~ state]
     (fetch-remote-manifest who.act)
@@ -4292,40 +4274,6 @@
   =/  version  (~(get by versions.operating.state) key)
   =.  operating.state  (stamp:tracker key %.y %.n ?~(version %.n present.u.version))
   state
-::
-++  work-input-error
-  |=  [key=entity-key job=work-record]
-  ^-  (unit @tas)
-  ?.  ?=(?(%question %change) kind.key)  ~
-  ?~  packet.job  `%packet-unavailable
-  =/  packet  (~(get by packets.evidence.state) u.packet.job)
-  ?~  packet  `%packet-unavailable
-  ?.  ?&  =(packet-digest.job `prompt-digest.u.packet)
-          =(schema-version.u.packet seer-schema-version)
-          =(schema-version.job seer-schema-version)
-          =(prompt-version.job prompt-version.u.packet)
-          =(policy-version.job 1)
-          =(provider.job `provider.profile.request.u.packet)
-          =(model-id.job id.profile.request.u.packet)
-          =(input-bytes.job prompt-bytes.u.packet)
-          (lte prompt-bytes.u.packet max-input-bytes.job)
-      ==
-    `%packet-mismatch
-  =/  profile  (~(get by models.state) model-id.job)
-  =/  version  (~(get by versions.operating.state) [%model our.bol %root model-id.job])
-  ?~  profile  `%model-unavailable
-  ?~  version  `%model-unavailable
-  ?.  ?&  present.u.version
-          =(model-revision.job content-revision.u.version)
-          =(u.profile(origin '', description '', registered-at *@da) profile.request.u.packet)
-      ==
-    `%model-changed
-  =/  error  (packet-egress-error:ev u.packet contexts.state evidence.state)
-  ?^  error  error
-  ?.  =(%question kind.key)  ~
-  =/  question  (~(get by questions.state) id.key)
-  ?~  question  `%subject-not-found
-  (question-input-error u.question)
 ::
 ++  stop-work
   |=  [key=entity-key reason=@tas requeue=?]
@@ -5400,20 +5348,14 @@
   |=  wir=wire
   ^-  (quip card _state)
   :_  state
-  [%give %fact ~[/seertile] %json !>(make-tile-json)]~
-::
-++  peer-seer-primary
-  |=  wir=wire
-  ^-  (quip card _state)
-  ?.  =(our.bol src.bol)
-    :_  state
-    [%give %kick ~ ~]~
-  [~ state]
+  [%give %fact ~[/seertile] %json !>((make-tile-json all-reviews))]~
 ::
 ++  peer-stack
   |=  stack-name=@tas
   ^-  (quip card _state)
   =/  =stack  (~(got by stacks.state) stack-name)
+  ::  Empty paths reply to this watcher alone.
+  =?  stack  !=(our.bol src.bol)  (shared-stack stack)
   :_  state
   [%give %fact ~ %seer-stack !>(stack)]~
 ::
@@ -5541,9 +5483,10 @@
   ==
 ::
 ++  make-tile-json
+  |=  reviews=(list review)
   ^-  json
   %-  pairs:enjs:format
-  :~  review+(numb:enjs:format (lent all-reviews))
+  :~  review+(numb:enjs:format (lent reviews))
   ==
 ::
 ++  create-item
@@ -5562,7 +5505,7 @@
 ::
 ++  all-reviews
   ^-  (list review)
-  =/  r  live-predictions
+  =/  r  (live-predictions |.((live-head live-revlog)))
   ?~  r  sm2-reviews
   (rwkv-queue rwkv.state u.r all-cards sm2-reviews)
 ::
@@ -5599,23 +5542,25 @@
       rev
       (bind found |=(=stack (~(get by items.stack) item.rev)))
       (~(get by versions.operating.state) [%card who.rev stack.rev item.rev])
-      (bind found local-stack-title)
+      (bind found stack-title)
       next-review-id.state
   ==
 ::
 ::  +live-predictions: the stored scores while rwkv is on and they are
 ::  fresh: made by the configured artifact less than +rwkv-max-age ago,
-::  from the replay input +live-head names now. the queue and the
-::  /x/rwkv scry both read freshness here.
+::  from the replay input .top names now. the queue and the /x/rwkv
+::  scry both read freshness here. .top runs only when every cheaper
+::  check passes, since it replays the whole review log.
 ::
 ++  live-predictions
+  |=  top=(trap (unit @ud))
   ^-  (unit (map card-key @rd))
   =/  pred  predictions.state
   ?~  pred  ~
   ?.  ?&  enabled.rwkv.state
           =(`artifact.u.pred artifact-hash.rwkv.state)
           (lth now.bol (add computed-at.u.pred rwkv-max-age))
-          =(`head.u.pred (live-head live-revlog))
+          =(`head.u.pred $:top)
       ==
     ~
   `r.u.pred
@@ -5629,29 +5574,34 @@
 ::  no live answers, and a card recreated under its name has none until
 ::  its own first answer. the full history stays in .review-log.
 ::
+::    one pass, newest answer first: a card's newest answer decides
+::    whether its incarnation is live, and .open keeps taking that card's
+::    older answers until its %learn. only cards with answers are looked
+::    up, so the cost follows the log, not the library.
+::
 ++  live-revlog
   ^-  (list [id=@ud ev=review-event])
-  =/  log  (tap:revlog-on review-log.state)
-  =/  runs=(map card-key [at=@da ids=(set @ud)])
-    %+  roll  log
-    |=  [[id=@ud ev=review-event] runs=(map card-key [at=@da ids=(set @ud)])]
-    =/  run=[at=@da ids=(set @ud)]  (~(gut by runs) key.ev [*@da ~])
-    =?  ids.run  ?=(%learn kind.ev)  ~
-    (~(put by runs) key.ev [answered-at.ev (~(put in ids.run) id)])
-  =/  heads=(list [key=card-key at=(unit @da)])
-    %-  zing
-    %+  turn  ~(tap by stacks)
-    |=  [stak=@tas =stack]
-    %+  turn  ~(tap by items.stack)
-    |=([name=@tas =item] [[our.bol stak name] last-review.item])
-  =/  live=(set @ud)
-    %+  roll  heads
-    |=  [[key=card-key at=(unit @da)] live=(set @ud)]
-    =/  run  (~(get by runs) key)
-    ?~  run  live
-    ?.  =(at `at.u.run)  live
-    (~(uni in live) ids.u.run)
-  (skim log |=([id=@ud *] (~(has in live) id)))
+  =/  log  (bap:revlog-on review-log.state)
+  =|  open=(map card-key ?)
+  =|  out=(list [id=@ud ev=review-event])
+  |-  ^+  out
+  ?~  log  out
+  =/  [id=@ud ev=review-event]  i.log
+  =/  run  (~(get by open) key.ev)
+  ?^  run
+    ?.  u.run  $(log t.log)
+    =?  open  ?=(%learn kind.ev)  (~(put by open) key.ev %.n)
+    $(log t.log, out [i.log out])
+  =/  live=?
+    ?.  =(our.bol owner.key.ev)  %.n
+    =/  stk  (~(get by stacks.state) stack.key.ev)
+    ?~  stk  %.n
+    =/  itm  (~(get by items.u.stk) item.key.ev)
+    ?~  itm  %.n
+    =(last-review.u.itm `answered-at.ev)
+  =.  open  (~(put by open) key.ev &(live !?=(%learn kind.ev)))
+  ?.  live  $(log t.log)
+  $(log t.log, out [i.log out])
 ::
 ::  +live-head: names a replay input, so a batch made from one input is
 ::  never stored against another: 52 bits of a hash of its ids, which
@@ -5682,7 +5632,7 @@
   =/  cfg  rwkv.state
   =/  live  live-revlog
   =/  top  (live-head live)
-  =/  fresh=?  ?=(^ live-predictions)
+  =/  fresh=?  ?=(^ (live-predictions |.(top)))
   %-  pairs
   :~  ['enabled' [%b enabled.cfg]]
       ['target_ppm' (numb (abs:si (need (toi:rd (mul:rd target.cfg (sun:rd 1.000.000))))))]
@@ -5745,11 +5695,9 @@
     ease.learn
   =/  chg  (~(got by ease-changes) recall-grade)
   =/  a  (add:rs ease.learn chg)
-  ?:  (gte a ease-min)
-    a
-  ?:  (gte a ease-max)
-    ease-max
-  ease-min
+  ?:  (lth:rs a ease-min)  ease-min
+  ?:  (gth:rs a ease-max)  ease-max
+  a
 ::
 ++  next-box
   |=  [=recall-grade =learn]
@@ -5797,12 +5745,16 @@
       ?^  -  (wain-to-tape u)  ~&("could not parse" !!)
     !!
   =/  filtered  (murn (need items) |*(a=(unit *) a))
+  ::  Refuse here rather than acknowledge a self-poke that cannot fit.
+  =/  rows  (molt filtered)
+  ?:  (gte (bounded-item-count:effects rows stack-entity-limit) stack-entity-limit)
+    (fail-action %budget-exhausted %affected-limit)
   =<  abet
   %-  emit-action
   :*  %new-stack
       (string-to-symbol (trip name))
       name
-      (molt filtered)
+      rows
   ==
   |%
   ++  wain-to-tape  |=(a=wain (turn a |=(b=cord (trip b))))

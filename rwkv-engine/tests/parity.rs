@@ -62,11 +62,11 @@ fn translation_matches_the_fork_on_hand_written_rows() {
         serde_json::from_str(include_str!("fixtures/cases.json")).expect("cases json");
     let fork = reference().cases;
     assert_eq!(cases.len(), fork.len());
-    let mut engine = engine();
+    let mut replay = seer::Replay::new(engine());
     for (case, fork) in cases.iter().zip(&fork) {
         assert_eq!(case.name, fork.name);
         let input = serde_json::to_vec(&case.input).expect("input json");
-        let out = seer::predict(&mut engine, &input).expect("predict");
+        let out = replay.predict(&input).expect("predict");
         let native: Vec<f64> = serde_json::from_slice::<Vec<Row>>(&out)
             .expect("output json")
             .into_iter()
@@ -90,8 +90,10 @@ fn engine() -> Engine {
     Engine::load(&std::fs::read(path).expect("read weights")).expect("load weights")
 }
 
-fn predict(engine: &mut Engine) -> Vec<Row> {
-    let out = seer::predict(engine, REVLOG).expect("predict");
+fn predict() -> Vec<Row> {
+    let out = seer::Replay::new(engine())
+        .predict(REVLOG)
+        .expect("predict");
     serde_json::from_slice(&out).expect("output json")
 }
 
@@ -99,8 +101,7 @@ fn predict(engine: &mut Engine) -> Vec<Row> {
 /// `seer::plan` builds; each card's recall at the fixture's now.
 #[test]
 fn kernel_final_recall_matches_the_fork() {
-    let mut engine = engine();
-    let native = predict(&mut engine);
+    let native = predict();
     let fork = reference().cards;
     assert_eq!(native.len(), fork.len());
     let mut max = 0f64;
@@ -184,10 +185,4 @@ fn kernel_show_time_recall_matches_the_fork() {
     }
     println!("max |native - fork| R at show time = {max:e} over {checked} answers");
     assert!(checked > 0);
-}
-
-#[test]
-fn each_prediction_replays_from_scratch() {
-    let mut engine = engine();
-    assert_eq!(predict(&mut engine), predict(&mut engine));
 }

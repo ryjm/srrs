@@ -245,27 +245,65 @@ fn walk(input: &Input, show_times: bool) -> Result<Plan<'_>, String> {
     })
 }
 
-/// RWKV.md engine input JSON to output JSON, replaying from a fresh state.
-pub fn predict(engine: &mut Engine, input: &[u8]) -> Result<Vec<u8>, String> {
-    let input: Input = serde_json::from_slice(input).map_err(|err| err.to_string())?;
-    let plan = plan(&input)?;
-    engine.reset();
-    for answer in &plan.answers {
-        engine.answer(answer);
+/// An engine and the answers it holds: its state is their replay from a
+/// fresh state, in order.
+pub struct Replay {
+    engine: Engine,
+    answers: Vec<ReviewInput>,
+}
+
+impl Replay {
+    /// `engine`, reset to a fresh state.
+    pub fn new(mut engine: Engine) -> Self {
+        engine.reset();
+        Self {
+            engine,
+            answers: Vec::new(),
+        }
     }
-    let rs = engine.retrievability(&plan.queries);
-    let rows: Vec<Prediction> = plan
-        .cards
-        .iter()
-        .zip(rs)
-        .map(|(event, r)| Prediction {
-            owner: &event.owner,
-            stack: &event.stack,
-            item: &event.item,
-            r,
-        })
-        .collect();
-    serde_json::to_vec(&rows).map_err(|err| err.to_string())
+
+    /// Brings the engine to the replay of `answers` from a fresh state, and
+    /// returns how many answers that took: when the answers it holds begin
+    /// `answers`, only the rest; otherwise all of them, from a fresh state.
+    pub fn replay(&mut self, answers: Vec<ReviewInput>) -> usize {
+        let held = if answers.starts_with(&self.answers) {
+            self.answers.len()
+        } else {
+            self.engine.reset();
+            0
+        };
+        for answer in &answers[held..] {
+            self.engine.answer(answer);
+        }
+        self.answers = answers;
+        self.answers.len() - held
+    }
+
+    /// RWKV.md engine input JSON to output JSON: each card's recall after
+    /// the replay of the input from a fresh state. An input that only adds
+    /// answers after those of the last replay replays just the added ones.
+    pub fn predict(&mut self, input: &[u8]) -> Result<Vec<u8>, String> {
+        let input: Input = serde_json::from_slice(input).map_err(|err| err.to_string())?;
+        let Plan {
+            answers,
+            queries,
+            cards,
+            ..
+        } = plan(&input)?;
+        self.replay(answers);
+        let rs = self.engine.retrievability(&queries);
+        let rows: Vec<Prediction> = cards
+            .iter()
+            .zip(rs)
+            .map(|(event, r)| Prediction {
+                owner: &event.owner,
+                stack: &event.stack,
+                item: &event.item,
+                r,
+            })
+            .collect();
+        serde_json::to_vec(&rows).map_err(|err| err.to_string())
+    }
 }
 
 #[cfg(test)]

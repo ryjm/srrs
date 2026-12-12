@@ -977,14 +977,6 @@
   ?>  (lte value maximum)
   value
 ::
-++  boolean-arg
-  |=  [args=(map name:parameter:tool:mcp argument:tool:mcp) key=@t default=?]
-  ^-  ?
-  =/  raw  (~(get by args) key)
-  ?~  raw  default
-  ?>  ?=(%boolean -.u.raw)
-  p.u.raw
-::
 ++  array-arg
   |=  [args=(map name:parameter:tool:mcp argument:tool:mcp) key=@t limit=@ud]
   ^-  (list json)
@@ -1116,21 +1108,6 @@
   ^-  (list state-operation)
   (turn (array-arg args 'operations' 64) input-operation)
 ::
-++  input-model
-  |=  value=json
-  ^-  assistant-model
-  ?>  ?=(%o -.value)
-  ?>  =(7 (lent ~(tap by p.value)))
-  :*  (input-slug value 'model_id' %.n)
-      (need ((soft ai-provider) (input-slug value 'provider' %.n)))
-      (need ((soft omp-role) (input-slug value 'role' %.n)))
-      (input-text value 'selector' 512)
-      (input-text value 'model' 512)
-      (input-text value 'label' 512)
-      (input-text value 'description' 4.096)
-      ''  *@da
-  ==
-::
 ++  scope-arg
   |=  [our=@p args=(map name:parameter:tool:mcp argument:tool:mcp)]
   ^-  context-scope
@@ -1146,16 +1123,6 @@
       =/  card  (string-arg args 'card_id')
       [%stack owner id ?~(card ~ `(slug-arg args 'card_id'))]
   ==
-::
-++  work-arg
-  |=  args=(map name:parameter:tool:mcp argument:tool:mcp)
-  ^-  entity-key
-  =/  kind  (need ((soft entity-kind) (slug-arg args 'work_kind')))
-  ?>  ?=(?(%question %change %context %login) kind)
-  =/  raw-owner  (text-arg args 'owner' 64)
-  =/  owner  (slav %p raw-owner)
-  ?>  =(raw-owner (scot %p owner))
-  [kind owner (slug-arg args 'work_scope') (slug-arg args 'work_id')]
 ::
 ++  observed-preconditions-json
   |=  rows=(list entity-precondition)
@@ -1238,63 +1205,6 @@
   =/  start  (add 3 u.marker)
   (cut 3 [start (met 3 raw)] raw)
 ::
-++  stacks-to-json
-  |=  stacks=(map @tas stack)
-  ^-  json
-  %-  pairs:enjs:format
-  :~  :-  'stacks'
-      :-  %a
-      %+  turn  ~(tap by stacks)
-      |=  [stack-id=@tas =stack]
-      (stack-summary-json stack-id stack)
-  ==
-::
-++  stack-summary-json
-  |=  [stack-id=@tas =stack]
-  ^-  json
-  %-  pairs:enjs:format
-  :~  ['stack_id' s+stack-id]
-      ['title' s+(stack-title stack)]
-      :-  'card_count'
-      %-  numb:enjs:format
-      (lent ~(tap by items.stack))
-      :-  'review_count'
-      %-  numb:enjs:format
-      (lent ~(tap by review-items.stack))
-  ==
-::
-++  stack-to-json
-  |=  [stack-id=@tas =stack]
-  ^-  json
-  %-  pairs:enjs:format
-  :~  ['stack_id' s+stack-id]
-      ['title' s+(stack-title stack)]
-      :-  'cards'
-      :-  %a
-      %+  turn  ~(tap by items.stack)
-      |=  [card-id=@tas =item]
-      %-  pairs:enjs:format
-      :~  ['card_id' s+card-id]
-          ['title' s+title.content.item]
-          ['front' s+(clean-body front.content.item)]
-          ['back' s+(clean-body back.content.item)]
-          ['box' (numb:enjs:format box.learn.item)]
-          :-  'queued'
-          b+(~(has by review-items.stack) card-id)
-      ==
-  ==
-::
-++  assistant-models-json
-  |=  models=(map @tas assistant-model)
-  ^-  json
-  %-  pairs:enjs:format
-  :~  :-  'models'
-      :-  %a
-      %+  turn  ~(tap by models)
-      |=  [model-id=@tas profile=assistant-model]
-      (assistant-model-json profile)
-  ==
-::
 ++  assistant-model-json
   |=  profile=assistant-model
   ^-  json
@@ -1371,28 +1281,6 @@
       ['updated_at' s+(scot %da updated-at.job)]
   ==
 ::
-++  state-context-json
-  |=  stacks=(map @tas stack)
-  ^-  json
-  %-  pairs:enjs:format
-  :~  :-  'stacks'
-      :-  %a
-      %+  turn  ~(tap by stacks)
-      |=  [stack-id=@tas =stack]
-      (stack-to-json stack-id stack)
-  ==
-::
-++  logins-to-json
-  |=  logins=(map @tas login-request)
-  ^-  json
-  %-  pairs:enjs:format
-  :~  :-  'logins'
-      :-  %a
-      %+  turn  ~(tap by logins)
-      |=  [login-id=@tas req=login-request]
-      (login-json login-id req)
-  ==
-::
 ++  login-json
   |=  [login-id=@tas req=login-request]
   ^-  json
@@ -1407,17 +1295,6 @@
       ['attempt' (numb:enjs:format attempt.req)]
       ['created_at' s+(scot %da created-at.req)]
       ['updated_at' s+(scot %da updated-at.req)]
-  ==
-::
-++  changes-to-json
-  |=  changes=(map @tas change-request)
-  ^-  json
-  %-  pairs:enjs:format
-  :~  :-  'changes'
-      :-  %a
-      %+  turn  ~(tap by changes)
-      |=  [change-id=@tas request=change-request]
-      (change-json change-id request)
   ==
 ::
 ++  change-json
@@ -1468,17 +1345,6 @@
       ['original_title' s+original-title.op]
       ['original_front' s+original-front.op]
       ['original_back' s+original-back.op]
-  ==
-::
-++  captures-to-json
-  |=  captures=(map @tas capture)
-  ^-  json
-  %-  pairs:enjs:format
-  :~  :-  'captures'
-      :-  %a
-      %+  turn  ~(tap by captures)
-      |=  [capture-id=@tas session=capture]
-      (capture-json capture-id session)
   ==
 ::
 ++  capture-json
@@ -1533,40 +1399,6 @@
       ['citation_check' s+'quote-provenance-only-not-truth']
   ==
 ::
-++  learning-context-json
-  |=  [stack-id=@tas =stack origins=(map [@tas @tas] provenance)]
-  ^-  json
-  %-  pairs:enjs:format
-  :~  ['stack_id' s+stack-id]
-      ['title' s+(stack-title stack)]
-      :-  'card_count'
-      %-  numb:enjs:format
-      (lent ~(tap by items.stack))
-      :-  'review_count'
-      %-  numb:enjs:format
-      (lent ~(tap by review-items.stack))
-      :-  'cards'
-      :-  %a
-      %+  turn  ~(tap by items.stack)
-      |=  [card-id=@tas =item]
-      =/  origin=(unit provenance)
-        (~(get by origins) [stack-id card-id])
-      %-  pairs:enjs:format
-      :~  ['card_id' s+card-id]
-          ['title' s+title.content.item]
-          ['front' s+(clean-body front.content.item)]
-          ['back' s+(clean-body back.content.item)]
-          ['box' (numb:enjs:format box.learn.item)]
-          ['ease' s+(scot %rs ease.learn.item)]
-          ['interval' s+(scot %dr interval.learn.item)]
-          :-  'queued'
-          b+(~(has by review-items.stack) card-id)
-          :-  'last_review'
-          (maybe-date-json last-review.item)
-          ['provenance' (provenance-json origin)]
-      ==
-  ==
-::
 ++  provenance-json
   |=  origin=(unit provenance)
   ^-  json
@@ -1592,12 +1424,6 @@
   ^-  json
   ?~  date  ~
   [%s (scot %da u.date)]
-::
-++  maybe-card-json
-  |=  card-id=(unit @tas)
-  ^-  json
-  ?~  card-id  ~
-  [%s u.card-id]
 ::
 ++  error-json
   |=  [code=@t value=@t]

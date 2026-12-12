@@ -2,11 +2,18 @@
 
 Seer is a spaced-repetition application for Urbit. It stores local stacks, subscribes to stacks on other ships with live updates, and copies shared stacks into local ones.
 
+`/stack/<name>` is public. Other ships and guest channels receive card content with new-card scheduling defaults, no last review, and an empty review queue. The owner gets the full stack on watch and full updates on `/seer-primary`. Live updates on `/stack/<name>` share content only; answers and review timers stay local.
+
 The browser interface uses server-rendered Hoon and HTMX 2.0.2, vendored into the desk and served by the agent itself; pages load with no external requests. Seer has no React build, JavaScript bundle, or client-side state store. One inline script, shared by every page, adds keyboard navigation and review shortcuts: Space reveals the answer, then grades Good. Every action still works without it.
 
 ## Browser workflows
 
 - **Review** is for studying due cards; **Library** is for managing stacks.
+- **Copy stack** merges a followed stack into the local stack of the same name.
+  Local-only cards stay. Matching cards get the publisher's content but keep
+  your progress and queue status. New cards start with no local grades.
+  The `%copy-stack` action with `keep-learned` set to true takes the
+  publisher's progress and queue status for copied cards instead.
 - **Inbox** is for card drafts and proposed changes. Review the actual card
   content before approving it. Preparing draft sources does not invoke AI:
   continue in an assistant connected to Seer using the message shown in the draft,
@@ -286,6 +293,11 @@ command returns its original outcome; another payload under that key conflicts.
 Use `seer/get-operation-result` after response loss. `outcome-unknown` and
 `retry_authorized: false` never authorize another provider invocation.
 
+Creating, importing, copying, deleting, unfollowing, or queuing a whole
+stack can change up to 1,025 entities in one command: the stack and
+1,024 cards. A larger change fails with `affected-limit` and has no
+library effect. The 256-entity limit on plans is unchanged.
+
 The source retains at most 4,096 receipts per epoch and stops admitting new
 commands rather than silently evicting replay protection. Settings exposes
 explicit history clearing (epoch retirement) after reconciliation; retired epochs reject replay.
@@ -504,7 +516,7 @@ The inbox accepts change requests for **My library** and **Seer itself**.
 
 A library request can use these operations:
 
-- Create, rename, or delete a stack.
+- Create or rename a stack. Only a direct `seer/propose-change` plan can delete a stack.
 - Create, edit, or delete a card.
 - Add a card to the review queue.
 
@@ -524,9 +536,10 @@ affected entities. A `create-card` operation without a `card_id` receives one
 derived from its title (lowercase letters and digits, runs of anything else
 become one dash, at most 48 characters); an existing card with that id is a
 validation conflict, not an overwrite. Preview discloses before/after text
-and review effects. Approval compares exact content/incarnation fences and
-the plan digest; a conflict changes no library entities and requires a newly
-reviewed plan.
+and review effects. For `delete-card` and `queue-card`, Seer checks the
+selected card's incarnation, content revision, and review revision when the
+provider responds and again at approval. Approval also checks the plan
+digest. A conflict changes no library entities and requires a new plan.
 
 A request for **Seer itself** produces an implementation brief. The brief covers the interface, state, actions, MCP contract, development resets, security, tests, and acceptance criteria.
 
