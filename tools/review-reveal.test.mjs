@@ -69,6 +69,19 @@ function fileForm() {
   </form>`;
 }
 
+function stackCards() {
+  return `<div class="item-list">
+    <details class="item" open>
+      <summary class="item-summary">First</summary>
+      <form class="ai-form"><textarea id="first-prompt"></textarea></form>
+    </details>
+    <details class="item">
+      <summary class="item-summary">Second</summary>
+      <form class="ai-form"><textarea id="second-prompt"></textarea></form>
+    </details>
+  </div>`;
+}
+
 // The review is at /apps/seer and /apps/seer/review; the inbox has no card.
 function page(path, revision) {
   return `<!doctype html><html><head><script src="/htmx.js"></script>
@@ -76,7 +89,7 @@ function page(path, revision) {
     <body hx-boost="true" hx-target="#seer-app" hx-select="#seer-app"
       hx-swap="outerHTML show:top"><main id="seer-app">
       <nav><a href="${REVIEW}">Review</a> <a href="${INBOX}">Inbox</a></nav>
-      ${path === INBOX ? "<section>Inbox</section>" : path === STACK ? fileForm() : review(revision)}
+      ${path === INBOX ? "<section>Inbox</section>" : path === STACK ? fileForm() + stackCards() : review(revision)}
     </main></body></html>`;
 }
 
@@ -408,6 +421,20 @@ test("Back to the same card at the same revision keeps it revealed", async (t) =
   await browser.swap(() => browser.press("3"));
   assert.equal(await browser.grades(), 1);
   assert.deepEqual(server.posts, ["0v1"]);
+});
+
+test("the assistant shortcut follows the selected card past an open card", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  await browser.open(`${server.origin}${STACK}`);
+  await browser.press("k");
+  assert.equal(await browser.run("document.activeElement.textContent"), "Second");
+  await browser.press("g");
+  await browser.press("a");
+  assert.equal(await browser.run("document.activeElement.id"), "second-prompt");
 });
 
 test("clearing a local file discards its bytes and any pending read", async (t) => {
