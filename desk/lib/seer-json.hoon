@@ -65,7 +65,7 @@
   ?>  ?=(%o -.jon)
   =/  version  (~(get by p.jon) 'schema_version')
   ~|  'unsupported-seer-schema'
-  ?>  =(`[%n '2'] version)
+  ?>  =(`(numb:enjs:format seer-schema-version) version)
   =/  epoch-text  (~(get by p.jon) 'idempotency_epoch')
   =/  operation-text  (~(get by p.jon) 'operation_id')
   ?>  ?=([~ %s *] epoch-text)
