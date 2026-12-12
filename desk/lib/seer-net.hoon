@@ -435,7 +435,16 @@
   |-
   ?~  tap  (crip (tidy (flop out)))
   =/  more=tape  tap
-  ?.  =('<' i.tap)
+  ::  A literal comparison such as "2 < 3" does not open a tag.
+  =/  markup=?
+    ?.  =('<' i.tap)  %.n
+    ?~  t.tap  %.n
+    =/  ch  i.t.tap
+    ?|  &((gte ch 'a') (lte ch 'z'))
+        &((gte ch 'A') (lte ch 'Z'))
+        =('/' ch)  =('!' ch)  =('?' ch)
+    ==
+  ?.  markup
     ?:  =('&' i.tap)
       =/  decoded  (entity more)
       $(tap tail.decoded, out (weld (flop text.decoded) out))

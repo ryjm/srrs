@@ -210,6 +210,15 @@
     (expect-eq !>(%.y) !>((completed 'stop_sequence')))
   ==
 ::
+++  test-html-comparisons
+  ^-  tang
+  ;:  weld
+    (expect-eq !>('2 < 3') !>((html-text:net '2 < 3')))
+    (expect-eq !>('x<3 and y<=4') !>((html-text:net 'x<3 and y<=4')))
+    (expect-eq !>('\0a1 < 2 & 4 > 3\0a') !>((html-text:net '<p>1 < 2 &amp; 4 > 3</p>')))
+    (expect-eq !>('trailing <') !>((html-text:net 'trailing <')))
+  ==
+::
 ++  test-html-text
   ^-  tang
   =/  page
