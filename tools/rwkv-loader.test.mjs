@@ -327,7 +327,7 @@ test("a failed run leaves the page free: the next request runs and refreshes onc
 
 // Holds the first weights fetch until release(); atWeights settles when a
 // run is parked there.
-async function heldRun() {
+async function heldRun(now = Date.now) {
   const hash = await sha256Hex(await manifestBytes());
   const served = await files(hash);
   const stub = stubFetch(served);
@@ -346,7 +346,7 @@ async function heldRun() {
   };
   const refreshes = [];
   const request = scheduler({
-    fetch, engine: stubEngine, base: "http://ship/",
+    fetch, engine: stubEngine, base: "http://ship/", now,
     refresh: () => refreshes.push(true),
   });
   const setHead = (head) => { served["/~/scry/seer/rwkv.json"] = { ...config(hash), head }; };
@@ -398,6 +398,39 @@ test("an idle empty review reads the config once a minute, not on every poll", a
     await page.request(reviewView(0));
   }
   assert.equal(page.reads(), 10, "120 polls over 10 minutes");
+});
+
+test("empty polls during a slow prediction move the refresh without queuing another run", async () => {
+  let now = 0;
+  const held = await heldRun(() => now);
+  let view = reviewView(0);
+  const done = held.request(view);
+  await held.atWeights;
+  for (now = 5_000; now <= 20_000; now += 5_000) {
+    view.isConnected = false;
+    view = reviewView(0);
+    held.request(view);
+  }
+  held.release();
+  await done;
+  assert.deepEqual(postedHeads(held.posts), ["3"]);
+  assert.deepEqual(held.refreshes, [true]);
+});
+
+test("a queued final answer starts its own quiet minute", async () => {
+  let now = 0;
+  const held = await heldRun(() => now);
+  const done = held.request(reviewView(1));
+  await held.atWeights;
+  held.setHead(4);
+  now = 20_000;
+  held.request(reviewView(0));
+  now = 40_000;
+  held.release();
+  await done;
+  now = 65_000;
+  await held.request(reviewView(0));
+  assert.deepEqual(postedHeads(held.posts), ["3", "4"]);
 });
 
 test("the first empty review after an answer here runs at once", async () => {
