@@ -2337,8 +2337,7 @@
     =/  key=entity-key  [%context our.bol %root id]
     [(cancel-card:net (request-wire key attempt.source)) moves]
   =?  moves  ?&(?=(^ keen) =(%pending status.source))
-    =/  wire  [%shared-fetch id (scot %ud generation.source) ~]
-    [[%pass wire %agent [who.u.keen %seer] %leave ~] moves]
+    [(leave-shared-fetch id generation.source who.u.keen) moves]
   $(rows t.rows)
 ::
 ++  scope-source-count
@@ -2822,8 +2821,8 @@
     =.  state  original
     (retain-receipt receipt(status %budget-exhausted, reason %affected-limit) ~)
   =.  pending-show.state  (retain-shows keys)
-  ::  A command can archive a source directly or by deleting its
-  ::  parent. Cancel its fetch before +flush reuses the slot.
+  ::  Leave abandoned file watches on the original generation, and
+  ::  cancel archived web fetches before +flush reuses their slots.
   =?  moves  !=(contexts.original contexts.state)
     %+  weld
       %+  murn  keys
@@ -2832,7 +2831,13 @@
       ?.  =(%context kind.key)  ~
       =/  old  (~(get by contexts.original) id.key)
       ?~  old  ~
-      ?.  ?&(active.u.old =(%web kind.u.old) =(%working status.u.old))  ~
+      ?.  active.u.old  ~
+      ?:  ?&(=(%clay kind.u.old) =(%pending status.u.old))
+        =/  keen  (~(get by outstanding-keens.original) id.key)
+        ?~  keen  ~
+        ?:  (~(has by outstanding-keens.state) id.key)  ~
+        `(leave-shared-fetch id.key generation.u.old who.u.keen)
+      ?.  ?&(=(%web kind.u.old) =(%working status.u.old))  ~
       =/  next  (~(get by contexts.state) id.key)
       ?:  ?&(?=(^ next) active.u.next)  ~
       `(cancel-card:net (request-wire key attempt.u.old))
@@ -4309,8 +4314,7 @@
     =/  source  (~(got by contexts.before) id.key)
     =.  outstanding-keens.state  (~(del by outstanding-keens.state) id.key)
     ?.  ?&(active.source =(%pending status.source))  $(keys t.keys)
-    =/  wire  [%shared-fetch id.key (scot %ud generation.source) ~]
-    =/  leave=card  [%pass wire %agent [who.u.keen %seer] %leave ~]
+    =/  leave  (leave-shared-fetch id.key generation.source who.u.keen)
     $(keys t.keys, moves [leave moves])
   =/  job  (~(get by jobs.operating.before) key)
   ?~  job  $(keys t.keys)
@@ -5561,6 +5565,11 @@
   =.  contexts.state  (~(put by contexts.state) id source)
   [~ state]
 ::
+++  leave-shared-fetch
+  |=  [id=@tas generation=@ud who=@p]
+  ^-  card
+  [%pass [%shared-fetch id (scot %ud generation) ~] %agent [who %seer] %leave ~]
+::
 ++  take-shared-fetch
   |=  [id=@tas =cage]
   ^-  (quip card _state)
@@ -5571,19 +5580,22 @@
   =/  keen  (~(get by outstanding-keens.state) id)
   ?~  keen  [~ state]
   ?.  =(src.bol who.u.keen)  [~ state]
-  =/  payload
-    ((soft ,[%1 label=@t mark=@tas acquired=acquired-context]) q.q.cage)
-  ?~  payload
-    (fail-shared-fetch id 'That ship sent an unexpected reply.')
-  ?:  ?|  !=(%full coverage.acquired.u.payload)
-          =(0 (met 3 content.acquired.u.payload))
-          (gth (met 3 content.acquired.u.payload) 131.072)
-      ==
-    %+  fail-shared-fetch  id
-    'The shared file is empty or larger than 128 KB.'
-  =.  outstanding-keens.state
-    (~(del by outstanding-keens.state) id)
-  (accept-context source content.acquired.u.payload %full locator.source origin-revision.acquired.u.payload %shared-clay)
+  ::  The first reply ends the read even if the publisher never kicks.
+  =^  cards  state
+    =/  payload
+      ((soft ,[%1 label=@t mark=@tas acquired=acquired-context]) q.q.cage)
+    ?~  payload
+      (fail-shared-fetch id 'That ship sent an unexpected reply.')
+    ?:  ?|  !=(%full coverage.acquired.u.payload)
+            =(0 (met 3 content.acquired.u.payload))
+            (gth (met 3 content.acquired.u.payload) 131.072)
+        ==
+      %+  fail-shared-fetch  id
+      'The shared file is empty or larger than 128 KB.'
+    =.  outstanding-keens.state
+      (~(del by outstanding-keens.state) id)
+    (accept-context source content.acquired.u.payload %full locator.source origin-revision.acquired.u.payload %shared-clay)
+  [[(leave-shared-fetch id generation.source who.u.keen) cards] state]
 ::
 ++  shared-fetch-timeout
   |=  [id=@tas generation=@ud]
@@ -5592,9 +5604,7 @@
   ?~  keen  [~ state]
   =^  cards  state
     (fail-shared-fetch id 'Timed out waiting for that ship to reply.')
-  :_  state
-  :-  [%pass [%shared-fetch id (scot %ud generation) ~] %agent [who.u.keen %seer] %leave ~]
-  cards
+  [[(leave-shared-fetch id generation who.u.keen) cards] state]
 ::
 ++  fetch-remote-manifest
   |=  who=@p
