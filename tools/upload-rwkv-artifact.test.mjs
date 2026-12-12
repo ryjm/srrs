@@ -122,6 +122,24 @@ test("refuses to start without a cookie or a complete artifact, and stops on a r
   }
 });
 
+test("refuses malformed manifests and swapped file hashes before any PUT", async () => {
+  const dir = artifactDir();
+  const original = content("manifest.json");
+  const { engine, weights } = JSON.parse(original);
+  try {
+    for (const body of [JSON.stringify({ engine: weights, weights: engine }), `${original}!`]) {
+      writeFileSync(join(dir, "manifest.json"), body);
+      await withStore(async (ship, stored, requests) => {
+        const out = await upload([ship, dir], { SEER_COOKIE: cookie });
+        assert.equal(out.code, 1);
+        assert.deepEqual(requests, []);
+      });
+    }
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
 // A rebuild of DIR while the upload runs: the first PUT replaces the engine
 // and the manifest with a new, consistent build.
 test("uploads one build and prints the manifest the ship accepted", async () => {
