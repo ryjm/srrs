@@ -2913,9 +2913,15 @@
   =^  cards  core  (web-source core %public 'https://example.com/page')
   =/  request  (need (request-on cards (request-wire %context %public 1)))
   =/  contexts  contexts:(peek-ai core)
+  =/  query  %*(. read-query kind %context, context `[%stack ~zod %s1 ~], id `%public)
+  =/  first  (peek-read core query)
   =^  moved  core  (arvo core (request-wire %context %public 1) (finished 301 ~[['Location' 'https://example.com/moved']] ''))
   =/  hop  (need (request-on moved (request-wire %context %public 1)))
   =/  job  (need (peek-work core %context %root %public))
+  =/  next  (peek-read core query(since `(json-text first 'watermark')))
+  =/  hops
+    %+  turn  (json-rows next 'contexts')
+    |=(row=json (json-field (json-field row 'work') 'redirects'))
   =/  html
     '<html><head><title>Moved</title><script>track()</script></head><body><h1>Title</h1><p>Hello &amp; welcome</p></body></html>'
   =^  done  core  (arvo core (request-wire %context %public 1) (finished 200 ~[['content-type' 'text/html; charset=utf-8']] html))
@@ -2936,6 +2942,8 @@
     (expect-eq !>(%'GET') !>(method.hop))
     (expect-eq !>('https://example.com/moved') !>(url.hop))
     (expect-eq !>(1) !>(redirects.job))
+    (expect-eq !>('ok') !>((json-text next 'status')))
+    (expect-eq !>(~[n+'1']) !>(hops))
     (expect-eq !>(`'https://example.com/moved') !>(external.job))
     (expect-eq !>(%ready) !>(status.source))
     (expect-eq !>('') !>(error.source))
