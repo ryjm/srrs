@@ -25,6 +25,10 @@ fork=$work/anki
 weights=${RWKV_WEIGHTS:-$engine/dist/weights.bin}
 fixtures=$engine/tests/fixtures
 golden=$fixtures/reference-r.json
+if [[ $work -ef $fixtures ]]; then
+  echo "PARITY_DIR must not be the golden fixtures directory" >&2
+  exit 2
+fi
 
 sha256() {
   if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1
