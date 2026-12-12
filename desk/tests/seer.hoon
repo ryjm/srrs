@@ -2462,6 +2462,24 @@
     (expect-eq !>(1) !>((lent (requests cards.started))))
   ==
 ::
+++  test-catalog-belongs-to-sign-in
+  ^-  tang
+  =/  core  ag
+  =^  first  core  (run core [%import-account %codex %api-key 'a' '' '' ~ ''])
+  =/  old  (need (wire-headed first %seer-catalog))
+  =^  replaced  core  (run core [%import-account %codex %api-key 'b' '' '' ~ ''])
+  =/  current  (wire-headed replaced %seer-catalog)
+  =.  core  +:(arvo core old (finished 200 ~ (catalog-body 'old' 'Old')))
+  =/  stale  models:(peek-ai core)
+  =^  removed  core  (run core [%clear-account %codex])
+  ;:  weld
+    (expect-eq !>(~[old]) !>((cancels replaced)))
+    (expect-eq !>(%.y) !>(?&(?=(^ current) !=(old u.current))))
+    (expect-eq !>(%.n) !>((~(has by stale) %codex-old)))
+    ?~  current  ~
+    (expect-eq !>(~[u.current]) !>((cancels removed)))
+  ==
+::
 ::  Work that needs an expiring OAuth account waits for one refresh. The
 ::  rotation and the release of that work happen in one event, the new
 ::  bearer is what leaves the ship, and a stale rotation answer for a

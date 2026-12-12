@@ -3136,10 +3136,7 @@
     ::  a new sign-in fences any renewal of the slot it replaces: the
     ::  serial keeps counting so a late rotation can never match.
     =/  previous  (~(get by accounts.state) provider.act)
-    =/  cancels=(list card)
-      ?~  previous  ~
-      ?~  active.renewal.u.previous  ~
-      ~[(cancel-card:net /seer-renew/(scot %tas provider.act)/(scot %ud serial.u.active.renewal.u.previous))]
+    =^  cancels  state  (cancel-account-requests provider.act previous)
     =/  slot=provider-account
       :*  method.act
           access.act
@@ -3182,12 +3179,9 @@
       %clear-account
     =/  slot  (~(get by accounts.state) provider.act)
     ?~  slot  [~ state]
-    =/  cancels=(list card)
-      ?~  active.renewal.u.slot  ~
-      ~[(cancel-card:net /seer-renew/(scot %tas provider.act)/(scot %ud serial.u.active.renewal.u.slot))]
+    =^  cancels  state  (cancel-account-requests provider.act slot)
     =.  accounts.state  (~(del by accounts.state) provider.act)
     =.  catalog-pending.state  (~(del in catalog-pending.state) provider.act)
-    =.  catalog-active.state  (~(del by catalog-active.state) provider.act)
     [cancels state]
       %refresh-catalog
     ?.  (~(has by accounts.state) provider.act)  (fail-action %blocked %sign-in-required)
@@ -5314,6 +5308,21 @@
     ?~  profiles  [~ state]
     (system-command [%replace-assistant-models provider 'catalog' profiles])
   ==
+::
+::  Both requests belong to the account being replaced. Invalidate
+::  its discovery before +flush starts the new account's catalog.
+::
+++  cancel-account-requests
+  |=  [provider=ai-provider slot=(unit provider-account)]
+  ^-  (quip card _state)
+  =/  cancels=(list card)
+    ?~  slot  ~
+    ?~  active.renewal.u.slot  ~
+    ~[(cancel-card:net /seer-renew/(scot %tas provider)/(scot %ud serial.u.active.renewal.u.slot))]
+  =/  active  (~(get by catalog-active.state) provider)
+  ?~  active  [cancels state]
+  =.  catalog-active.state  (~(del by catalog-active.state) provider)
+  [[(cancel-card:net /seer-catalog/(scot %tas provider)/(scot %ud serial.u.active)) cancels] state]
 ::
 ++  take-catalog-deadline
   |=  [provider=ai-provider serial=@ud]
