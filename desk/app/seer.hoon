@@ -4033,7 +4033,8 @@
       (fail-action %invalid %invalid-login-code)
     ?.  =(%claude provider.req)  (fail-action %blocked %action-not-applicable)
     =/  parts  (split-pasted-code:oa (crip (trim-tape:oa (trip code.act))))
-    ?.  ?|(=('' state.parts) =(nonce.req state.parts))
+    ?:  =('' code.parts)  (fail-action %invalid %invalid-login-code)
+    ?.  ?&(!=('' state.parts) =(nonce.req state.parts))
       (fail-action %invalid %invalid-login-state)
     =/  next=login-request
       %=  req
