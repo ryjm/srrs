@@ -5868,9 +5868,13 @@
   ++  context-source-row
     |=  [context-id=@tas source=context-source attached=(set @t)]
     ^-  manx
-    =/  body  (context-body:seer source evidence)
     =/  members=(list @t)
-      ?.  ?=(%stack -.scope.source)  ~
+      ?.  ?&(?=(%stack -.scope.source) =(%clay kind.source))  ~
+      ?~  snapshot.source  ~
+      =/  snap  (~(get by snapshots.evidence) u.snapshot.source)
+      ?~  snap  ~
+      ?.  =(%listing coverage.u.snap)  ~
+      =/  body  (context-body:seer source evidence)
       ?~(body ~ (manifest-members u.body))
     =/  context-tape=tape  (tas-tape context-id)
     =/  gone-copy=tape  "Original file removed. Saved copy available."
@@ -5960,6 +5964,12 @@
   ++  member-list
     |=  [source=context-source attached=(set @t) members=(list @t)]
     ^-  manx
+    ::  Listing rows already include the directory, relative to the desk.
+    =/  root=@t
+      =/  pax  (parse-clay-path:seer locator.source)
+      ?.  ?=([~ @ @ *] pax)  ''
+      ?.  =('~' (end 3 i.u.pax))  ''
+      (crip (spud [i.u.pax i.t.u.pax ~]))
     =/  total=@ud  (lent members)
     =/  shown=(list @t)  (scag 200 `(list @t)`members)
     =/  summary-copy=tape
@@ -5973,15 +5983,14 @@
       ;div.context-member-list
         ;*  %+  turn  shown
             |=  member=@t
-            (member-row source attached member)
+            (member-row source attached member (cat 3 root member))
       ==
     ==
   ::
   ++  member-row
-    |=  [source=context-source attached=(set @t) member=@t]
+    |=  [source=context-source attached=(set @t) member=@t loc=@t]
     ^-  manx
     ?>  ?=(%stack -.scope.source)
-    =/  loc=@t  (cat 3 locator.source member)
     =/  card-value=tape  ?~(card.scope.source "" (tas-tape u.card.scope.source))
     ;div.context-member
       ;span.context-member-path: {(trip member)}

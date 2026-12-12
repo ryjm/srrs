@@ -11,7 +11,7 @@
 ::    -test /=seer=/tests ~
 ::
 /-  *seer
-/+  *test, *seer, effects=seer-effects, net=seer-net, oa=seer-oauth
+/+  *test, *seer, effects=seer-effects, net=seer-net, oa=seer-oauth, ev=seer-evidence
 /=  seer-agent  /app/seer
 /=  index  /app/seer/index
 |%
@@ -3721,6 +3721,37 @@
     (expect-eq !>(200) !>(status-code.header))
     (expect-eq !>(`'application/json') !>((get-header:http 'content-type' headers.header)))
     (expect-eq !>(`expected) !>((de:json:html q:(need data))))
+  ==
+::
+++  test-clay-member-attachment
+  ^-  tang
+  =/  stacks  (~(put by *(map @tas stack)) %s1 (create-stack:effects [~zod 'Notes' %s1 %none fixed-now fixed-now] ~))
+  =/  offered
+    |=  [coverage=evidence-coverage locator=@t expected=tape]
+    =/  source=context-source
+      %*  .  *context-source
+        id       %notes
+        scope    [%stack ~zod %s1 ~]
+        kind     %clay
+        label    'Notes'
+        locator  locator
+        status   %ready
+        active   %.y
+      ==
+    =/  text  '=== listing notes\0a/notes/file/txt'
+    =/  result  (publish-snapshot:ev ~zod fixed-now source text coverage locator ~ %clay-text *evidence-state)
+    =/  contexts  (~(put by *(map @tas context-source)) %notes source.result)
+    =/  html
+      %-  en-xml:html
+      %:  render:index
+        ~zod  stacks  ~  ~  ~  contexts  store.result  ~  ~  ~  ~  ~
+        [%stack ~zod %s1]  ~  ~  ~  ~  ~  ~  ~  *agent-state  *learning-state  ~  %.n
+      ==
+    ?=(^ (find "name=\"locator\" value=\"{expected}\"" html))
+  ;:  weld
+    (expect-eq !>(%.y) !>((offered %listing '/~zod/base/notes' "/~zod/base/notes/file/txt")))
+    (expect-eq !>(%.y) !>((offered %listing '/notes' "/notes/file/txt")))
+    (expect-eq !>(%.n) !>((offered %full '/~zod/base' "/~zod/base/notes/file/txt")))
   ==
 ::
 ::  the clay picker links each file back to the stack page that asked;
