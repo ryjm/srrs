@@ -401,6 +401,9 @@
         (wake:sc wire)
           [%review-schedule @ @ @ ~]
         (wake:sc wire)
+          [%rwkv-expiry @ ~]
+        ?.  ?=([%behn %wake ~] sign-arvo)  [~ state]
+        (expire-predictions:sc i.t.wire)
           [%import @ @ ~]
         (peer-stack:sc i.t.t.wire)
           [%read %paths ~]
@@ -484,9 +487,16 @@
       ~|  'seer-state: unrecognized saved state; nuke %seer only as last resort'
       !!
     =.  state  u.new
+    =^  expiry  state
+      =/  pred  predictions.state
+      ?~  pred  [~ state]
+      =/  at  computed-at.u.pred
+      ?:  (lth now.bol (add at rwkv-max-age))
+        [~[(prediction-wait:sc at)] state]
+      (expire-predictions:sc (scot %da at))
     =^  overdue  state  settle-overdue:sc
     =^  cards  state  flush:sc
-    [:(weld -:on-init overdue cards) this]
+    [:(weld -:on-init expiry overdue cards) this]
   ++  on-leave  on-leave:def
   ++  on-peek
     |=  =path
@@ -3128,6 +3138,7 @@
     ?.  =(`artifact.act artifact-hash.rwkv.state)
       (fail-action %conflict %stale-artifact)
     =.  predictions.state  `[head.act artifact.act now.bol r.act]
+    =.  ..emit  (emit (prediction-wait now.bol))
     =<  abet  update-review:stack-emit
       %import
     ?:  =(who.act our.bol)  (fail-action %invalid %invalid-stack)
@@ -5747,6 +5758,27 @@
       (bind found stack-title)
       next-review-id.state
   ==
+::
+++  prediction-wait
+  |=  at=@da
+  ^-  card
+  (wait-card:net /rwkv-expiry/(scot %da at) (add at rwkv-max-age))
+::
+::  A replacement batch can have the same head and artifact. Only
+::  expire the batch that scheduled this wake, once.
+::
+++  expire-predictions
+  |=  stamp=@ta
+  ^-  (quip card _state)
+  =/  pred  predictions.state
+  ?~  pred  [~ state]
+  ?.  ?&  =(stamp (scot %da computed-at.u.pred))
+          (gte now.bol (add computed-at.u.pred rwkv-max-age))
+      ==
+    [~ state]
+  =.  predictions.state  ~
+  ?.  ?&(enabled.rwkv.state =(`head.u.pred (live-head live-revlog)))  [~ state]
+  =<  abet  update-review:stack-emit
 ::
 ::  +live-predictions: the stored scores while rwkv is on and they are
 ::  fresh: made by the configured artifact less than +rwkv-max-age ago,
