@@ -351,7 +351,7 @@
   %=  out
     text       ?~(texts ~ `(rap 3 texts))
     usage      ?:(&(=(0 input) =(0 output)) ~ `(add input output))
-    completed  =('message' kind)
+    completed  ?&(=('message' kind) ?|(=('end_turn' stop) =('stop_sequence' stop)))
     tool-call  tool
     refusal    =('refusal' stop)
   ==
