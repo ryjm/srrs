@@ -306,7 +306,12 @@
     [store `%decision-reason-too-large]
   ?:  =(decision decision.u.artifact)  [store ~]
   ?.  =(%proposed decision.u.artifact)  [store `%decision-conflict]
-  ?.  available.u.artifact  [store `%artifact-unavailable]
+  ::  Rejection can close a purged proposal. Keep only the decision on
+  ::  its tombstone, never a new text body or an approval.
+  ?.  available.u.artifact
+    ?.  =(%rejected decision)  [store `%artifact-unavailable]
+    =/  closed  u.artifact(decision %rejected, decision-by `our, decision-at `now)
+    [store(artifacts (~(put by artifacts.store) id closed)) ~]
   =/  next
     u.artifact(decision decision, decision-by `our, decision-at `now, reason reason)
   =/  size  (artifact-bytes next)

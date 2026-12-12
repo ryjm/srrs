@@ -3022,6 +3022,13 @@
   =.  core  (do core (stage %keep %keeper 'Different front' 'Keep open' packet.session citations))
   =.  session  (~(got by captures:(peek-ai core)) %cap)
   =/  first  (~(got by proposals.session) %p1)
+  ::  Removing the evidence prevents approval, not rejection. Disposing
+  ::  of one purged proposal must leave its sibling in the capture.
+  =/  purged  (do core [%purge-evidence (silt ~[(need snapshot.source)])])
+  =/  reject  (command-for purged [%reject-proposal %cap %p1 ~])
+  =.  purged  (do-command purged reject)
+  =/  remaining  (~(got by captures:(peek-ai purged)) %cap)
+  =/  tombstone  (~(got by artifacts.learning:(peek-ai purged)) (need artifact.first))
   =.  core  (do core [%reject-proposal %cap %p1 ~])
   =/  rejected  (peek-ai core)
   =/  original  (~(got by artifacts.learning.rejected) (need artifact.first))
@@ -3050,6 +3057,10 @@
   =/  approved  (~(got by artifacts.learning.after) (need artifact.fresh))
   =/  card  (~(got by items:(need (peek-stack core %s1))) %c1)
   ;:  weld
+    (expect-eq !>('ok') !>((json-text (peek-receipt purged reject) 'status')))
+    (expect-eq !>([%open 1]) !>([status.remaining rejected.remaining]))
+    (expect-eq !>((silt ~[%keep])) !>(~(key by proposals.remaining)))
+    (expect-eq !>([%rejected %.n ~]) !>([decision.tombstone available.tombstone draft.tombstone]))
     (expect-eq !>('blocked') !>((json-text (peek-receipt core repeat) 'status')))
     (expect-eq !>('rejected-identical') !>((json-text (peek-receipt core duplicate-one) 'reason')))
     (expect-eq !>('rejected-identical') !>((json-text (peek-receipt core duplicate-two) 'reason')))
