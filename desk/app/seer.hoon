@@ -1365,7 +1365,9 @@
       ?:  =(%web kind)  (form-got fields 'web-locator')
       (form-got fields 'locator')
     =/  label  (form-got fields 'label')
-    =.  label  ?:(=('' label) ?:(=(%note kind) 'Context note' locator) label)
+    =?  label  =('' label)
+      ?:  =(%note kind)  'Context note'
+      (end [3 (floor-boundary:ev locator 240)] locator)
     %:  apply-web-action  eyre-id
       [%add-context-source (form-id 'ctx') scope kind label locator (form-got fields 'content')]
       (form-return fields)

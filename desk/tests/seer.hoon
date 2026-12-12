@@ -3656,6 +3656,29 @@
     (expect-eq !>(%.y) !>((offers after 'seer/lookup-learning')))
   ==
 ::
+++  test-long-default-source-label
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =/  prefix  (crip (reap 239 'a'))
+  =/  locator  (cat 3 prefix 'é.txt')
+  =/  attach
+    |=  label=@t
+    =/  body
+      ;:  (cury cat 3)
+        'owner=~zod&stack=s1&kind=file&content=Text&return=inbox&locator='
+        prefix  '%C3%A9.txt&label='  label
+        '&operation-id=attach&idempotency-epoch='  (peek-epoch core)
+      ==
+    =/  sent  (exchange core owner %'POST' '/apps/seer/actions/add-context-source' ~ `[(met 3 body) body])
+    %+  turn  ~(val by contexts:(peek-ai core.sent))
+    |=  source=context-source
+    [status label locator]:source
+  ;:  weld
+    (expect-eq !>(~[[%ready prefix locator]]) !>((attach '')))
+    (expect-eq !>(~[[%ready 'Named' locator]]) !>((attach 'Named')))
+    (expect-eq !>(~) !>((attach (cat 3 prefix 'xx'))))
+  ==
+::
 ++  test-browser-source-preparation-accepts-decimal-budgets
   ^-  tang
   =/  core  (connect ag %codex)
