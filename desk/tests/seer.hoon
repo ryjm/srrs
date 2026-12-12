@@ -3179,6 +3179,26 @@
   |=  cards=(list card:agent:gall)
   ^-  (list [wire=path at=@da])
   (skim (waits cards) |=([w=path *] ?=([%review-schedule *] w)))
+++  test-pre-epoch-stack-json
+  ^-  tang
+  =/  peer  ~(. seer-agent %*(. bol our ~nec, src ~nec))
+  =.  peer  (do peer [%new-stack %shared 'Old stack' ~])
+  =/  source  (need (peek-stack peer %shared))
+  ?>  ?=(%.y -.info.source)
+  =.  date-created.p.info.source  ~1960.1.1
+  =.  last-update.source  ~1970.1.1
+  =/  core  +:(on-agent:ag /import/~nec/shared [%fact %seer-stack !>(source)])
+  =/  res  -:(send core owner %'GET' '/seer/stacks.json' ~ ~)
+  ?.  =(200 (status res))  (expect-eq !>(200) !>((status res)))
+  =/  body  (need (de:json:html q:(need data.res)))
+  =/  row  (json-field (json-field (json-field body 'subs') 'nec') 'shared')
+  =/  info  (json-field row 'info')
+  ;:  weld
+    (expect-eq !>(~) !>((json-field info 'date-created')))
+    (expect-eq !>(n+'0') !>((json-field row 'last-update')))
+    (expect-eq !>((time:enjs:format fixed-now)) !>((json-field info 'last-modified')))
+  ==
+::
 ::  +followed-head: our copy of ~nec's stack %shared keeps the review
 ::  items it copied, which name ~nec as author, so the review head is
 ::  ~nec's card %remote, read from our subscription to that stack. the
