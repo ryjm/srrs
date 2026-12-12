@@ -1121,7 +1121,7 @@
     (stack-status-to-json (~(got by stacks) stack-name))
       [[[~ %json] [%seer %learn @t @t ~]] ~]
     =/  stack-name  (slav %tas i.t.t.site.request-line)
-    =/  item-name   (card-reference i.t.t.t.site.request-line)
+    =/  item-name   (slug-reference i.t.t.t.site.request-line)
     =/  =stack      (~(got by stacks) stack-name)
     =/  =item       (~(got by items.stack) item-name)
     %+  respond-payload  eyre-id
@@ -1151,9 +1151,9 @@
       `'Card draft created. Add sources, then prepare it for the assistant.'
     ==
       [[~ [%apps %seer %actions %start-change ~]] ~]
-    (apply-web-action eyre-id [%start-change (slav %tas (form-got fields 'change-id'))] [%inbox ~] `'Change request queued. The assistant will prepare the changes for your review.')
+    (apply-web-action eyre-id [%start-change (slug-reference (form-got fields 'change-id'))] [%inbox ~] `'Change request queued. The assistant will prepare the changes for your review.')
       [[~ [%apps %seer %actions %prepare-capture ~]] ~]
-    =/  id  (slav %tas (form-got fields 'capture'))
+    =/  id  (slug-reference (form-got fields 'capture'))
     =/  model  (~(got by models.state) (slav %tas (form-got fields 'model')))
     %:  apply-web-action  eyre-id
       [%prepare-capture id model (form-selections fields [%capture id]) (need (rush (form-got fields 'max-bytes') dim:ag)) (need (rush (form-got fields 'excerpt-bytes') dim:ag))]
@@ -1161,17 +1161,17 @@
       `'Sources prepared. Review the exact text before sending it to the assistant.'
     ==
       [[~ [%apps %seer %actions %rename-context-source ~]] ~]
-    (apply-web-action eyre-id [%rename-context-source (slav %tas (form-got fields 'context-id')) (form-got fields 'label')] (form-return fields) `'Source renamed.')
+    (apply-web-action eyre-id [%rename-context-source (slug-reference (form-got fields 'context-id')) (form-got fields 'label')] (form-return fields) `'Source renamed.')
       [[~ [%apps %seer %actions %set-context-egress ~]] ~]
     =/  providers=(set ai-provider)  ~
     =?  providers  =('1' (form-got fields 'codex'))  (~(put in providers) %codex)
     =?  providers  =('1' (form-got fields 'claude'))  (~(put in providers) %claude)
-    (apply-web-action eyre-id [%set-context-egress (slav %tas (form-got fields 'context-id')) providers] (form-return fields) `'Source sharing permissions updated.')
+    (apply-web-action eyre-id [%set-context-egress (slug-reference (form-got fields 'context-id')) providers] (form-return fields) `'Source sharing permissions updated.')
       [[~ [%apps %seer %actions %cancel-work ~]] ~]
     =/  key=entity-key
       %-  need
       %-  (soft entity-key)
-      [(slav %tas (form-got fields 'work-kind')) (slav %p (form-got fields 'work-owner')) (slav %tas (form-got fields 'work-scope')) (slav %tas (form-got fields 'work-id'))]
+      [(slav %tas (form-got fields 'work-kind')) (slav %p (form-got fields 'work-owner')) (slug-reference (form-got fields 'work-scope')) (slug-reference (form-got fields 'work-id'))]
     (apply-web-action eyre-id [%cancel-work key] (form-return fields) `'Work cancelled. Later results will not be applied.')
       [[~ [%apps %seer %actions %archive-orphan-contexts ~]] ~]
     (apply-web-action eyre-id [%archive-orphan-contexts ~] [%settings ~] `'Unlinked sources archived. History is retained.')
@@ -1216,8 +1216,8 @@
     ==
   ::
       [[~ [%apps %seer %actions %approve-proposal ~]] ~]
-    =/  capture-id   (slav %tas (form-got fields 'capture'))
-    =/  proposal-id  (slav %tas (form-got fields 'proposal'))
+    =/  capture-id   (slug-reference (form-got fields 'capture'))
+    =/  proposal-id  (slug-reference (form-got fields 'proposal'))
     %:  apply-web-action
       eyre-id
       [%approve-proposal capture-id proposal-id (slav %ux (form-got fields 'digest'))]
@@ -1226,8 +1226,8 @@
     ==
   ::
       [[~ [%apps %seer %actions %reject-proposal ~]] ~]
-    =/  capture-id   (slav %tas (form-got fields 'capture'))
-    =/  proposal-id  (slav %tas (form-got fields 'proposal'))
+    =/  capture-id   (slug-reference (form-got fields 'capture'))
+    =/  proposal-id  (slug-reference (form-got fields 'proposal'))
     %:  apply-web-action
       eyre-id
       [%reject-proposal capture-id proposal-id (optional-form-text fields 'reason')]
@@ -1236,7 +1236,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %discard-capture ~]] ~]
-    =/  capture-id  (slav %tas (form-got fields 'capture'))
+    =/  capture-id  (slug-reference (form-got fields 'capture'))
     %:  apply-web-action
       eyre-id
       [%discard-capture capture-id]
@@ -1245,7 +1245,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %delete-capture ~]] ~]
-    =/  capture-id  (slav %tas (form-got fields 'capture'))
+    =/  capture-id  (slug-reference (form-got fields 'capture'))
     %:  apply-web-action
       eyre-id
       [%delete-capture capture-id]
@@ -1323,7 +1323,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %apply-change ~]] ~]
-    =/  change-id  (slav %tas (form-got fields 'change-id'))
+    =/  change-id  (slug-reference (form-got fields 'change-id'))
     %:  apply-web-action
       eyre-id
       [%apply-change change-id (slav %ux (form-got fields 'digest'))]
@@ -1332,7 +1332,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %reject-change ~]] ~]
-    =/  change-id  (slav %tas (form-got fields 'change-id'))
+    =/  change-id  (slug-reference (form-got fields 'change-id'))
     %:  apply-web-action
       eyre-id
       [%reject-change change-id]
@@ -1341,7 +1341,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %retry-change ~]] ~]
-    =/  change-id  (slav %tas (form-got fields 'change-id'))
+    =/  change-id  (slug-reference (form-got fields 'change-id'))
     %:  apply-web-action
       eyre-id
       [%retry-change change-id]
@@ -1350,7 +1350,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %delete-change ~]] ~]
-    =/  change-id  (slav %tas (form-got fields 'change-id'))
+    =/  change-id  (slug-reference (form-got fields 'change-id'))
     %:  apply-web-action
       eyre-id
       [%delete-change change-id]
@@ -1373,7 +1373,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %remove-context-source ~]] ~]
-    =/  context-id  (slav %tas (form-got fields 'context-id'))
+    =/  context-id  (slug-reference (form-got fields 'context-id'))
     %:  apply-web-action
       eyre-id
       [%remove-context-source context-id]
@@ -1382,7 +1382,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %retry-context-source ~]] ~]
-    =/  context-id  (slav %tas (form-got fields 'context-id'))
+    =/  context-id  (slug-reference (form-got fields 'context-id'))
     %:  apply-web-action
       eyre-id
       [%retry-context-source context-id]
@@ -1391,7 +1391,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %refresh-context-source ~]] ~]
-    =/  context-id  (slav %tas (form-got fields 'context-id'))
+    =/  context-id  (slug-reference (form-got fields 'context-id'))
     %:  apply-web-action
       eyre-id
       [%refresh-context-source context-id]
@@ -1453,7 +1453,7 @@
       [[~ [%apps %seer %actions %ask-card ~]] ~]
     =/  owner          (slav %p (form-got fields 'owner'))
     =/  stack-name     (slav %tas (form-got fields 'stack'))
-    =/  item-name      (card-reference (form-got fields 'item'))
+    =/  item-name      (slug-reference (form-got fields 'item'))
     =/  prompt         (form-got fields 'question')
     =/  mode-name      (slav %tas (form-got fields 'mode'))
     =/  mode=assistant-mode
@@ -1541,7 +1541,7 @@
     (apply-web-action eyre-id [%refresh-catalog provider] [%settings ~] `'Model list requested from the provider.')
   ::
       [[~ [%apps %seer %actions %submit-login-code ~]] ~]
-    =/  login-id  (slav %tas (form-got fields 'login-id'))
+    =/  login-id  (slug-reference (form-got fields 'login-id'))
     =/  code      (form-got fields 'code')
     =/  target-page=page:index
       ?:  =('settings' (form-got fields 'return'))
@@ -1557,7 +1557,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %cancel-login ~]] ~]
-    =/  login-id  (slav %tas (form-got fields 'login-id'))
+    =/  login-id  (slug-reference (form-got fields 'login-id'))
     =/  target-page=page:index
       ?:  =('settings' (form-got fields 'return'))
         [%settings ~]
@@ -1572,7 +1572,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %retry-login ~]] ~]
-    =/  login-id  (slav %tas (form-got fields 'login-id'))
+    =/  login-id  (slug-reference (form-got fields 'login-id'))
     =/  target-page=page:index
       ?:  =('settings' (form-got fields 'return'))
         [%settings ~]
@@ -1587,7 +1587,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %retry-card-question ~]] ~]
-    =/  question-id  (slav %tas (form-got fields 'question-id'))
+    =/  question-id  (slug-reference (form-got fields 'question-id'))
     =/  owner        (slav %p (form-got fields 'owner'))
     =/  stack-name   (slav %tas (form-got fields 'stack'))
     =/  target-page=page:index
@@ -1602,7 +1602,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %delete-card-question ~]] ~]
-    =/  question-id  (slav %tas (form-got fields 'question-id'))
+    =/  question-id  (slug-reference (form-got fields 'question-id'))
     =/  owner        (slav %p (form-got fields 'owner'))
     =/  stack-name   (slav %tas (form-got fields 'stack'))
     =/  target-page=page:index
@@ -1618,7 +1618,7 @@
   ::
       [[~ [%apps %seer %actions %raise-item ~]] ~]
     =/  stack-name  (slav %tas (form-got fields 'stack'))
-    =/  item-name   (card-reference (form-got fields 'item'))
+    =/  item-name   (slug-reference (form-got fields 'item'))
     %:  apply-web-action
       eyre-id
       [%raise-item our.bol stack-name item-name]
@@ -1628,7 +1628,7 @@
   ::
       [[~ [%apps %seer %actions %delete-item ~]] ~]
     =/  stack-name  (slav %tas (form-got fields 'stack'))
-    =/  item-name   (card-reference (form-got fields 'item'))
+    =/  item-name   (slug-reference (form-got fields 'item'))
     %:  apply-web-action
       eyre-id
       [%delete-item stack-name item-name]
@@ -1679,10 +1679,10 @@
   ?:  =('' value)  ~
   `value
 ::
-::  Imported card keys can start with a digit. Only a new name must
-::  parse as a Hoon symbol; references keep the stored slug verbatim.
+::  Imported cards and planner work can have digit-leading IDs.
+::  Only new browser names must parse as Hoon symbols.
 ::
-++  card-reference
+++  slug-reference
   |=  id=@t
   ^-  @tas
   ?>  (valid-slug id)
@@ -1692,10 +1692,10 @@
   |=  fields=(map @t @t)
   ^-  context-scope
   =/  kind  (form-got fields 'scope-kind')
-  ?:  =('capture' kind)  [%capture (slav %tas (form-got fields 'scope-id'))]
-  ?:  =('change' kind)  [%change (slav %tas (form-got fields 'scope-id'))]
+  ?:  =('capture' kind)  [%capture (slug-reference (form-got fields 'scope-id'))]
+  ?:  =('change' kind)  [%change (slug-reference (form-got fields 'scope-id'))]
   =/  card  (optional-form-text fields 'card')
-  [%stack (slav %p (form-got fields 'owner')) (slav %tas (form-got fields 'stack')) (bind card card-reference)]
+  [%stack (slav %p (form-got fields 'owner')) (slav %tas (form-got fields 'stack')) (bind card slug-reference)]
 ::
 ++  form-return
   |=  fields=(map @t @t)
@@ -2893,7 +2893,7 @@
   :*  %answered-item
       (slav %p (form-got fields 'owner'))
       (slav %tas (form-got fields 'stack'))
-      (card-reference (form-got fields 'item'))
+      (slug-reference (form-got fields 'item'))
       (grade (form-got fields 'answer'))
   ==
 ::
