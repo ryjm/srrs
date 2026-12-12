@@ -2191,12 +2191,9 @@
 ::  Give the file importer a tab-separated file through its two Clay
 ::  reads, then deliver the actual %new-stack poke it sends itself.
 ::
-++  import-rows
-  |=  count=@ud
+++  import-lines
+  |=  lines=wain
   ^-  [status=@tas reason=@tas pokes=@ud cards=@ud]
-  =/  lines=wain
-    %+  turn  (gulf 1 count)
-    |=(i=@ud (crip "Question {<i>}\09Answer"))
   =/  attempt
     |.
     =/  core  ag
@@ -2220,8 +2217,18 @@
   ?>  ?=(%0 -.result)
   ;;([@tas @tas @ud @ud] product.result)
 ::
+++  test-import-distinct-answers
+  ^-  tang
+  =/  imported  (import-lines ~['Question\09First' 'Question\09Second'])
+  (expect-eq !>([%ok %ok 1 2]) !>(imported))
+::
 ++  test-stack-budget-file
   ^-  tang
+  =/  import-rows
+    |=  count=@ud
+    %-  import-lines
+    %+  turn  (gulf 1 count)
+    |=(i=@ud (crip "Question {<i>}\09Answer"))
   ;:  weld
     (expect-eq !>([%ok %ok 1 1.024]) !>((import-rows 1.024)))
     (expect-eq !>([%budget-exhausted %affected-limit 0 0]) !>((import-rows 1.025)))
@@ -4367,7 +4374,7 @@
 ::
 ++  test-imported-card-forms
   ^-  tang
-  ::  The key format produced by +import-from-file, without a Clay read.
+  ::  A digit-leading key from a file imported before answers entered the hash.
   =/  id  (string-to-symbol "{<(sham %seer ~zod 'front' 0v1)>}")
   =/  rev  (card-in id)
   =/  core  (do ag [%new-stack %s1 'Stack' ~])
