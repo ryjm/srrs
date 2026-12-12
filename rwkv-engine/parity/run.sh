@@ -21,8 +21,10 @@ esac
 
 engine=$(cd "$(dirname "$0")/.." && pwd)
 work=${PARITY_DIR:-$engine/dist/parity}
+case $work in /*) ;; *) work=$PWD/$work ;; esac
 fork=$work/anki
 weights=${RWKV_WEIGHTS:-$engine/dist/weights.bin}
+case $weights in /*) ;; *) weights=$PWD/$weights ;; esac
 fixtures=$engine/tests/fixtures
 golden=$fixtures/reference-r.json
 

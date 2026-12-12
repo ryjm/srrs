@@ -5,7 +5,9 @@
 // RWKV_ARTIFACT_OPTIONAL=1 they skip it instead, for a local run that
 // has not built them.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import test from "node:test";
@@ -185,6 +187,34 @@ test("real artifact: a query before the newest answer gets no scores", { skip },
   const { fetch, posts } = await stubShip(events, events.at(-1).id, early);
   assert.equal(await quiet(() => run({ fetch, engine: wasmEngine, base: "https://ship.example/" })), null);
   assert.equal(posts.length, 0);
+});
+
+test("parity resolves weights and work files from the caller", { skip }, (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "parity paths "));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  copyFileSync(join(dir, "weights.bin"), join(cwd, "model weights"));
+  const script = fileURLToPath(new URL("../rwkv-engine/parity/run.sh", import.meta.url));
+  // Pass the plan through the fork directory and stop before golden comparison.
+  const result = spawnSync("bash", ["-c", `
+    export caller=$PWD
+    git() { mkdir -p "$caller/work dir/anki/rslib/src/bin"; }
+    cargo() {
+      if [[ $1 == test ]]; then
+        cmp "$RWKV_WEIGHTS" "$caller/model weights"
+        cmp "$RWKV_REFERENCE" "$caller/work dir/plan.json"
+        exit 42
+      fi
+      if [[ $* == *"--example plan"* ]]; then echo plan; return; fi
+      while [[ $1 != -- ]]; do shift; done
+      cmp "$2" "$caller/model weights"
+      cat "$3"
+    }
+    export -f git cargo
+    bash "$1"
+  `, "parity", script], {
+    cwd, env: { PATH: process.env.PATH, PROTOC: "protoc", PARITY_DIR: "work dir", RWKV_WEIGHTS: "model weights" },
+  });
+  assert.equal(result.status, 42, result.stderr.toString());
 });
 
 // The engine's own scores on the fixtures, from the pinned build. An engine
