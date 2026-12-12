@@ -409,7 +409,7 @@
         =/  source  (~(get by contexts.state) i.t.wire)
         ?~  source  [~ state]
         ?.  =(generation.u.source (slav %ud i.t.t.wire))  [~ state]
-        (shared-fetch-timeout:sc i.t.wire)
+        (shared-fetch-timeout:sc i.t.wire generation.u.source)
           [%shared-manifest-timeout @ ~]
         (remote-manifest-timeout:sc (slav %p i.t.wire))
         ::  a wire carries a work or sign-in id as the action named it,
@@ -5458,11 +5458,15 @@
   (accept-context source content.acquired.u.payload %full locator.source origin-revision.acquired.u.payload %shared-clay)
 ::
 ++  shared-fetch-timeout
-  |=  id=@tas
+  |=  [id=@tas generation=@ud]
   ^-  (quip card _state)
-  ?.  (~(has by outstanding-keens.state) id)  [~ state]
-  %+  fail-shared-fetch  id
-  'Timed out waiting for that ship to reply.'
+  =/  keen  (~(get by outstanding-keens.state) id)
+  ?~  keen  [~ state]
+  =^  cards  state
+    (fail-shared-fetch id 'Timed out waiting for that ship to reply.')
+  :_  state
+  :-  [%pass [%shared-fetch id (scot %ud generation) ~] %agent [who.u.keen %seer] %leave ~]
+  cards
 ::
 ++  fetch-remote-manifest
   |=  who=@p
