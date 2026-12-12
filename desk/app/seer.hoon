@@ -864,19 +864,36 @@
     =.  ..emit  (~(delete-review-item stack-emit stak) graded)
     (emit schedule-card)
   ::
-  ++  update-owner
+  ++  copy-stack
+    |=  keep-learned=?
     ^+  this
-    =/  updated-items=(map @tas item)
-      %-  ~(run by items.stack)
-      |=  =item
-      =.  author.content.item  our.bol
-      item
-    %~  update-stack  stack-emit
     ?>  ?=(%.y -.info.stack)
     =/  =stack-info  +.info.stack
+    =/  local  (~(get by stacks) name.stack)
+    =/  reset  |=(=item item(learn (learn [.2.5 0 0]), last-review ~))
+    =/  copied=items
+      %-  ~(urn by items.stack)
+      |=  [id=@tas =item]
+      =.  author.content.item  our.bol
+      ?:  keep-learned  item
+      =/  old  ?~(local ~ (~(get by items.u.local) id))
+      ?~  old  (reset item)
+      item(learn learn.u.old, last-review last-review.u.old)
+    ::  An absent slot matters too: a scheduled card must stay out of
+    ::  the queue even if the other stack has it due.
+    =/  reviews=items
+      ?:  keep-learned
+        ?~  local  review-items.stack
+        (~(uni by (~(dif by review-items.u.local) items.stack)) review-items.stack)
+      =/  fresh  ?~(local review-items.stack (~(dif by review-items.stack) items.u.local))
+      =/  due=items  (~(run by fresh) reset)
+      ?~  local  due
+      (~(uni by due) review-items.u.local)
+    %~  add-stack  stack-emit
     %=  stack
-      items  updated-items
-      info  [%.y stack-info(owner our.bol)]
+      items         copied
+      review-items  reviews
+      info          [%.y stack-info(owner our.bol)]
     ==
   ::
   ++  update-review
@@ -1604,7 +1621,7 @@
     =/  stack-name  (slav %tas (form-got fields 'stack'))
     %:  apply-web-action
       eyre-id
-      [%copy-stack owner stack-name %.y]
+      [%copy-stack owner stack-name %.n]
       [%stacks ~]
       `'Stack copied.'
     ==
@@ -2905,17 +2922,8 @@
       %copy-stack
     =/  their-stack=stack
       (~(got by stack-subs) [owner.act stak.act])
-    ::  A fresh copy starts its own review history unless the learner
-    ::  explicitly keeps what was learned from the subscription.
-    =?  their-stack  !keep-learned.act
-      =/  reset  |=(=item item(learn (learn [.2.5 0 0]), last-review ~))
-      %=  their-stack
-        items         (~(run by items.their-stack) reset)
-        review-items  (~(run by review-items.their-stack) reset)
-      ==
     =<  abet
-    =.  ..emit  ~(update-owner stack-emit their-stack)
-    ~(add-stack stack-emit stak:emit)
+    (~(copy-stack stack-emit their-stack) keep-learned.act)
       %answered-item
     ::  a refused conditional answer changes nothing, so check first
     ::
