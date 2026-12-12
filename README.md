@@ -2,6 +2,8 @@
 
 Seer is a spaced-repetition application for Urbit. It stores local stacks, subscribes to stacks on other ships with live updates, and copies shared stacks into local ones.
 
+`/stack/<name>` is public. Other ships and guest channels receive card content with new-card scheduling defaults, no last review, and an empty review queue. The owner gets the full stack on watch and full updates on `/seer-primary`. Live updates on `/stack/<name>` share content only; answers and review timers stay local.
+
 The browser interface uses server-rendered Hoon and HTMX 2.0.2, vendored into the desk and served by the agent itself; pages load with no external requests. Seer has no React build, JavaScript bundle, or client-side state store. One inline script, shared by every page, adds keyboard navigation and review shortcuts: Space reveals the answer, then grades Good. Every action still works without it.
 
 ## Browser workflows

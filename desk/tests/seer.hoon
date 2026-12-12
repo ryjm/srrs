@@ -801,6 +801,87 @@
     (expect-success (watch stranger /stack/s1))
   ==
 ::
+::  The owner, a guest and a follower can watch the same path. Check
+::  the whole snapshot against the cards before either was graded.
+::
+++  stack-feed-peer
+  ^-  agent:gall
+  =/  peer  ~(. seer-agent %*(. bol our ~nec, src ~nec))
+  =.  peer  (do peer [%new-stack %shared 'Remote' ~])
+  =.  peer  (do peer [%new-item ~nec ~nec %shared %c1 'A' *perm-config 'one' 'back'])
+  (do peer [%new-item ~nec ~nec %shared %c2 'B' *perm-config 'two' 'back'])
+::
+++  stack-feed-watch
+  |=  [peer=agent:gall who=ship]
+  ^-  cage
+  =/  bowl=bowl:gall  %*(. bol our ~nec, src who, sap ~)
+  =/  cards
+    %+  skim  -:(on-watch:(agent-via peer bowl) /stack/shared)
+    |=(c=card:agent:gall ?=([%give %fact * %seer-stack *] c))
+  ?>  ?=([[%give %fact ~ %seer-stack *] ~] cards)
+  cage.p.i.cards
+::
+++  test-stack-feed-snapshot
+  ^-  tang
+  =/  peer  stack-feed-peer
+  =/  fresh  (need (peek-stack peer %shared))
+  =.  peer  (do peer [%answered-item ~nec %shared %c1 %easy])
+  =.  peer  (do peer [%answered-item ~nec %shared %c1 %hard])
+  =/  full  (need (peek-stack peer %shared))
+  =/  public  fresh(review-items ~)
+  ;:  weld
+    (expect-eq !>(full) q:(stack-feed-watch peer ~nec))
+    (expect-eq !>(public) q:(stack-feed-watch peer ~zod))
+    (expect-eq !>(public) q:(stack-feed-watch peer guest-id))
+  ==
+::
+::  Deliver the publisher's actual watch reply and edit fact to the
+::  follower. An answer must reach only the local feed, even with
+::  watchers already registered when the publisher reloads.
+::
+++  test-stack-feed-follow
+  ^-  tang
+  =/  subs=bitt:gall
+    %-  my
+    :~  [~[/local] ~nec /stack/shared]
+        [~[/remote] ~zod /stack/shared]
+        [~[/guest] guest-id /stack/shared]
+    ==
+  =/  peer  (agent-via stack-feed-peer %*(. bol our ~nec, src ~nec, sup subs))
+  =/  core  ag
+  =^  moves  core  (run core [%import ~nec %shared])
+  =/  wire  /import/~nec/shared
+  =/  watch=card:agent:gall  [%pass wire %agent [~nec %seer] %watch /stack/shared]
+  =.  core  +:(on-agent:core wire [%fact (stack-feed-watch peer ~zod)])
+  =/  first  (followed core)
+  =^  answer  peer  (run peer [%answered-item ~nec %shared %c1 %good])
+  =/  graded  (need (peek-stack peer %shared))
+  =/  edit=action  [%edit-item ~nec %shared %c1 'Edited' *perm-config 'changed' 'back']
+  =^  edits  peer  (run peer edit)
+  =/  facts
+    |=  [cards=(list card:agent:gall) at=path]
+    %+  murn  cards
+    |=  =card:agent:gall
+    ^-  (unit primary-delta)
+    ?.  ?=([%give %fact *] card)  ~
+    ?.  (lien paths.p.card |=(p=path =(p at)))  ~
+    `!<(primary-delta q.cage.p.card)
+  =/  updates  (facts edits /stack/shared)
+  =/  expected  (need (peek-stack (do stack-feed-peer edit) %shared))
+  =/  shared  expected(review-items ~)
+  =.  core  +:(on-agent:core wire [%fact %seer-primary-delta !>((snag 0 updates))])
+  =/  copied  (need (peek-stack (do core [%copy-stack ~nec %shared %.y]) %shared))
+  ;:  weld
+    (expect-eq !>(%.y) !>((lien moves |=(c=card:agent:gall =(c watch)))))
+    (expect-eq !>(~) !>(review-items.first))
+    (expect-eq !>(~) !>((facts answer /stack/shared)))
+    %+  expect-eq  !>(%.y)
+    !>((lien (facts answer /seer-primary) |=(d=primary-delta =(d [%update-stack ~nec graded]))))
+    (expect-eq !>(~[[%update-stack ~nec shared]]) !>(updates))
+    (expect-eq !>(shared) !>((followed core)))
+    (expect-eq !>('Edited') !>(title.content:(~(got by items.copied) %c1)))
+  ==
+::
 ::  all blobs together stay within +rwkv-store-cap: an upload past it is
 ::  refused and not stored; one that lands exactly on it is stored, and
 ::  bytes already stored do not count twice
