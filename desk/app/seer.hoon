@@ -5221,8 +5221,11 @@
           %failed
         (system-command [%fail-login id attempt reason.outcome])
           %code
+        =/  before  observation-view
         =.  logins.state
           (~(put by logins.state) id req(status %working, verifier verifier.outcome, inflight `%exchange, updated-at now.bol))
+        =/  tracker  (agent-tracker our.bol now.bol before observation-view operating.state)
+        =.  operating.state  (one:tracker [%login our.bol %root id])
         :_  state
         ~[(iris-card:net (login-wire id %exchange attempt) (codex-exchange-request:oa code.outcome verifier.outcome))]
       ==
