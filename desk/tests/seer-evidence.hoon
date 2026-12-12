@@ -85,6 +85,24 @@
     (expect-eq !>(~) !>((field unavailable 'canonical_prompt')))
     (expect-eq !>(`%purged) !>((validate-citations:ev packet.built ~[[old-id 1 3 'é']] purged)))
   ==
+++  test-omitted-snapshot-egress
+  ^-  tang
+  =/  first  published
+  =/  sources  (~(put by *(map @tas context-source)) %note source.first)
+  ::  One byte cannot fit the first character of the selected range, é.
+  =/  req  %*(. request selections ~[[%note 1 ~ %.y %.n]], excerpt-bytes 1)
+  =/  built  (build-packet:ev ~zod fixed-now req sources store.first)
+  =/  excluded
+    (build-packet:ev ~zod fixed-now req(selections ~[[%note 1 ~ %.n %.n]]) sources store.first)
+  =/  revoked  (~(put by sources) %note source.first(egress ~))
+  =/  entry  (snag 0 entries.packet.built)
+  ;:  weld
+    (expect-eq !>([snapshot.source.first 1 1 `%budget-omitted]) !>([snapshot start end reason]:entry))
+    (expect-eq !>(~) !>((packet-egress-error:ev packet.built sources store.built)))
+    (expect-eq !>(`%egress-denied) !>((packet-egress-error:ev packet.built revoked store.built)))
+    (expect-eq !>(~) !>((packet-egress-error:ev packet.excluded revoked store.excluded)))
+  ==
+::
 ::  Byte limits must not split a multibyte character. Optional prefix
 ::  selection is explicit; exactly the same mandatory range must block.
 ++  test-utf8-selection-and-exact-citations
