@@ -164,7 +164,8 @@ export async function readBoundedPage(config, cookie, tool, scope = {}) {
     || page.limits?.limit !== query.limit || page.limits?.max_bytes !== query.max_bytes
     || !(page.next_cursor === null || (typeof page.next_cursor === "string" && page.next_cursor))
     || (page.complete && page.next_cursor !== null)
-    || (page.status === "unchanged" && (!query.since || !page.complete || page.omissions.length))
+    || (page.status === "unchanged"
+      && (page.watermark !== query.since || !page.complete || page.omissions.length))
     || bytes(page) > query.max_bytes) {
     throw new Error(`invalid bounded response from ${tool}`);
   }

@@ -43,7 +43,7 @@ function bounded(query, extra = {}) {
     omissions: [{ ref: null, reason: "limit-exceeded" }] };
 }
 
-async function localShip(t, { tools = catalog(), orientation = {}, alterReceipt = (value) => value } = {}) {
+async function localShip(t, { tools = catalog(), orientation = {}, resume = {}, alterReceipt = (value) => value } = {}) {
   const calls = [];
   const server = createServer(async (request, response) => {
     try {
@@ -62,7 +62,8 @@ async function localShip(t, { tools = catalog(), orientation = {}, alterReceipt 
         if (name === "seer/agent-context") {
           result = bounded(query, { ...capabilities, ...orientation });
         } else if (name === "seer/state-context") {
-          result = bounded(query, { stacks: [], status: query.since === "release-snapshot" ? "unchanged" : "ok" });
+          const state = query.since === "release-snapshot" ? { status: "unchanged", ...resume } : {};
+          result = bounded(query, { stacks: [], ...state });
         } else if (name === "seer/get-operation-result") {
           result = alterReceipt({ schema_version: 3, idempotency_epoch: query.idempotency_epoch,
             operation_id: query.operation_id, action: "unknown", status: "outcome-unknown", effect: "unknown" });
@@ -102,6 +103,13 @@ test("release canary accepts live schema-3 orientation, bounded resume, and an i
   assert.equal(result.planner_tools, plannerTools.length);
   assert.equal(result.resume_status, "unchanged");
   assert.deepEqual(ship.calls, alignedCalls);
+});
+
+test("an unchanged resume must return the requested watermark", async (t) => {
+  const stale = await localShip(t, { resume: { watermark: "another-snapshot" } });
+  await assert.rejects(checkAlignment(stale.config, cookie), /invalid bounded response/);
+  const changed = await localShip(t, { resume: { status: "ok", watermark: "another-snapshot" } });
+  assert.equal((await checkAlignment(changed.config, cookie)).resume_status, "ok");
 });
 
 test("a valid active-work orientation exceeding 4 KiB is not reported as protocol drift", async (t) => {
