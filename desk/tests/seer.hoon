@@ -3011,11 +3011,12 @@
   =/  version  (mole |.((need (peek-version core %context ~zod %root id))))
   =/  op=state-operation  [%create-stack %other '' 'Another' '' '' '' '' '']
   =/  fences=(list entity-precondition)  ~[[[%stack ~zod %root %other] ~ %.y %.n]]
-  =.  core  (do core [%propose-change (@tas '2plan') 'Create' 'Stack' ~[op] fences])
+  =/  plan  (@tas '2plan')
+  =.  core  (do core [%propose-change plan 'Create' 'Stack' ~[op] fences])
   =/  preview
     %-  mole
     |.
-    =/  res  (on-peek:core /x/preview-change/2plan/[(scot %ud 32.768)])
+    =/  res  (on-peek:core /x/preview-change/[plan]/[(scot %ud 32.768)])
     ?>  ?=([~ ~ *] res)
     (json-text (need ((soft json) q.q.u.u.res)) 'status')
   ;:  weld
