@@ -3479,6 +3479,23 @@
     (expect-eq !>('ok') !>((json-text after 'status')))
   ==
 ::
+++  test-orientation-resume-after-sign-out
+  ^-  tang
+  =/  core  (connect ag %codex)
+  =/  query  read-query
+  =/  before  (peek-read core query)
+  =.  core  (do core [%clear-account %codex])
+  =/  after  (peek-read core query)
+  =/  resumed  (peek-read core query(since `(json-text before 'watermark')))
+  =/  current  (peek-read core query(since `(json-text after 'watermark')))
+  ;:  weld
+    (expect-eq !>(b+%.y) !>((json-field (snag 0 (json-rows before 'providers')) 'signed_in')))
+    (expect-eq !>(b+%.n) !>((json-field (snag 0 (json-rows after 'providers')) 'signed_in')))
+    (expect-eq !>('ok') !>((json-text resumed 'status')))
+    (expect-eq !>((json-text after 'watermark')) !>((json-text resumed 'watermark')))
+    (expect-eq !>('unchanged') !>((json-text current 'status')))
+  ==
+::
 ++  test-read-validation-and-minimum-budget
   ^-  tang
   =/  query  read-query

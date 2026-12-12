@@ -52,7 +52,11 @@
       ?&(?=(~ owner.query) ?=(?(%stack %card) kind.query))
     `our
   =/  normalized  query(cursor ~, since ~)
-  =/  fingerprint  (shax (jam normalized))
+  ::  Sign-out and renewal can change orientation without touching
+  ::  any entity index. The view contains only redacted account data.
+  =/  fingerprint
+    ?:  =(%orientation kind.query)  (shax (jam [normalized accounts.view]))
+    (shax (jam normalized))
   =/  scope=agent-read-scope
     [kind.query owner.query stack.query card.query status.query]
   =/  index=agent-read-index
