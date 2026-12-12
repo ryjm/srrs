@@ -2934,6 +2934,18 @@
     (expect-eq !>([%cancelled %unknown]) !>([execution.job effect.job]))
   ==
 ::
+++  test-cancel-work-refuses-open-capture
+  ^-  tang
+  =/  core  (do ag [%begin-capture %cap 'Capture' 'Goal' 'Source' 'Owner'])
+  =/  cmd  (command-for core [%cancel-work [%capture ~zod %root %cap]])
+  =.  core  (do-command core cmd)
+  =/  job  (need (peek-work core %capture %root %cap))
+  =/  session  (~(got by captures:(peek-ai core)) %cap)
+  ;:  weld
+    (expect-eq !>('blocked') !>((json-text (peek-receipt core cmd) 'status')))
+    (expect-eq !>([%open %blocked]) !>([status.session execution.job]))
+  ==
+::
 ::  Cancelling running provider work cancels its request, records that the
 ::  provider may already have run, and fences the late answer.
 ::
