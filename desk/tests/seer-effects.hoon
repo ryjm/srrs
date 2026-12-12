@@ -1,5 +1,5 @@
-/-  *seer
-/+  *test, effects=seer-effects, codec=seer-json
+/-  *seer, mcp
+/+  *test, effects=seer-effects, codec=seer-json, api=seer-mcp
 |%
 ++  fixed-now  ~2026.9.2
 ++  stack-key  ^-  entity-key  [%stack ~zod %root %s1]
@@ -69,6 +69,37 @@
   =/  count  (json-field i.matching 'count')
   ?>  ?=(%n -.count)
   (need (slaw %ud p.count))
+::
+++  test-stage-card-requires-packet
+  ^-  tang
+  =/  tool  (guard-tool:api stage-card-tool:api)
+  =/  args=(map @t argument:tool:mcp)
+    %-  my
+    :~  ['schema_version' %number 3]
+        ['idempotency_epoch' %string (scot %da fixed-now)]
+        ['operation_id' %string 'stage']
+        ['capture_id' %string 'draft']
+        ['proposal_id' %string 'first']
+        ['stack_id' %string 's1']
+        ['card_id' %string 'c1']
+        ['title' %string 'Card']
+        ['front' %string 'Question']
+        ['back' %string 'Answer']
+        ['rationale' %string 'Reason']
+        ['source' %string 'Note']
+        ['created_by' %string 'Owner']
+        ['objective' %string 'Goal']
+        ['claim' %string 'Claim']
+        ['why_new' %string 'New']
+        ['caveat' %string '']
+        ['citations' %string '[]']
+        ['preconditions' %string '[]']
+    ==
+  =/  prepared  (~(put by args) 'packet_ref' [%string '0x1234'])
+  ;:  weld
+    (expect-eq !>(%.y) !>(?=(^ (tool-call-error:api tool args))))
+    (expect-eq !>(~) !>((tool-call-error:api tool prepared)))
+  ==
 ::
 ++  test-ordered-stack-and-cards
   ^-  tang

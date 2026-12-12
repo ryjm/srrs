@@ -680,6 +680,7 @@
       "idempotency_epoch",
       "objective",
       "operation_id",
+      "packet_ref",
       "preconditions",
       "proposal_id",
       "rationale",
