@@ -661,6 +661,9 @@
         `(scot %uv (jam [epoch.control scope-revision fingerprint i.candidates]))
       =/  disclosure  (envelope 'ok' (flop rows) ?=(~ skip) skip ~[(omission 'row-too-large' `i.candidates)])
       ?:  (fits disclosure)  disclosure
+      ::  The previous row already fit with its cursor. Return it
+      ::  and disclose the oversized row on the next page.
+      ?^  rows  (envelope 'ok' (flop rows) %.n cursor ~)
       (error 'limit-exceeded')
     =/  next-rows  [u.value rows]
     =/  next-cursor=(unit @t)
