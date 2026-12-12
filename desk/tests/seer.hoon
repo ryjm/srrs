@@ -777,6 +777,30 @@
     (expect-fail (watch elsewhere))
   ==
 ::
+::  /seer-primary carries every library delta and /seertile the due
+::  count: this ship, and its own browser through eyre, may watch them;
+::  another ship or a guest is refused before it is added, while a
+::  shared stack stays open to any ship
+::
+++  test-local-feeds-are-owner-only
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack one' ~])
+  =/  watch
+    |=  [=bowl:gall =path]
+    |.((on-watch:(agent-via core bowl) path))
+  =/  stranger=bowl:gall  %*(. bol src ~nec, sap ~)
+  =/  guest=bowl:gall  (eyre-bowl guest-id 'blob')
+  ;:  weld
+    (expect-success (watch bol /seer-primary))
+    (expect-success (watch bol /seertile))
+    (expect-success (watch (eyre-bowl ~zod 'blob') /seer-primary))
+    (expect-fail (watch stranger /seer-primary))
+    (expect-fail (watch stranger /seertile))
+    (expect-fail (watch guest /seer-primary))
+    (expect-fail (watch guest /seertile))
+    (expect-success (watch stranger /stack/s1))
+  ==
+::
 ::  all blobs together stay within +rwkv-store-cap: an upload past it is
 ::  refused and not stored; one that lands exactly on it is stored, and
 ::  bytes already stored do not count twice
@@ -952,6 +976,45 @@
     (expect-eq !>(`(list review)`[(card-in %c1) sm2]) !>(accepted))
     (expect-eq !>(b+%.n) !>((json-field (peek-rwkv core) 'fresh')))
     (expect-eq !>((skip sm2 |=(rev=review =(%c2 item.rev)))) !>(later))
+  ==
+::
+::  an answer's queue facts are the queue it leaves. a first answer
+::  under fresh scores is the case to watch: until the graded row is
+::  written, that answer is not live in the replay, so the scores look
+::  fresh and the queue is the rwkv one; once it is written they are
+::  stale and the queue is sm-2's. /seer-primary must get the latter,
+::  and /seertile its length
+::
+++  test-rwkv-answer-facts-follow-the-grade
+  ^-  tang
+  =/  core  rwkv-deck
+  =.  core  (do core [%set-rwkv-config (rwkv-on 200)])
+  =.  core
+    (do core (predict (head-of core) ~[[%c2 .~0.5] [%c3 .~0.99] [%c4 .~0.99] [%c5 .~0.99]]))
+  =/  held  (peek-queue core)
+  =^  cards  core  (run core [%answered-item ~zod %s1 %c3 %good])
+  =/  queue  (peek-queue core)
+  =/  sets=(list (set review))
+    %+  murn  cards
+    |=  =card:agent:gall
+    ^-  (unit (set review))
+    ?.  ?=([%give %fact [[%seer-primary ~] ~] %seer-primary-delta *] card)  ~
+    =/  del  !<(primary-delta q.cage.p.card)
+    ?.  ?=(%update-review -.del)  ~
+    `+.del
+  =/  counts=(list json)
+    %+  murn  cards
+    |=  =card:agent:gall
+    ?.  ?=([%give %fact [[%seertile ~] ~] %json *] card)  ~
+    `!<(json q.cage.p.card)
+  ;:  weld
+    (expect-eq !>(`(list review)`~[(card-in %c2)]) !>(held))
+    (expect-eq !>(b+%.n) !>((json-field (peek-rwkv core) 'fresh')))
+    %+  expect-eq  !>(`(list review)`~[(card-in %c2) (card-in %c4) (card-in %c5)])
+    !>((sort queue aor))
+    (expect-eq !>(`(list (set review))`~[(silt queue)]) !>(sets))
+    %+  expect-eq  !>(`(list json)`~[(pairs:enjs:format ~[review+(numb:enjs:format 3)])])
+    !>(counts)
   ==
 ::
 ::  predictions expire by ship time: with no new answer, sm-2 due cards
@@ -1179,6 +1242,149 @@
     (expect-eq !>(`(list review)`~[(card-in %a)]) !>((peek-queue core)))
   ==
 ::
+::  +log-at: when review log row .id was answered, in a crafted log
+::
+++  log-at
+  |=  id=@ud
+  ^-  @da
+  (add fixed-now (mul ~m1 +(id)))
+::  +revlog-of: a review log of .rows, ids from 0, answered at +log-at
+::
+++  revlog-of
+  |=  rows=(list [who=@p stak=@tas name=@tas kind=review-kind])
+  ^-  revlog
+  =|  log=revlog
+  =/  id  0
+  |-
+  ?~  rows  log
+  =/  ev=review-event
+    :*  id  [who.i.rows stak.i.rows name.i.rows]  %good  kind.i.rows
+        (log-at id)  (log-at id)  stak.i.rows  %default
+    ==
+  $(rows t.rows, id +(id), log (put:revlog-on log id ev))
+::  +reviewed-at: .st with card .name of our stack .stak last reviewed .at
+::
+++  reviewed-at
+  |=  [st=seer-state stak=@tas name=@tas at=(unit @da)]
+  ^-  seer-state
+  =/  stk  (~(got by stacks.st) stak)
+  =/  itm  (~(got by items.stk) name)
+  st(stacks (~(put by stacks.st) stak stk(items (~(put by items.stk) name itm(last-review at)))))
+::  +load-state: an agent reloaded from .st, as an upgrade loads a save
+::
+++  load-state
+  |=  st=seer-state
+  ^-  agent:gall
+  +:(on-load:~(. seer-agent bol) !>([%3 st]))
+::  +reference-live-ids: the ids of the live revlog as the two-pass
+::  replay states them: each card's run from its last %learn, kept when
+::  the card is an item of one of our stacks whose last-review is the
+::  run's newest answer
+::
+++  reference-live-ids
+  |=  st=seer-state
+  ^-  (list @ud)
+  =/  log  (tap:revlog-on review-log.st)
+  =/  runs=(map card-key [at=@da ids=(set @ud)])
+    %+  roll  log
+    |=  [[id=@ud ev=review-event] runs=(map card-key [at=@da ids=(set @ud)])]
+    =/  run=[at=@da ids=(set @ud)]  (~(gut by runs) key.ev [*@da ~])
+    =?  ids.run  ?=(%learn kind.ev)  ~
+    (~(put by runs) key.ev [answered-at.ev (~(put in ids.run) id)])
+  =/  heads=(list [key=card-key at=(unit @da)])
+    %-  zing
+    %+  turn  ~(tap by stacks.st)
+    |=  [stak=@tas =stack]
+    %+  turn  ~(tap by items.stack)
+    |=([name=@tas =item] [[~zod stak name] last-review.item])
+  =/  live=(set @ud)
+    %+  roll  heads
+    |=  [[key=card-key at=(unit @da)] live=(set @ud)]
+    =/  run  (~(get by runs) key)
+    ?~  run  live
+    ?.  =(at `at.u.run)  live
+    (~(uni in live) ids.u.run)
+  (turn (skim log |=([id=@ud *] (~(has in live) id))) head)
+::
+::  the replay keeps each card's answers from its newest %learn on, and
+::  only while the card is an item of one of our stacks whose last-review
+::  is its newest answer: not a card whose last-review moved on (c), a
+::  deleted card (x), another ship's card, or answers before a newer
+::  %learn (b); the same name in another stack is another card
+::
+++  test-rwkv-live-revlog-runs
+  ^-  tang
+  =/  core  (do (do ag [%new-stack %s1 'Stack one' ~]) [%new-stack %s2 'Stack two' ~])
+  =/  make
+    |=  [c=agent:gall stak=@tas name=@tas]
+    (do c [%new-item ~zod ~zod stak name 'Card' *perm-config 'front' 'back'])
+  =.  core  (make (make (make (make (make core %s1 %a) %s1 %b) %s1 %c) %s1 %d) %s1 %e)
+  =.  core  (make core %s2 %a)
+  =/  rows=(list [who=@p stak=@tas name=@tas kind=review-kind])
+    :~  [~zod %s1 %a %learn]  [~zod %s1 %a %review]  [~zod %s1 %b %learn]
+        [~zod %s1 %b %review]  [~zod %s1 %c %learn]  [~zod %s1 %a %review]
+        [~zod %s1 %b %learn]  [~zod %s1 %e %review]  [~zod %s1 %b %relearn]
+        [~zod %s1 %x %learn]  [~zod %s1 %x %review]  [~nec %s1 %a %learn]
+        [~zod %s2 %a %learn]
+    ==
+  =/  st  (saved core)
+  =.  review-log.st  (revlog-of rows)
+  =.  next-review-id.st  (lent rows)
+  =.  st  (reviewed-at st %s1 %a `(log-at 5))
+  =.  st  (reviewed-at st %s1 %b `(log-at 8))
+  =.  st  (reviewed-at st %s1 %c `(log-at 99))
+  =.  st  (reviewed-at st %s1 %e `(log-at 7))
+  =.  st  (reviewed-at st %s2 %a `(log-at 12))
+  =/  ids  (rwkv-ids (load-state st))
+  ;:  weld
+    (expect-eq !>(`(list @ud)`~[0 1 5 6 7 8 12]) !>(ids))
+    (expect-eq !>((reference-live-ids st)) !>(ids))
+  ==
+::
+::  on a long log mixing learns, reviews, relearns, a deleted card and
+::  another ship's cards, with some last-reviews moved on, the replay
+::  keeps exactly the ids +reference-live-ids keeps
+::
+++  test-rwkv-live-revlog-matches-reference
+  ^-  tang
+  =/  names=(list @tas)  ~[%a %b %c %d %e %f]
+  =/  core  (do (do ag [%new-stack %s1 'Stack one' ~]) [%new-stack %s2 'Stack two' ~])
+  =.  core
+    %+  roll  names
+    |=  [name=@tas c=_core]
+    =.  c  (do c [%new-item ~zod ~zod %s1 name 'Card' *perm-config 'front' 'back'])
+    (do c [%new-item ~zod ~zod %s2 name 'Card' *perm-config 'front' 'back'])
+  =/  kinds=(list review-kind)  ~[%learn %review %relearn %review]
+  =/  rows=(list [who=@p stak=@tas name=@tas kind=review-kind])
+    %+  turn  (gulf 0 239)
+    |=  i=@ud
+    =/  r  (mug i)
+    :^    ?:(=(0 (mod r 17)) ~nec ~zod)
+        ?:(=(0 (mod (div r 3) 3)) %s2 %s1)
+      (snag (mod (div r 11) 7) (snoc names %gone))
+    (snag (mod (div r 77) 4) kinds)
+  =/  newest=(map [@tas @tas] @ud)
+    =|  acc=(map [@tas @tas] @ud)
+    =/  id  0
+    =/  left  rows
+    |-
+    ?~  left  acc
+    =?  acc  =(~zod who.i.left)  (~(put by acc) [stak.i.left name.i.left] id)
+    $(left t.left, id +(id))
+  =/  st  (saved core)
+  =.  review-log.st  (revlog-of rows)
+  =.  next-review-id.st  (lent rows)
+  =.  st
+    %-  ~(rep by newest)
+    |=  [[[stak=@tas name=@tas] id=@ud] s=_st]
+    ?.  (~(has by items:(~(got by stacks.s) stak)) name)  s
+    (reviewed-at s stak name `(log-at ?:(=(0 (mod (mug stak name) 4)) 999 id)))
+  =/  ids  (rwkv-ids (load-state st))
+  ;:  weld
+    (expect-eq !>((reference-live-ids st)) !>(ids))
+    (expect-eq !>(%.y) !>(&((gth (lent ids) 0) (lth (lent ids) (lent rows)))))
+  ==
+::
 ::  the engine queries at the ship's time, the clock the revlog uses, so
 ::  a lagging browser clock cannot query before the newest answer
 ::
@@ -1220,6 +1426,34 @@
     (expect-eq !>(~s5) !>(`@dr`interval.l3))
   ==
 ::
+::  from box two on, sm-2 moves ease by the grade and keeps it within
+::  [1.3, 5.0]: easy at 4.95 stops at 5.0, again at 1.4 and hard at
+::  1.35 stop at 1.3; below box two the grade leaves ease alone
+::
+++  test-sm2-ease-stays-in-bounds
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack one' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c1 'Card' *perm-config 'front' 'back'])
+  =/  ease-after
+    |=  [from=learn grade=recall-grade]
+    ^-  @rs
+    =/  st  (saved core)
+    =/  stk  (~(got by stacks.st) %s1)
+    =/  itm  (~(got by items.stk) %c1)
+    =.  stacks.st  (~(put by stacks.st) %s1 stk(items (~(put by items.stk) %c1 itm(learn from))))
+    =/  primed  +:(on-load:~(. seer-agent bol) !>([%3 st]))
+    =/  done  (do primed [%answered-item ~zod %s1 %c1 grade])
+    ease.learn:(~(got by items:(need (peek-stack done %s1))) %c1)
+  ;:  weld
+    (expect-eq !>(.5.0) !>((ease-after [.4.95 ~d6 3] %easy)))
+    (expect-eq !>(.5.0) !>((ease-after [.5.0 ~d6 3] %easy)))
+    (expect-eq !>(.1.3) !>((ease-after [.1.4 ~d6 3] %again)))
+    (expect-eq !>(.1.3) !>((ease-after [.1.35 ~d6 3] %hard)))
+    (expect-eq !>((add:rs .2.5 .0.15)) !>((ease-after [.2.5 ~d1 2] %easy)))
+    (expect-eq !>(.2.5) !>((ease-after [.2.5 ~d1 2] %good)))
+    (expect-eq !>(.2.5) !>((ease-after [.2.5 ~m15 1] %easy)))
+  ==
+::
 ::  an early second answer supersedes the first answer's timer: the
 ::  older wake leaves the card out of the sm-2 queue; the newer one
 ::  admits it
@@ -1242,6 +1476,45 @@
     (expect-eq !>(`(list review)`~) !>((peek-queue core)))
     (expect-eq !>(`(list review)`~) !>((peek-queue stale)))
     (expect-eq !>(`(list review)`~[(card-in %c1)]) !>((peek-queue due)))
+  ==
+::
+::  +queue-facts: the queue sets that /seer-primary facts in .cards carry
+::
+++  queue-facts
+  |=  cards=(list card:agent:gall)
+  ^-  (list (set review))
+  %+  murn  cards
+  |=  =card:agent:gall
+  ^-  (unit (set review))
+  ?.  ?=([%give %fact [[%seer-primary ~] ~] %seer-primary-delta *] card)  ~
+  =/  del  !<(primary-delta q.cage.p.card)
+  ?.  ?=(%update-review -.del)  ~
+  `+.del
+::  +tiles: the /seertile facts in .cards
+::
+++  tiles
+  |=  cards=(list card:agent:gall)
+  ^-  (list json)
+  %+  murn  cards
+  |=  =card:agent:gall
+  ?.  ?=([%give %fact [[%seertile ~] ~] %json *] card)  ~
+  `!<(json q.cage.p.card)
+::
+::  an answer tells /seer-primary the queue it leaves, as a set, and
+::  /seertile its length, as /x/review reports it; a new /seertile
+::  watcher is told the same length
+::
+++  test-review-facts-carry-the-queue
+  ^-  tang
+  =/  core  rwkv-deck
+  =^  cards  core  (run core [%answered-item ~zod %s1 %c2 %good])
+  =/  queue  (peek-queue core)
+  =/  tile  (pairs:enjs:format ~[review+(numb:enjs:format (lent queue))])
+  ;:  weld
+    (expect-eq !>(`(list review)`~[(card-in %c3) (card-in %c4) (card-in %c5)]) !>((sort queue aor)))
+    (expect-eq !>(`(list (set review))`~[(silt queue)]) !>((queue-facts cards)))
+    (expect-eq !>(`(list json)`~[tile]) !>((tiles cards)))
+    (expect-eq !>(`(list json)`~[tile]) !>((tiles -:(on-watch:core /seertile))))
   ==
 ::
 ::  Each answer appends one ordered review event; SM-2 state is unchanged.
@@ -1409,6 +1682,93 @@
     (expect-eq !>('conflict') !>((json-text conflict-receipt 'status')))
     (expect-eq !>(~) !>((peek-stack core %other)))
     (expect-eq !>('replay-expired') !>((json-text (peek-receipt core original) 'status')))
+  ==
+::
+::  the idempotency digests are fixed: a command's payload digest is the
+::  hash of its jammed action and its submission the hash of the jammed
+::  [epoch operation action]; a conditional answer's digest hashes
+::  [%conditional-answer revision action]
+::
+++  test-command-digests-are-fixed
+  ^-  tang
+  =/  act=action  [%new-stack %s1 'Stack one' ~]
+  =/  answer=action  [%answered-item ~zod %s1 %c1 %good]
+  =/  cmd  (make-command fixed-now 'op' act)
+  ;:  weld
+    (expect-eq !>(seer-schema-version) !>(schema.cmd))
+    (expect-eq !>(`@ux`(shax (jam act))) !>(digest.cmd))
+    (expect-eq !>(`@ux`(shax (jam [fixed-now 'op' act]))) !>(submission.cmd))
+    (expect-eq !>(`@ux`(shax (jam act))) !>((payload-digest ~ act)))
+    %+  expect-eq  !>(`@ux`(shax (jam [%conditional-answer 'rev' answer])))
+    !>((payload-digest `'rev' answer))
+  ==
+::
+::  a command whose digest is not its payload's is refused as invalid,
+::  with no effect, and that refusal is its operation's outcome: the
+::  same operation resent with the right digest changes nothing and is
+::  told its id belongs to other content
+::
+++  test-command-digest-must-match-its-payload
+  ^-  tang
+  =/  core  ag
+  =/  good  (command-for core [%new-stack %s1 'Stack one' ~])
+  =/  forged  good(digest (shax (jam `action`[%new-stack %s2 'Stack two' ~])))
+  =.  core  (do-command core forged)
+  =/  refused  (peek-receipt core forged)
+  =.  core  (do-command core good)
+  ;:  weld
+    (expect-eq !>('invalid') !>((json-text refused 'status')))
+    (expect-eq !>('invalid-command') !>((json-text refused 'reason')))
+    (expect-eq !>('none') !>((json-text refused 'effect')))
+    (expect-eq !>(~) !>((peek-stack core %s1)))
+    (expect-eq !>(refused) !>((peek-receipt core forged)))
+    (expect-eq !>('conflict') !>((json-text (peek-receipt core good) 'status')))
+  ==
+::
+::  a command for any epoch but the current one is not applied and
+::  leaves no receipt: its result reads as expired, and the receipt
+::  count does not move
+::
+++  test-command-outside-the-epoch-changes-nothing
+  ^-  tang
+  =/  core  ag
+  =/  current  (slav %da (peek-epoch core))
+  =/  early  (make-command (sub current ~s1) 'early' [%new-stack %s1 'Stack one' ~])
+  =/  late  (make-command (add current ~s1) 'late' [%new-stack %s2 'Stack two' ~])
+  =/  count  receipt-count.operating:(saved core)
+  =.  core  (do-command (do-command core early) late)
+  ;:  weld
+    (expect-eq !>(~) !>((peek-stack core %s1)))
+    (expect-eq !>(~) !>((peek-stack core %s2)))
+    (expect-eq !>(count) !>(receipt-count.operating:(saved core)))
+    (expect-eq !>('replay-expired') !>((json-text (peek-receipt core early) 'status')))
+    (expect-eq !>('replay-expired') !>((json-text (peek-receipt core late) 'status')))
+  ==
+::
+::  once the epoch holds 4,096 receipts a new operation is refused
+::  before it runs and leaves no receipt; retiring the epoch is still
+::  accepted, and the next epoch takes operations again
+::
+++  test-full-receipt-budget-admits-only-retirement
+  ^-  tang
+  =/  st  (saved ag)
+  =.  receipt-count.operating.st  4.096
+  =/  core  +:(on-load:~(. seer-agent bol) !>([%3 st]))
+  =/  blocked  (command-for core [%new-stack %s1 'Stack one' ~])
+  =/  full  (do-command core blocked)
+  =/  refused  (peek-receipt full blocked)
+  =/  retired  (do full [%retire-operation-epoch ~])
+  =/  again  (command-for retired [%new-stack %s1 'Stack one' ~])
+  =/  open  (do-command retired again)
+  ;:  weld
+    (expect-eq !>(~) !>((peek-stack full %s1)))
+    (expect-eq !>(4.096) !>(receipt-count.operating:(saved full)))
+    (expect-eq !>('budget-exhausted') !>((json-text refused 'status')))
+    (expect-eq !>('receipt-limit') !>((json-text refused 'reason')))
+    (expect-eq !>(%.n) !>(=((peek-epoch full) (peek-epoch retired))))
+    (expect-eq !>(1) !>(receipt-count.operating:(saved retired)))
+    (expect-eq !>('ok') !>((json-text (peek-receipt open again) 'status')))
+    (expect-eq !>(%.y) !>(?=(^ (peek-stack open %s1))))
   ==
 ::
 ++  test-reset-epoch
@@ -2448,6 +2808,52 @@
     (expect-eq !>('invalid-query') !>((json-text oversized 'status')))
     (expect-eq !>(%.y) !>((lte (met 3 (en:json:html oversized)) 32.768)))
     (expect-eq !>(%.y) !>((lte (met 3 (en:json:html unchanged)) 1.024)))
+  ==
+::
+::  each way a source on another ship is fetched watches the publisher's
+::  file for the source's current generation, with a two-minute timer on
+::  that generation, and records the fetch as outstanding: adding the
+::  source, retrying it after its timer failed it, refreshing it loaded
+::
+++  test-shared-fetch-follows-the-generation
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack one' ~])
+  =/  shared
+    |=  cards=(list card:agent:gall)
+    ^-  (list card:agent:gall)
+    %+  skim  cards
+    |=  =card:agent:gall
+    ?=([%pass [?(%shared-fetch %shared-timeout) *] *] card)
+  =/  fetch
+    |=  gen=@ud
+    ^-  (list card:agent:gall)
+    :~  [%pass /shared-fetch/clay/(scot %ud gen) %agent [~nec %seer] %watch /shared-context/file/base/fixture/txt]
+        [%pass /shared-timeout/clay/(scot %ud gen) %arvo %b %wait (add fixed-now ~m2)]
+    ==
+  =/  generation
+    |=  c=agent:gall
+    ^-  @ud
+    generation:(~(got by contexts:(peek-ai c)) %clay)
+  =^  added  core
+    (run core [%add-context-source %clay [%stack ~zod %s1 ~] %clay 'Clay' '/~nec/base/fixture/txt' ''])
+  =/  first  (generation core)
+  =^  timed-out  core  (arvo core /shared-timeout/clay/(scot %ud first) wake)
+  =/  failed  status:(~(got by contexts:(peek-ai core)) %clay)
+  =^  retried  core  (run core [%retry-context-source %clay])
+  =/  second  (generation core)
+  =.  core  (take-clay core %clay second 'Clay text')
+  =/  loaded  status:(~(got by contexts:(peek-ai core)) %clay)
+  =^  refreshed  core  (run core [%refresh-context-source %clay])
+  =/  third  (generation core)
+  ;:  weld
+    (expect-eq !>((fetch first)) !>((shared added)))
+    (expect-eq !>(%failed) !>(failed))
+    (expect-eq !>((fetch second)) !>((shared retried)))
+    (expect-eq !>(%ready) !>(loaded))
+    (expect-eq !>((fetch third)) !>((shared refreshed)))
+    (expect-eq !>(%.y) !>(&((lth first second) (lth second third))))
+    %+  expect-eq  !>(`(unit keen-track)``[~nec /base/fixture/txt fixed-now])
+    !>((~(get by outstanding-keens:(saved core)) %clay))
   ==
 ::
 ::  Unlink exact owner/card scopes, retaining the immutable queued input.

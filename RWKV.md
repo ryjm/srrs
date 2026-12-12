@@ -46,10 +46,10 @@ The ship keeps every answer in its revlog. The replay uses only the answers of l
 ## Loader
 
 1. `GET /~/scry/seer/rwkv.json`. Fields: `enabled`, `target_ppm`, `max_daily`, `min_daily`, `artifact_url`, `artifact_hash` (64 hex chars), `head` (names the live revlog, or `null` when it is empty), `fresh`, `idempotency_epoch`, `now_ms` (the ship's time), and `revlog`, the [live revlog](#live-revlog): a list of `{id, owner, stack, item, grade, kind, shown_at, answered_at}` in id order, with times in Unix milliseconds. A non-2xx response stops the run.
-2. Stop if disabled, unconfigured, `head` is `null`, or `fresh` is true.
-3. Fetch the manifest and check its SHA-256 against `artifact_hash`.
-4. Fetch the engine and weights named in the manifest and check each against its listed SHA-256.
-5. Run the engine in a Web Worker: the loader starts `/apps/seer/rwkv-loader.js` itself as a worker, hands it the bytes checked in steps 3 and 4 and the revlog, and ends the worker when it answers. The replay never runs on the page thread. If any output row lacks a string `owner` starting with `~`, a non-empty `stack` or `item`, or an `r` in `[0, 1]`, or repeats an earlier row's card, drop the whole output.
+2. Stop if disabled, unconfigured, `head` is `null`, or `fresh` is true. Disabled or unconfigured also ends the page's engine (step 5).
+3. Fetch the manifest and check its SHA-256 against `artifact_hash`. Skipped while the page's engine was loaded under this `artifact_hash`.
+4. Fetch the engine and weights named in the manifest and check each against its listed SHA-256. Skipped while the page's engine was loaded from files with these SHA-256s.
+5. Run the engine in a Web Worker: the first run on a page starts `/apps/seer/rwkv-loader.js` itself as a worker and hands it the bytes checked in steps 3 and 4; each run hands it the revlog. The page keeps that worker, and in it the engine and its last replay (see [Replay](#replay)), for later runs. It ends the worker, and the next run loads a new one, when the manifest names other files, when RWKV is disabled or unconfigured, or when a predict fails. The replay never runs on the page thread. If any output row lacks a string `owner` starting with `~`, a non-empty `stack` or `item`, or an `r` in `[0, 1]`, or repeats an earlier row's card, drop the whole output.
 6. POST the result to `/apps/seer/actions/rwkv-predictions`, with the `head` and `artifact_hash` of step 1. The ship rejects the batch if either is no longer current.
 
 Any failure is logged with `console.warn` and nothing is sent.
@@ -57,6 +57,8 @@ Any failure is logged with `console.warn` and nothing is sent.
 The config read and the POST use `credentials: "same-origin"`. An artifact fetch carries the session cookie only when its URL is the page origin's store entry for the SHA-256 it is checked against, `/apps/seer/rwkv/<sha256>`; that fetch uses `credentials: "same-origin"` and `redirect: "error"`, so a redirect fails the run. Every other manifest, engine, or weights fetch, on the ship's origin or another, uses `credentials: "omit"`, so a host that answers `Access-Control-Allow-Origin: *` can serve it. `artifact_hash` and each `sha256` in the manifest must be 64 hex digits; the loader stops before building a URL from any other value.
 
 htmx runs the script again each time it swaps in a review view. One run is in flight per page. A request that arrives during a run waits, replacing any earlier waiting request, and gets one more run against the latest config and head when the current run ends. After a run the ship accepted (HTTP 200), the loader refreshes `#seer-app` only if the review view that made the latest request is still in the document, so a late result never replaces another page.
+
+The review with nothing left to review (`data-remaining="0"`) polls the ship every 5 s, and each poll swaps in a review view. A request from such a view that follows another one from such a view, less than 60 s after the last run started, gets no run: an idle page reads the config, and with it the whole revlog, once a minute instead of every 5 s. An answer made elsewhere, or predictions aging past their 15 minutes, is noticed up to a minute later. The first empty view after a review on the same page always runs, so the last answer of a session is scored at once.
 
 ### Manifest
 
@@ -91,7 +93,7 @@ Output: UTF-8 JSON `[{"owner": "~zod", "stack": "s1", "item": "c1", "r": 0.83}, 
 
 ### Replay
 
-The engine in `rwkv-engine/` runs RWKV-Instant model SM98 from the Anki fork [JSchoreels/anki](https://github.com/JSchoreels/anki) ("the fork"; commit in [Artifact](#artifact)). It was trained on Anki revlog rows, so each predict replays the whole scry revlog as Anki rows, from a fresh state, in `answered_at` order (ties by `id`), then asks for each card's recall at `now_ms`:
+The engine in `rwkv-engine/` runs RWKV-Instant model SM98 from the Anki fork [JSchoreels/anki](https://github.com/JSchoreels/anki) ("the fork"; commit in [Artifact](#artifact)). It was trained on Anki revlog rows, so each predict gives the scores of a replay of the whole scry revlog as Anki rows, from a fresh state, in `answered_at` order (ties by `id`), followed by a query for each card's recall at `now_ms`:
 
 | model input | from the scry |
 | --- | --- |
@@ -106,7 +108,9 @@ The engine in `rwkv-engine/` runs RWKV-Instant model SM98 from the Anki fork [JS
 
 Each card's answers must be one incarnation, as the live revlog sends them: a `learn` answer only as the card's first. `predict` fails on an input with a later `learn` for a card. Replayed as the same card, a second learning start would put the card's cumulative elapsed time outside the model's input domain, and the shared deck, preset and global state would carry it to every card, which can collapse all scores to one plausible value.
 
-State is kept in f32; the fork's desktop default quantizes it to save memory across sessions, which a run that replays and discards does not need.
+An instance keeps the state of its last replay. When a predict's rows begin with all the rows of that replay, as they do after the scry adds an answer, it replays only the rows after them; any other input, such as a revlog without a deleted card's answers, is replayed from a fresh state. The output is the same either way, byte for byte, so a review costs one replayed row and one query per card instead of a replay of the whole history.
+
+State is kept in f32; the fork's desktop default quantizes it to save memory across sessions, which an instance that keeps it for one page does not need.
 
 ### Predictions POST
 
@@ -145,7 +149,11 @@ The engine is reproducible in a clean environment: no `CARGO_PROFILE_*`, `CARGO_
 - Show time: kernel parity on the live query the loader would have sent for each answered card when it was shown, at `shown_at`, separate from the answer-time update. On the fixture the two differ by up to 2.4e-3 in R, so they are not interchangeable.
 - Translation: `rwkv-engine/tests/fixtures/cases.json` holds %seer inputs with model rows written by hand from the fork's rules: learning and review queries across the 04:00 UTC rollover, the 15-minute box-one step, timestamp ties, the four answer states, and a rollover inside committed history. `cargo test --test translation`, which needs no weights, checks the adapter emits exactly those rows; the parity test checks this engine's R on each input against the fork's R on the hand-written rows.
 
+Those three allow `1e-4` in R and the check of `engine.wasm` against the native build allows `1e-6`, so a change that moves scores by less passes them. `rwkv-engine/tests/fixtures/wasm-r.json` holds the engine's own scores on `revlog.json` and each input of `cases.json`, and `tools/rwkv-artifact.test.mjs` requires the built `engine.wasm` to give exactly those, bit for bit. A change that moves any score fails it until `RWKV_GOLDEN=write node --test tools/rwkv-artifact.test.mjs` rewrites the file from the build, so the change shows in review.
+
 `tools/verify-rwkv` is the required check. It builds the artifact into `rwkv-engine/dist/`, writes the native engine's output on the fixture beside it, runs the engine's tests against the committed fork numbers, and runs every Node test, which put the built artifact through the loader with a stubbed ship. It fails on any failure, missing input, or skipped test. Run alone, `node --test tools/*.test.mjs` fails when the artifact is missing; `RWKV_ARTIFACT_OPTIONAL=1` skips the artifact tests instead, for a local run that has not built it.
+
+The pins are tested too. `tools/build-rwkv-artifact.test.mjs`, offline, runs the build against a stand-in download of other bytes and checks it stops with no manifest, weights or engine in `OUT`, and that `RWKV.md`, `NOTICE` and `parity/run.sh` name the pinned weights and commit. With the artifact built, `tools/rwkv-artifact.test.mjs` checks that `weights.bin` and `engine.wasm` are the pinned files and that the manifest names them.
 
 ### Weights: evaluation only
 

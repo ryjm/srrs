@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 
-const { run, scheduler, sha256Hex } = createRequire(import.meta.url)("../desk/lib/web/rwkv-loader.js");
+const { run, scheduler, sha256Hex, workerEngine } =
+  createRequire(import.meta.url)("../desk/lib/web/rwkv-loader.js");
 
 const bytes = (text) => new TextEncoder().encode(text);
 const engineBytes = bytes("engine");
@@ -258,6 +259,57 @@ test("a digest that is not 64 hex digits is never fetched", async () => {
   }
 });
 
+// One page's scheduler against the stubbed ship, which answers each POST
+// with `status`; the first `failLoads` engine loads throw. Returns
+// request() and what the page did.
+async function scheduled({ status = 200, fields = {}, failLoads = 0 } = {}) {
+  const hash = await sha256Hex(await manifestBytes());
+  const served = await files(hash);
+  served["/~/scry/seer/rwkv.json"] = { ...config(hash), ...fields };
+  const stub = stubFetch(served);
+  const did = { loads: 0, posts: 0, refreshes: 0 };
+  const request = scheduler({
+    fetch: async (url, init) => {
+      if (init?.method !== "POST") return stub.fetch(url, init);
+      did.posts++;
+      return { ok: status === 200, status };
+    },
+    engine: async (engine, weights) => {
+      did.loads++;
+      if (did.loads <= failLoads) throw new Error("rwkv: engine rejected weights");
+      return stubEngine(engine, weights);
+    },
+    base: "http://ship/",
+    refresh: () => { did.refreshes++; },
+  });
+  return { request, did, requests: stub.requests };
+}
+
+test("a run the ship refuses refreshes nothing", async () => {
+  for (const status of [400, 409]) {
+    const page = await scheduled({ status });
+    const [, warnings] = await quiet(() => page.request({ isConnected: true }));
+    assert.deepEqual(page.did, { loads: 1, posts: 1, refreshes: 0 }, String(status));
+    assert.match(warnings[0], new RegExp(`poke ${status}`));
+  }
+});
+
+test("fresh predictions load nothing, post nothing and refresh nothing", async () => {
+  const page = await scheduled({ fields: { fresh: true } });
+  await page.request({ isConnected: true });
+  assert.deepEqual(inits(page.requests), [["/~/scry/seer/rwkv.json", "same-origin"]]);
+  assert.deepEqual(page.did, { loads: 0, posts: 0, refreshes: 0 });
+});
+
+test("a failed run leaves the page free: the next request runs and refreshes once", async () => {
+  const page = await scheduled({ failLoads: 1 });
+  const [, warnings] = await quiet(() => page.request({ isConnected: true }));
+  assert.match(warnings[0], /engine rejected weights/);
+  assert.deepEqual(page.did, { loads: 1, posts: 0, refreshes: 0 });
+  await page.request({ isConnected: true });
+  assert.deepEqual(page.did, { loads: 2, posts: 1, refreshes: 1 });
+});
+
 // Holds the first weights fetch until release(); atWeights settles when a
 // run is parked there.
 async function heldRun() {
@@ -300,6 +352,69 @@ test("a run that outlives its review view posts but does not refresh", async () 
   assert.deepEqual(held.refreshes, []);
 });
 
+// A review view as the page has it, with `remaining` cards left.
+const reviewView = (remaining) => ({
+  isConnected: true,
+  getAttribute: (name) => (name === "data-remaining" ? String(remaining) : null),
+});
+
+// A page whose scheduler runs on a stub clock against the stubbed ship;
+// configure() sets config fields over the default config and `fields`.
+async function clocked(fields) {
+  const hash = await sha256Hex(await manifestBytes());
+  const served = await files(hash);
+  const configure = (more) => {
+    served["/~/scry/seer/rwkv.json"] = { ...config(hash), ...fields, ...more };
+  };
+  configure({});
+  const stub = stubFetch(served);
+  const clock = { now: 0 };
+  const request = scheduler({
+    fetch: stub.fetch, engine: stubEngine, base: "http://ship/", refresh: () => {},
+    now: () => clock.now,
+  });
+  const reads = () => stub.requests.filter(({ url }) => url === "/~/scry/seer/rwkv.json").length;
+  return { request, clock, configure, reads, posts: stub.posts };
+}
+
+test("an idle empty review reads the config once a minute, not on every poll", async () => {
+  const page = await clocked({ fresh: true });
+  for (page.clock.now = 0; page.clock.now < 600_000; page.clock.now += 5_000) {
+    await page.request(reviewView(0));
+  }
+  assert.equal(page.reads(), 10, "120 polls over 10 minutes");
+});
+
+test("the first empty review after an answer here runs at once", async () => {
+  const page = await clocked({});
+  await page.request(reviewView(1));
+  page.clock.now = 3_000;
+  page.configure({ head: 4 });
+  await page.request(reviewView(0));
+  assert.deepEqual(postedHeads(page.posts), ["3", "4"]);
+});
+
+test("a review with cards left runs on every request", async () => {
+  const page = await clocked({ fresh: true });
+  for (page.clock.now = 0; page.clock.now < 5_000; page.clock.now += 1_000) {
+    await page.request(reviewView(3));
+  }
+  assert.equal(page.reads(), 5);
+});
+
+test("an idle empty review notices an answer made elsewhere within a minute", async () => {
+  const page = await clocked({ fresh: true });
+  await page.request(reviewView(0));
+  page.configure({ head: 4, fresh: false });
+  for (page.clock.now = 5_000; page.clock.now < 60_000; page.clock.now += 5_000) {
+    await page.request(reviewView(0));
+  }
+  assert.deepEqual(page.posts, [], "polls in the quiet minute read nothing");
+  page.clock.now = 60_000;
+  await page.request(reviewView(0));
+  assert.deepEqual(postedHeads(page.posts), ["4"]);
+});
+
 test("requests during a run coalesce into one rerun at the latest head", async () => {
   const held = await heldRun();
   const views = [{ isConnected: true }, { isConnected: true }, { isConnected: true }];
@@ -314,4 +429,196 @@ test("requests during a run coalesce into one rerun at the latest head", async (
   await done;
   assert.deepEqual(postedHeads(held.posts), ["3", "4"]);
   assert.deepEqual(held.refreshes, [true]);
+});
+
+const card = [{ owner: "~zod", stack: "s1", item: "c1", r: 0.5 }];
+
+// An engine factory that records each engine it loads: the bytes it got,
+// the inputs it predicted, and how often it was closed. The first `fail`
+// predicts throw.
+function engines(fail = 0) {
+  const loaded = [];
+  const load = async (engine, weights) => {
+    const made = {
+      bytes: [engine, weights], inputs: [], closed: 0,
+      predict: (input) => {
+        made.inputs.push(input);
+        if (fail > 0) {
+          fail--;
+          throw new Error("rwkv: engine predict failed");
+        }
+        return card;
+      },
+      close: () => { made.closed++; },
+    };
+    loaded.push(made);
+    return made;
+  };
+  return { load, loaded };
+}
+
+// The configured artifact, the ship's config read and its POSTs, and one
+// page's runs: run() sends what each run fetched, as [url, credentials].
+async function page({ fail } = {}) {
+  const hash = await sha256Hex(await manifestBytes());
+  const served = await files(hash);
+  const stub = stubFetch(served);
+  const { load, loaded } = engines(fail);
+  const kept = {};
+  const deps = { fetch: stub.fetch, engine: load, base: "http://ship/" };
+  return {
+    hash, served, loaded, kept, posts: stub.posts,
+    configure: (fields) => { served["/~/scry/seer/rwkv.json"] = { ...config(hash), ...fields }; },
+    run: async () => {
+      stub.requests.length = 0;
+      const [body, warnings] = await quiet(() => run(deps, kept));
+      return { body, warnings, fetched: inits(stub.requests) };
+    },
+  };
+}
+
+const CONFIG = ["/~/scry/seer/rwkv.json", "same-origin"];
+const POST = ["/apps/seer/actions/rwkv-predictions", "same-origin"];
+const CDN = (path) => [`https://cdn.example/rwkv/${path}`, "omit"];
+
+test("a page loads the engine once; later runs fetch only the config", async () => {
+  const p = await page();
+  assert.deepEqual((await p.run()).fetched,
+    [CONFIG, CDN("manifest.json"), CDN("engine.wasm"), CDN("weights.bin"), POST]);
+  p.configure({ head: 4, now_ms: 2000 });
+  assert.deepEqual((await p.run()).fetched, [CONFIG, POST]);
+  assert.equal(p.loaded.length, 1);
+  assert.deepEqual(p.loaded[0].inputs.map((input) => input.now_ms), [1000, 2000]);
+  assert.equal(p.loaded[0].closed, 0);
+  assert.deepEqual(postedHeads(p.posts), ["3", "4"]);
+});
+
+test("a new artifact hash is checked, and keeps the engine while its manifest names the same files", async () => {
+  const p = await page();
+  await p.run();
+  const otherWeights = bytes("other weights");
+  const named = async (weights) => ({
+    engine: { url: "engine.wasm", sha256: await sha256Hex(engineBytes) },
+    weights: { url: "weights.bin", sha256: await sha256Hex(weights) },
+  });
+  // other bytes than the first manifest's, naming the same files
+  const sameFiles = bytes(JSON.stringify(await named(weightBytes), null, 1));
+  const otherFiles = bytes(JSON.stringify(await named(otherWeights)));
+  p.served["https://cdn.example/v2/manifest.json"] = sameFiles;
+  p.served["https://cdn.example/v3/manifest.json"] = otherFiles;
+  p.served["https://cdn.example/v3/engine.wasm"] = engineBytes;
+  p.served["https://cdn.example/v3/weights.bin"] = otherWeights;
+  const at = async (dir, manifest) => {
+    p.configure({ artifact_url: `https://cdn.example/${dir}/manifest.json`, artifact_hash: await sha256Hex(manifest) });
+    const { body, fetched } = await p.run();
+    assert.notEqual(body, null, dir);
+    return fetched.slice(1, -1).map(([url]) => url);
+  };
+  assert.deepEqual(await at("v2", sameFiles), ["https://cdn.example/v2/manifest.json"]);
+  assert.equal(p.loaded.length, 1);
+  assert.deepEqual(await at("v3", otherFiles), ["manifest.json", "engine.wasm", "weights.bin"]
+    .map((name) => `https://cdn.example/v3/${name}`));
+  assert.equal(p.loaded.length, 2);
+  assert.deepEqual(p.loaded[1].bytes, [engineBytes, otherWeights]);
+  assert.deepEqual(p.loaded.map((engine) => engine.closed), [1, 0]);
+});
+
+test("a configured manifest that fails its check posts nothing, whatever engine the page holds", async () => {
+  const p = await page();
+  await p.run();
+  p.configure({ head: 4, artifact_hash: "00".repeat(32) });
+  const { body, warnings } = await p.run();
+  assert.equal(body, null);
+  assert.match(warnings[0], /hash mismatch for .*manifest\.json/);
+  assert.equal(p.loaded[0].inputs.length, 1, "the kept engine did not predict");
+  assert.deepEqual(postedHeads(p.posts), ["3"]);
+});
+
+test("a failed predict ends the engine; the next run loads one from checked files", async () => {
+  const p = await page({ fail: 1 });
+  const failed = await p.run();
+  assert.equal(failed.body, null);
+  assert.match(failed.warnings[0], /predict failed/);
+  assert.equal(p.loaded[0].closed, 1);
+  assert.deepEqual((await p.run()).fetched,
+    [CONFIG, CDN("manifest.json"), CDN("engine.wasm"), CDN("weights.bin"), POST]);
+  assert.equal(p.loaded.length, 2);
+  assert.deepEqual(postedHeads(p.posts), ["3"]);
+});
+
+test("a config with RWKV off ends the kept engine", async () => {
+  const p = await page();
+  await p.run();
+  p.configure({ enabled: false });
+  assert.equal((await p.run()).body, null);
+  assert.equal(p.loaded[0].closed, 1);
+  p.configure({ head: 4 });
+  assert.notEqual((await p.run()).body, null);
+  assert.equal(p.loaded.length, 2);
+});
+
+test("a run with nowhere to keep its engine ends it", async () => {
+  const { fetch, posts } = stubFetch(await files(await sha256Hex(await manifestBytes())));
+  const { load, loaded } = engines();
+  assert.notEqual(await run({ fetch, engine: load, base: "http://ship/" }), null);
+  assert.equal(posts.length, 1);
+  assert.equal(loaded[0].closed, 1);
+});
+
+test("a page's scheduled runs share one engine", async () => {
+  const hash = await sha256Hex(await manifestBytes());
+  const served = await files(hash);
+  const { load, loaded } = engines();
+  const request = scheduler({
+    fetch: stubFetch(served).fetch, engine: load, base: "http://ship/", refresh: () => {},
+  });
+  await request({ isConnected: true });
+  served["/~/scry/seer/rwkv.json"] = { ...config(hash), head: 4 };
+  await request({ isConnected: true });
+  assert.equal(loaded.length, 1);
+  assert.equal(loaded[0].inputs.length, 2);
+});
+
+// A worker that answers each message with reply(message) a task later; an
+// Error reply fires the worker's error event instead.
+function fakeWorker(reply) {
+  const worker = {
+    posted: [], terminated: 0,
+    postMessage(message) {
+      worker.posted.push(Object.keys(message));
+      setTimeout(() => {
+        const data = reply(message);
+        if (data instanceof Error) worker.onerror({ message: data.message });
+        else worker.onmessage({ data });
+      });
+    },
+    terminate() { worker.terminated++; },
+  };
+  return worker;
+}
+
+test("the worker engine loads once, then serves each predict until the worker fails", async () => {
+  let worker;
+  const engine = await workerEngine(() => {
+    worker = fakeWorker((message) => message.input === undefined ? { loaded: true }
+      : message.input.fail ? new Error("out of memory") : { rows: [message.input.n] });
+    return worker;
+  })(engineBytes, weightBytes);
+  assert.deepEqual(await engine.predict({ n: 1 }), [1]);
+  assert.deepEqual(await engine.predict({ n: 2 }), [2]);
+  assert.deepEqual(worker.posted, [["engine", "weights"], ["input"], ["input"]]);
+  await assert.rejects(engine.predict({ fail: true }), /engine worker: out of memory/);
+  assert.equal(worker.terminated, 1);
+  await assert.rejects(engine.predict({ n: 3 }), /engine worker: out of memory/);
+  assert.equal(worker.posted.length, 4, "an ended worker gets no message");
+});
+
+test("a worker that cannot load the engine is ended", async () => {
+  let worker;
+  const load = workerEngine(() => {
+    worker = fakeWorker(() => ({ error: "rwkv: engine rejected weights" }));
+    return worker;
+  });
+  await assert.rejects(load(engineBytes, weightBytes), /engine rejected weights/);
+  assert.equal(worker.terminated, 1);
 });

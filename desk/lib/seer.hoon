@@ -474,19 +474,6 @@
   ^-  @t
   (crip (skip (scow %ud value) |=(c=@t =('.' c))))
 ::
-++  citation-fields
-  |=  citations=(list evidence-citation)
-  ^-  (list @t)
-  :-  (decimal-text (lent citations))
-  %-  zing
-  %+  turn  citations
-  |=  citation=evidence-citation
-  :~  (scot %ux snapshot.citation)
-      (decimal-text start.citation)
-      (decimal-text end.citation)
-      quote.citation
-  ==
-::
 ++  citations-json
   |=  citations=(list evidence-citation)
   ^-  json
@@ -508,84 +495,6 @@
   ?~  found  ~
   ?.  available.u.found  ~
   (~(get by blobs.store) blob.u.found)
-::
-::  Signed fields for the worker actions that do not carry native proofs.
-::  The Node adapter uses this exact order and the existing HMAC framing.
-::
-++  bool-text
-  |=  value=?
-  ^-  @t
-  ?:(value 'true' 'false')
-::
-++  key-fields
-  |=  key=entity-key
-  ^-  (list @t)
-  ~[(scot %tas kind.key) (scot %p owner.key) (scot %tas scope.key) (scot %tas id.key)]
-::
-++  precondition-fields
-  |=  fences=(list entity-precondition)
-  ^-  (list @t)
-  :-  (decimal-text (lent fences))
-  %-  zing
-  %+  turn  fences
-  |=  fence=entity-precondition
-  =/  version-fields=(list @t)
-    ?~  seen.fence  ~['none']
-    :~  'some'
-        (decimal-text incarnation.u.seen.fence)
-        (decimal-text content-revision.u.seen.fence)
-        (decimal-text review-revision.u.seen.fence)
-        (bool-text present.u.seen.fence)
-    ==
-  :(weld (key-fields key.fence) version-fields ~[(bool-text content.fence) (bool-text review.fence)])
-::
-++  selection-fields
-  |=  selections=(list evidence-selection)
-  ^-  (list @t)
-  :-  (decimal-text (lent selections))
-  %-  zing
-  %+  turn  selections
-  |=  selection=evidence-selection
-  :~  (scot %tas source.selection)
-      (decimal-text start.selection)
-      ?~(end.selection '' (decimal-text u.end.selection))
-      (bool-text include.selection)
-      (bool-text mandatory.selection)
-  ==
-::
-++  operation-fields
-  |=  operations=(list state-operation)
-  ^-  (list @t)
-  :-  (decimal-text (lent operations))
-  %-  zing
-  %+  turn  operations
-  |=  op=state-operation
-  :~  (scot %tas kind.op)
-      (scot %tas stack.op)
-      (scot %tas card.op)
-      title.op
-      front.op
-      back.op
-      original-title.op
-      original-front.op
-      original-back.op
-  ==
-::
-++  profile-fields
-  |=  profiles=(list assistant-model)
-  ^-  (list @t)
-  :-  (decimal-text (lent profiles))
-  %-  zing
-  %+  turn  profiles
-  |=  profile=assistant-model
-  :~  (scot %tas id.profile)
-      (scot %tas provider.profile)
-      (scot %tas role.profile)
-      selector.profile
-      model.profile
-      label.profile
-      description.profile
-  ==
 ::
 ++  work-key
   |=  [our=@p act=action]

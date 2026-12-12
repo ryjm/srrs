@@ -197,10 +197,6 @@
       (jest %easy)
     ==
   ::
-  ++  edit-config
-    %-  su
-    ;~(pose (jest %item) (jest %all) (jest %none))
-  ::
   ++  perm-config
     %-  ot
     :~  :-  %read
@@ -235,29 +231,6 @@
     %-  (set whom:clay)
     %-  ~(run in (sy x))
     |=(w=@ [& w])
-  ::
-  ++  invite
-    %-  ot
-    :~  stak+so
-        title+so
-        who+(ar (su fed:ag))
-    ==
-  ::
-  ++  reject-invite
-    %-  ot
-    :~  who+(su fed:ag)
-        stak+so
-    ==
-  ::
-  ++  serve
-    %-  ot
-    :~  stak+so
-    ==
-  ::
-  ++  unserve
-    %-  ot
-    :~  stak+so
-    ==
   ::
   ++  subscribe
     %-  ot

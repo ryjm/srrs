@@ -5,7 +5,7 @@
 // RWKV_ARTIFACT_OPTIONAL=1 they skip it instead, for a local run that
 // has not built them.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import test from "node:test";
@@ -57,6 +57,19 @@ function maxDiff(rows, reference) {
   assert.equal(rows.length, byKey.size);
   return Math.max(...rows.map((row) => Math.abs(row.r - byKey.get(key(row)))));
 }
+
+test("real artifact: weights.bin and engine.wasm are the pinned files, and the manifest names them", { skip }, async () => {
+  const build = readFileSync(new URL("build-rwkv-artifact", import.meta.url), "utf8");
+  const weights = build.match(/^WEIGHTS_SHA256=([0-9a-f]{64})$/m)?.[1];
+  const engine = readFileSync(new URL("../rwkv-engine/engine.wasm.sha256", import.meta.url), "utf8").trim();
+  assert.match(weights, /^[0-9a-f]{64}$/);
+  assert.equal(await sha256Hex(read("weights.bin")), weights, "weights.bin is the upstream file the build pins");
+  assert.equal(await sha256Hex(read("engine.wasm")), engine, "engine.wasm is the build rwkv-engine/engine.wasm.sha256 pins");
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(read("manifest.json"))), {
+    engine: { url: "engine.wasm", sha256: engine },
+    weights: { url: "weights.bin", sha256: weights },
+  });
+});
 
 async function quiet(fn) {
   const warn = console.warn;
@@ -174,6 +187,21 @@ test("real artifact: a query before the newest answer gets no scores", { skip },
   assert.equal(posts.length, 0);
 });
 
+// The engine's own scores on the fixtures, from the pinned build. An engine
+// change that moves any score, however little, fails here until the golden
+// is rewritten: RWKV_GOLDEN=write rewrites it from the built artifact.
+test("real artifact: wasm scores on the fixtures are the committed golden, bit for bit", { skip }, async () => {
+  const engine = await wasmEngine(read("engine.wasm"), read("weights.bin"));
+  const cases = JSON.parse(readFileSync(new URL("cases.json", fixtures)));
+  const scores = {
+    "revlog.json": engine.predict({ now_ms, events }),
+    "cases.json": cases.map(({ name, input }) => ({ name, rows: engine.predict(input) })),
+  };
+  const golden = new URL("wasm-r.json", fixtures);
+  if (process.env.RWKV_GOLDEN === "write") writeFileSync(golden, `${JSON.stringify(scores, null, 1)}\n`);
+  assert.deepEqual(scores, JSON.parse(readFileSync(golden)));
+});
+
 test("real artifact: the ABI refuses negative lengths and null pointers", { skip }, async () => {
   const { instance } = await WebAssembly.instantiate(read("engine.wasm"), {});
   const x = instance.exports;
@@ -238,6 +266,22 @@ test("real artifact: wasm R equals the native engine and the fork", { skip }, as
   assert.ok(vsFork <= 1e-4, `wasm vs fork: ${vsFork}`);
 });
 
+test("real artifact: an engine kept across reviews predicts what a fresh one does", { skip }, async () => {
+  const load = () => wasmEngine(read("engine.wasm"), read("weights.bin"));
+  const kept = await load();
+  const first = key(events[0]);
+  const inputs = [
+    ...[events.length - 3, events.length - 2, events.length]
+      .map((n) => ({ now_ms, events: events.slice(0, n) })),
+    { now_ms: now_ms + 15 * MINUTE, events },
+    { now_ms, events: events.filter((event) => key(event) !== first) },
+  ];
+  for (const input of inputs) {
+    assert.deepEqual(kept.predict(input), (await load()).predict(input),
+      `${input.events.length} answers at ${input.now_ms}`);
+  }
+});
+
 test("real artifact: the worker engine posts what the page-thread engine would", { skip }, async () => {
   const head = events.at(-1).id;
   const bodies = [];
@@ -247,6 +291,33 @@ test("real artifact: the worker engine posts what the page-thread engine would",
   }
   assert.notEqual(bodies[1], null);
   assert.equal(bodies[1], bodies[0], "same head, artifact and scores");
+});
+
+test("real artifact: one worker serves a page's reviews, each posting what a fresh engine would", { skip }, async () => {
+  let workers = 0;
+  const engine = workerEngine(() => {
+    workers++;
+    return nodeWorker();
+  });
+  const kept = {};
+  try {
+    for (const n of [events.length - 2, events.length - 1, events.length]) {
+      const revlog = events.slice(0, n);
+      const at = revlog.at(-1).answered_at + MINUTE;
+      const page = await stubShip(revlog, revlog.at(-1).id, at);
+      const body = await run({ fetch: page.fetch, engine, base: "https://ship.example/" }, kept);
+      const fresh = await stubShip(revlog, revlog.at(-1).id, at);
+      assert.notEqual(body, null, `${n} answers`);
+      assert.equal(body, await run({ fetch: fresh.fetch, engine: wasmEngine, base: "https://ship.example/" }),
+        `${n} answers`);
+      if (n > events.length - 2) {
+        assert.deepEqual(page.gets, [["/~/scry/seer/rwkv.json", "same-origin"]], "a later run fetches only the config");
+      }
+    }
+    assert.equal(workers, 1);
+  } finally {
+    kept.engine?.close();
+  }
 });
 
 // 4,096 answers over 256 cards, one learning start each, a day apart.
@@ -289,8 +360,10 @@ test("real artifact: a long replay in the worker leaves the page thread free", {
     if (!done) setTimeout(tick, 0);
   };
   setTimeout(tick, 0);
-  const rows = await engine.predict(input);
-  done = true;
+  const rows = await engine.predict(input).finally(() => {
+    done = true;
+    engine.close();
+  });
   console.log(`page thread: ${blocked.toFixed(0)} ms blocked inline; ` +
     `${ticks} timer ticks, longest gap ${longest.toFixed(1)} ms with the worker`);
   assert.deepEqual(rows, expected);

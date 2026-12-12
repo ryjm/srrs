@@ -8,8 +8,9 @@ fn main() {
     let [weights, input] = args.as_slice() else {
         panic!("usage: predict <weights.bin> <engine-input.json>");
     };
-    let mut engine = Engine::load(&std::fs::read(weights).expect("read weights")).expect("load");
-    let out =
-        seer::predict(&mut engine, &std::fs::read(input).expect("read input")).expect("predict");
+    let engine = Engine::load(&std::fs::read(weights).expect("read weights")).expect("load");
+    let out = seer::Replay::new(engine)
+        .predict(&std::fs::read(input).expect("read input"))
+        .expect("predict");
     println!("{}", String::from_utf8(out).expect("utf-8"));
 }
