@@ -2904,6 +2904,21 @@
   =^  moves  state  (apply-seer-action act)
   =.  operating.state
     (track-agent-state our.bol now.bol act before observation-view operating.state)
+  ::  Tracking the approval stamps the card with its provenance. Pin
+  ::  that final revision, not the intermediate one from commit-preview.
+  =?  provenance.state  ?=(?(%apply-change %approve-proposal) -.act)
+    =/  keys  ~(tap in changed.operating.state)
+    =/  origins  provenance.state
+    |-
+    ?~  keys  origins
+    =/  key  i.keys
+    ?.  ?&(=(%card kind.key) =(our.bol owner.key))  $(keys t.keys)
+    =/  ref  [scope.key id.key]
+    =/  origin  (~(get by origins) ref)
+    ?:  =(origin (~(get by provenance.data.before) ref))  $(keys t.keys)
+    ?~  origin  $(keys t.keys)
+    =.  revision.u.origin  (~(get by versions.operating.state) key)
+    $(keys t.keys, origins (~(put by origins) ref u.origin))
   =.  learning.state  (index-learning before)
   [moves state]
 ::
@@ -3340,7 +3355,7 @@
           packet.draft
           citations.draft
           artifact.draft
-          (~(get by versions.operating.state) [%card our.bol stack.draft card.draft])
+          ~
       ==
     =.  provenance.state
       (~(put by provenance.state) [stack.draft card.draft] origin)
@@ -3905,7 +3920,7 @@
             packet.request
             citations.request
             ~
-            (~(get by versions.operating.state) [%card our.bol stack.op card.op])
+            ~
         ==
       =.  provenance.state  (~(put by provenance.state) [stack.op card.op] origin)
       $(created t.created)

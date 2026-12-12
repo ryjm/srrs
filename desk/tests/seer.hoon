@@ -1999,6 +1999,9 @@
     (snag 0 (json-rows (peek-read core query(kind %change, id `%good, projection %detail)) 'changes'))
   =.  core  (do core [%apply-change %good (need plan.request)])
   =/  committed  (need (peek-stack core %planned))
+  =/  origin  (~(got by provenance:(peek-ai core)) [%planned %card])
+  =/  version  (peek-version core %card ~zod %planned %card)
+  =/  edited  (do core [%edit-item ~zod %planned %card 'Edited' *perm-config 'other' 'back'])
   ;:  weld
     (expect-eq !>('invalid') !>((json-text (peek-receipt core invalid) 'status')))
     (expect-eq !>(~) !>(after-invalid))
@@ -2008,6 +2011,8 @@
     (expect-eq !>(~) !>((json-field described 'model_role')))
     (expect-eq !>(%.y) !>((~(has by items.committed) %card)))
     (expect-eq !>(%.y) !>((~(has by review-items.committed) %card)))
+    (expect-eq !>(version) !>(revision.origin))
+    (expect-eq !>(origin) !>((~(got by provenance:(peek-ai edited)) [%planned %card])))
   ==
 ::
 ::  deleting our stack drops the provenance of its cards, as deleting a
@@ -3679,6 +3684,7 @@
   =/  draft  (~(got by proposals.session) %p1)
   =/  digest  (shax (jam [~zod ~[[%create-card %s1 %c1 'Card' 'front' 'back' '' '' '']] fences]))
   =.  core  (do core [%approve-proposal %cap %p1 digest])
+  =/  origin  (~(got by provenance:(peek-ai core)) [%s1 %c1])
   =/  query  read-query
   =/  overview  (peek-read core query)
   =/  cards  (peek-read core query(kind %card, stack `%s1))
@@ -3691,6 +3697,7 @@
   =/  after  (peek-read core query(since `(json-text before 'watermark')))
   ;:  weld
     (expect-eq !>(b+%.y) !>((json-field row 'has_provenance')))
+    (expect-eq !>((peek-version core %card ~zod %s1 %c1)) !>(revision.origin))
     (expect-eq !>(n+'0') !>((json-field (json-field (json-field overview 'counts') 'card') 'without_provenance')))
     (expect-eq !>('Changed definition') !>(label:(~(got by models:(peek-ai core)) %codex-test)))
     (expect-eq !>('ok') !>((json-text after 'status')))
