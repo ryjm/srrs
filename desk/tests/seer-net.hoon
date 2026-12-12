@@ -68,6 +68,15 @@
     (expect-eq !>(~) !>((resolve-redirect:net 'not a url' '/b')))
   ==
 ::
+++  test-network-path-redirect
+  ^-  tang
+  =/  target  '//other.example/b?q=1'
+  ;:  weld
+    (expect-eq !>(`'https://other.example/b?q=1') !>((resolve-redirect:net 'https://example.com:443/a' target)))
+    (expect-eq !>(`'http://other.example/b?q=1') !>((resolve-redirect:net 'http://example.com/a' target)))
+    (expect-eq !>(~) !>((resolve-redirect:net 'bad base' target)))
+  ==
+::
 ++  test-sse-events-and-responses-result
   ^-  tang
   =/  body
