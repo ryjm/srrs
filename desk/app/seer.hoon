@@ -358,17 +358,8 @@
             [cards this]
               %seer-stack
             =/  =stack  !<(stack q.cage.sign)
-            ::  the ship we follow sends the stack this wire names, as
-            ::  +apply-remote-delta requires of its deltas; one filed under
-            ::  another owner or name, ours included, is not stored
-            ::
-            ?.  ?&  ?=(%.y -.info.stack)
-                    =((slav %p i.t.wire) owner.p.info.stack)
-                    =(name name.stack)
-                ==
-              [~ this]
             =^  cards  state
-              (handle-import-stack:sc stack)
+              (handle-import-stack:sc (slav %p i.t.wire) name stack)
             [cards this]
           ==
         ==
@@ -5567,17 +5558,16 @@
   ?.  (~(has by stack-subs.state) key)  [~ state]
   ?+  del  [~ state]
       [%update-stack * *]
-    ?.  &(=(who who.del) =(name name.data.del))  [~ state]
-    =.  stack-subs.state
-      (~(put by stack-subs.state) key data.del)
-    [~ state]
+    ?.  =(who who.del)  [~ state]
+    (handle-import-stack who name data.del)
   ::
       [%delete-stack * *]
     ?.  &(=(who who.del) =(name stack.del))  [~ state]
     =.  state  (archive-context-scope [%stack who name ~])
     =.  stack-subs.state  (~(del by stack-subs.state) key)
-    :_  state
-    [%pass /import/(scot %p who)/[name] %agent [who %seer] %leave ~]~
+    =<  abet
+    =.  ..emit  (emit-local del)
+    (emit [%pass /import/(scot %p who)/[name] %agent [who %seer] %leave ~])
   ==
 ::
 ++  our-beak  /(scot %p our.bol)/[q.byk.bol]/(scot %da now.bol)
@@ -5638,8 +5628,12 @@
     ==
 ::
 ++  handle-import-stack
-  |=   =stack
+  |=  [who=@p name=@tas =stack]
   ^-  (quip card _state)
+  ::  A replacement snapshot or delta must match the subscription
+  ::  before it can update the cache or reach the local feed.
+  ?.  ?&(?=(%.y -.info.stack) =(who owner.p.info.stack) =(name name.stack))
+    [~ state]
   =<  abet
   ~(add-stack-subs stack-emit stack)
 ::
