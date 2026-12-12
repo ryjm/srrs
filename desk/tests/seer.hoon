@@ -3893,6 +3893,38 @@
     !>((~(get by outstanding-keens:(saved core)) %clay))
   ==
 ::
+++  test-publisher-removal-stops-sources
+  ^-  tang
+  =/  peer  stack-feed-peer
+  =/  wire  /import/~nec/shared
+  =/  core  +:(on-agent:ag wire [%fact %seer-stack !>((need (peek-stack peer %shared)))])
+  =/  scope=context-scope  [%stack ~nec %shared `%c1]
+  =.  core  (do core [%add-context-source %web scope %web 'Page' 'https://example.com/page' ''])
+  =.  core  (do core [%add-context-source %file scope %clay 'File' '/~nec/base/notes/txt' ''])
+  =.  core  (do core [%add-context-source %card [%stack ~nec %shared `%c2] %note 'Sibling' '' 'Sibling'])
+  =.  core  (do core [%add-context-source %stack [%stack ~nec %shared ~] %note 'Parent' '' 'Parent'])
+  =.  peer  (do peer [%delete-item %shared %c1])
+  =/  next  (need (peek-stack peer %shared))
+  =/  check
+    |=  [fact=cage whole=?]
+    =/  [moves=(list card:agent:gall) after=agent:gall]  (on-agent:core wire [%fact fact])
+    =/  sources  contexts:(peek-ai after)
+    =/  live  |=(id=@tas active:(~(got by sources) id))
+    =/  repeated  -:(on-agent:after wire [%fact fact])
+    =/  leave=card:agent:gall  [%pass /shared-fetch/file/0 %agent [~nec %seer] %leave ~]
+    ;:  weld
+      (expect-eq !>([%.n %.n !whole !whole]) !>([(live %web) (live %file) (live %card) (live %stack)]))
+      (expect-eq !>(~[(request-wire %context %web 1)]) !>((cancels moves)))
+      (expect-eq !>(%.y) !>((lien moves |=(c=card:agent:gall =(c leave)))))
+      (expect-eq !>(~) !>(outstanding-keens:(saved after)))
+      (expect-eq !>(~) !>((passes repeated)))
+    ==
+  ;:  weld
+    (check [%seer-stack !>(next)] %.n)
+    (check [%seer-primary-delta !>([%update-stack ~nec next])] %.n)
+    (check [%seer-primary-delta !>([%delete-stack ~nec %shared])] %.y)
+  ==
+::
 ++  test-remote-delete-archives-exact-scope
   ^-  tang
   =/  core  (do ag [%new-stack %shared 'Here' ~])
