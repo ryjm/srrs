@@ -2625,6 +2625,22 @@
     (expect-eq !>(%.y) !>((lte (met 3 (en:json:html tiny)) 1.024)))
   ==
 ::
+++  test-foreign-card-actions-leave-local-card-alone
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Local' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c1 'Local' *perm-config 'front' 'back'])
+  =.  core  (do core [%answered-item ~zod %s1 %c1 %good])
+  =/  edit  (command-for core [%edit-item ~nec %s1 %c1 'Other' *perm-config 'new' 'back'])
+  =/  raise  (command-for core [%raise-item ~nec %s1 %c1])
+  =/  edited  (do-command core edit)
+  =/  raised  (do-command core raise)
+  ;:  weld
+    (expect-eq !>('wrong-owner') !>((json-text (peek-receipt edited edit) 'reason')))
+    (expect-eq !>('wrong-owner') !>((json-text (peek-receipt raised raise) 'reason')))
+    (expect-eq !>('front') !>((front-of (need (peek-stack edited %s1)) %c1)))
+    (expect-eq !>(~) !>((peek-queue raised)))
+  ==
+::
 ++  test-owner-command-and-remote-review-copy
   ^-  tang
   =/  core  (do ag [%new-stack %shared 'Local stack' ~])

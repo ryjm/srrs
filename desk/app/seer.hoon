@@ -2865,6 +2865,7 @@
     (~(review-stack stack-emit stack) who.act)
     ::
       %edit-item
+    ?.  =(our.bol who.act)  (fail-action %unauthorized %wrong-owner)
     =/  stack  (~(got by stacks) stak.act)
     =/  item=item  (~(got by items.stack) name.act)
     =/  next  (edit-item:effects src.bol now.bol item title.act front.act back.act)
@@ -2872,6 +2873,7 @@
     %.  next
     %~  edit-item  stack-emit  stack
       %raise-item
+    ?.  =(our.bol who.act)  (fail-action %unauthorized %wrong-owner)
     =/  stack  (~(got by stacks) stak.act)
     =/  =item  (~(got by items.stack) item.act)
     =<  abet
