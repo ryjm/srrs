@@ -2084,6 +2084,12 @@
 ++  fetch-shared
   |=  [id=@tas generation=@ud foreign=[who=@p dek=@tas rest=path]]
   ^-  (quip card _state)
+  ?.  ?&  ?=(^ rest.foreign)
+          (~(has in clay-text-marks) (rear rest.foreign))
+      ==
+    =/  source  (~(got by contexts.state) id)
+    =.  contexts.state  (~(put by contexts.state) id source(status %failed, error 'remote-file-required'))
+    (fail-action %blocked %remote-file-required)
   =.  outstanding-keens.state
     (~(put by outstanding-keens.state) id [who.foreign [dek.foreign rest.foreign] now.bol])
   :_  state
@@ -3456,11 +3462,6 @@
       =.  context-revs.state
         (~(put by context-revs.state) id.act (clay-desk-rev dek.parsed))
       (accept-context source content.p.loaded coverage.p.loaded locator.act origin-revision.p.loaded %clay-text)
-    ?.  ?&  ?=(^ rest.u.foreign)
-            (~(has in clay-text-marks) (rear rest.u.foreign))
-        ==
-      =.  contexts.state  (~(put by contexts.state) id.act source(status %failed, error 'remote-file-required'))
-      (fail-action %blocked %remote-file-required)
     (fetch-shared id.act generation.source u.foreign)
       %set-context-egress
     =/  found  (~(get by contexts.state) id.act)
@@ -3566,17 +3567,13 @@
             =(%failed status.source)
         ==
       [~ state]
-    ?.  ?|  =(%web kind.source)
-            ?=(^ (foreign-clay-locator kind.source locator.source))
-        ==
-      [~ state]
+    =/  foreign  (foreign-clay-locator kind.source locator.source)
+    ?.  ?|(=(%web kind.source) ?=(^ foreign))  [~ state]
     =.  generation.source  +(generation.source)
     =.  status.source  %pending
     =.  error.source  ''
     =.  updated-at.source  now.bol
     =.  contexts.state  (~(put by contexts.state) id.act source)
-    =/  foreign
-      (foreign-clay-locator kind.source locator.source)
     ?~  foreign  [~ state]
     (fetch-shared id.act generation.source u.foreign)
       %fetch-remote-manifest
