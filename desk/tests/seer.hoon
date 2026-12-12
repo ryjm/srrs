@@ -13,6 +13,7 @@
 /-  *seer
 /+  *test, *seer, effects=seer-effects, net=seer-net, oa=seer-oauth
 /=  seer-agent  /app/seer
+/=  index  /app/seer/index
 |%
 ++  fixed-now  ~2026.9.2
 ++  in-one-hour  (add fixed-now ~h1)
@@ -3246,6 +3247,27 @@
     (expect-eq !>(200) !>(status-code.header))
     (expect-eq !>(`'application/json') !>((get-header:http 'content-type' headers.header)))
     (expect-eq !>(`expected) !>((de:json:html q:(need data))))
+  ==
+::
+::  the clay picker links each file back to the stack page that asked;
+::  a return address that is not one of our stack pages links nowhere,
+::  so a crafted clay-browse url cannot plant a javascript: link
+::
+++  test-clay-picker-links-only-to-stack-pages
+  ^-  tang
+  =/  render
+    |=  ret=tape
+    ^-  tape
+    (en-xml:html (clay-results:index ~zod ret %seer 1 ~[/app/x/hoon]))
+  =/  own  (render "/apps/seer/stack/~zod/s1")
+  =/  hostile  (render "javascript:alert(1)//")
+  =/  away  (render "https://evil.example/")
+  ;:  weld
+    %+  expect-eq  !>(%.y)
+    !>(?=(^ (find "href=\"/apps/seer/stack/~zod/s1?pick=/~zod/seer/app/x/hoon\"" own)))
+    (expect-eq !>(~) !>((find "javascript" hostile)))
+    (expect-eq !>(~) !>((find "evil.example" away)))
+    (expect-eq !>(%.y) !>(?=(^ (find "href=\"#\"" hostile))))
   ==
 ::
 ++  test-read-observation-dependencies

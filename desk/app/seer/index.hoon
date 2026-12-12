@@ -23,6 +23,11 @@
 ++  clay-results
   |=  [our=@p ret=tape dek=@tas total=@ud hits=(list path)]
   ^-  manx
+  ::  .ret comes from the request's query: only a stack page of this
+  ::  app, the page the picker returns to, may become a link target, so
+  ::  a crafted javascript: or off-site url never does
+  ::
+  =?  ret  !=("/apps/seer/stack/" (scag 17 ret))  ""
   =/  shown=(list path)  (scag 200 hits)
   ::  directories implied by the matching files: every proper prefix
   ::  of a hit (mark segment dropped). picking one attaches every
