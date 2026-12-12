@@ -201,8 +201,9 @@ export async function checkAlignment(config, cookie) {
   });
   if (receipt?.schema_version !== SEER_SCHEMA_VERSION
     || receipt.idempotency_epoch !== context.idempotency_epoch || receipt.operation_id !== operation
-    || receipt.status !== "outcome-unknown" || receipt.effect !== "unknown" || bytes(receipt) > 4096) {
-    throw new Error("unknown operation reconciliation fabricated an effect or lost its identity");
+    || receipt.status !== "outcome-unknown" || receipt.effect !== "unknown"
+    || receipt.retry_authorized !== false || bytes(receipt) > 4096) {
+    throw new Error("unknown operation reconciliation lost its identity, effect or retry policy");
   }
   return {
     schema_version: SEER_SCHEMA_VERSION, seer_tools: Object.keys(TOOL_CONTRACT).length,

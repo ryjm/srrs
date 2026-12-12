@@ -66,7 +66,8 @@ async function localShip(t, { tools = catalog(), orientation = {}, resume = {}, 
           result = bounded(query, { stacks: [], ...state });
         } else if (name === "seer/get-operation-result") {
           result = alterReceipt({ schema_version: 3, idempotency_epoch: query.idempotency_epoch,
-            operation_id: query.operation_id, action: "unknown", status: "outcome-unknown", effect: "unknown" });
+            operation_id: query.operation_id, action: "unknown", status: "outcome-unknown", effect: "unknown",
+            retry_authorized: false });
         } else throw new Error("canary attempted a non-read tool");
         result = { structuredContent: result };
       } else throw new Error("unexpected MCP method");
@@ -247,6 +248,7 @@ test("release canary refuses fabricated effects or unrelated identities for an u
   for (const mismatch of [
     { operation_id: "unrelated-operation" }, { idempotency_epoch: "~2026.9.3..00.00.00..0000" },
     { schema_version: 2 }, { status: "ok", effect: "committed" },
+    { retry_authorized: true }, { retry_authorized: undefined },
   ]) {
     await t.test(JSON.stringify(mismatch), async (t) => {
       const ship = await localShip(t, { alterReceipt: (result) => ({ ...result, ...mismatch }) });
