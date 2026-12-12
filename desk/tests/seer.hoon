@@ -2362,9 +2362,17 @@
   =.  core  (deliver core (filed ~zod %mine))
   =/  spoofed  stack-subs:(saved core)
   =.  core  (deliver core source)
+  =/  update
+    |=  data=stack
+    =/  delta=primary-delta  [%update-stack ~nec data]
+    +:(on-agent:core /import/~nec/shared [%fact %seer-primary-delta !>(delta)])
+  =/  other  (update (filed ~bud %shared))
+  =/  broken  (update source(info [%.n ~]))
   =/  deleted  (do core [%delete-stack ~nec %shared])
   ;:  weld
     (expect-eq !>(~) !>(spoofed))
+    (expect-eq !>(source) !>((followed other)))
+    (expect-eq !>(source) !>((followed broken)))
     %+  expect-eq  !>(`(list [@p @tas])`~[[~nec %shared]])
     !>(~(tap in ~(key by stack-subs:(saved core))))
     (expect-eq !>(~) !>(stack-subs:(saved deleted)))
