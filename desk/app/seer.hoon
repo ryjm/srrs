@@ -2617,6 +2617,11 @@
   ^-  (list entity-precondition)
   (turn keys |=(key=entity-key [key (~(get by versions) key) %.y %.y]))
 ::
+::  A whole-stack command can change 1,024 cards and their parent.
+::  Plans have a separate 256-entity limit in +validate-plan:effects.
+::
+++  stack-entity-limit  1.025
+::
 ++  apply-command
   |=  cmd=command
   ^-  (quip card _state)
@@ -2666,7 +2671,11 @@
   =.  moves  -.p.result
   =.  state  +.p.result
   =/  keys  ~(tap in changed.operating.state)
-  ?:  ?&  (gth (lent keys) 256)
+  =/  limit
+    ?:  ?=(?(%new-stack %copy-stack %delete-stack %review-stack) -.semantic)
+      stack-entity-limit
+    256
+  ?:  ?&  (gth (lent keys) limit)
           !?=(?(%archive-orphan-contexts %collect-retained %purge-evidence %retire-operation-epoch) -.semantic)
       ==
     =.  state  original
@@ -5730,12 +5739,16 @@
       ?^  -  (wain-to-tape u)  ~&("could not parse" !!)
     !!
   =/  filtered  (murn (need items) |*(a=(unit *) a))
+  ::  Refuse here rather than acknowledge a self-poke that cannot fit.
+  =/  rows  (molt filtered)
+  ?:  (gte (bounded-item-count:effects rows stack-entity-limit) stack-entity-limit)
+    (fail-action %budget-exhausted %affected-limit)
   =<  abet
   %-  emit-action
   :*  %new-stack
       (string-to-symbol (trip name))
       name
-      (molt filtered)
+      rows
   ==
   |%
   ++  wain-to-tape  |=(a=wain (turn a |=(b=cord (trip b))))

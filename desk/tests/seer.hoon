@@ -1911,6 +1911,93 @@
     (expect-eq !>(%.y) !>(?=(^ (peek-stack open %s1))))
   ==
 ::
+::  Give the file importer a tab-separated file through its two Clay
+::  reads, then deliver the actual %new-stack poke it sends itself.
+::
+++  import-rows
+  |=  count=@ud
+  ^-  [status=@tas reason=@tas pokes=@ud cards=@ud]
+  =/  lines=wain
+    %+  turn  (gulf 1 count)
+    |=(i=@ud (crip "Question {<i>}\09Answer"))
+  =/  attempt
+    |.
+    =/  core  ag
+    =/  cmd  (command-for core [%import-file /bulk/txt])
+    =^  moves  core  (on-poke:core %seer-action !>(cmd))
+    =/  receipt  (~(got by receipts.operating:(saved core)) [epoch.cmd operation.cmd])
+    =/  sent  (passes moves)
+    ?~  sent  [status.receipt reason.receipt 0 0]
+    ?>  ?=([[%pass [%action ~] %agent [%0 %seer] %poke %seer-action *] ~] sent)
+    =.  core  +:(on-poke:core %seer-action q.cage.task.q.i.sent)
+    =/  imported  (peek-stack core %bulk)
+    [status.receipt reason.receipt 1 ?~(imported 0 ~(wyt by items.u.imported))]
+  =/  result
+    %+  mink  [attempt %9 2 %0 1]
+    |=  [ref=* pax=*]
+    ^-  (unit (unit))
+    ?+  pax  ~
+      [%cy *]  ``[`0 ~]
+      [%cx *]  ``lines
+    ==
+  ?>  ?=(%0 -.result)
+  ;;([@tas @tas @ud @ud] product.result)
+::
+++  test-stack-budget-file
+  ^-  tang
+  ;:  weld
+    (expect-eq !>([%ok %ok 1 1.024]) !>((import-rows 1.024)))
+    (expect-eq !>([%budget-exhausted %affected-limit 0 0]) !>((import-rows 1.025)))
+  ==
+::
+::  A followed stack is not admitted by +apply-command. Its copy,
+::  unfollow, and local review and deletion are separate commands.
+::
+++  bulk-follow
+  |=  count=@ud
+  ^-  agent:gall
+  =/  rows=items
+    %-  malt
+    %+  turn  (gulf 1 count)
+    |=  i=@ud
+    =/  id=@tas  (cat 3 'c' (decimal-text i))
+    =/  row  *item
+    [id row(name id, author.content ~nec, filename.content id)]
+  =/  source  (create-stack:effects [~nec 'Bulk' %bulk %none fixed-now fixed-now] rows)
+  +:(on-agent:ag /import/~nec/bulk [%fact %seer-stack !>(source)])
+::
+++  test-stack-budget-commands
+  ^-  tang
+  =/  core  (bulk-follow 1.024)
+  =/  local  (do core [%copy-stack ~nec %bulk %.n])
+  =/  gone  (do core [%delete-stack ~nec %bulk])
+  =/  reviewed  (do local [%review-stack ~zod %bulk])
+  =/  deleted  (do reviewed [%delete-stack ~zod %bulk])
+  =/  copy  (peek-stack local %bulk)
+  ;:  weld
+    (expect-eq !>(1.024) !>(?~(copy 0 ~(wyt by items.u.copy))))
+    (expect-eq !>(1.024) !>((lent (peek-queue reviewed))))
+    (expect-eq !>(~) !>((peek-stack deleted %bulk)))
+    (expect-eq !>(~) !>((peek-queue deleted)))
+    (expect-eq !>(%.n) !>((~(has by stack-subs:(saved gone)) [~nec %bulk])))
+  ==
+::
+++  test-stack-budget-refuses-oversize
+  ^-  tang
+  =/  core  (bulk-follow 1.025)
+  =/  cmd  (command-for core [%delete-stack ~nec %bulk])
+  =/  ran  (on-poke:core %seer-action !>(cmd))
+  =/  after  +.ran
+  =/  receipt  (peek-receipt after cmd)
+  ;:  weld
+    (expect-eq !>('budget-exhausted') !>((json-text receipt 'status')))
+    (expect-eq !>('affected-limit') !>((json-text receipt 'reason')))
+    (expect-eq !>('none') !>((json-text receipt 'effect')))
+    (expect-eq !>(~) !>((passes -.ran)))
+    (expect-eq !>(%.y) !>(=(stack-subs:(saved core) stack-subs:(saved after))))
+    (expect-eq !>(%.y) !>(=(versions.operating:(saved core) versions.operating:(saved after))))
+  ==
+::
 ++  test-reset-epoch
   ^-  tang
   =/  current  ag
