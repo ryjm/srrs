@@ -381,6 +381,8 @@
     ?~  act  [moves this]
     =.  operating.state
       (track-agent-state our.bol now.bol u.act before observation-view:sc operating.state)
+    =?  pending-show.state  ?&(?=(%import -.u.act) !=(~ pending-show.state))
+      (retain-shows:sc ~(tap in changed.operating.state))
     =.  operating.state  operating.state(changed ~, failure ~)
     [moves this]
   ::
@@ -1839,6 +1841,20 @@
   ?:  (~(has by pending-show.state) key)  state
   state(pending-show (~(put by pending-show.state) key now.bol))
 ::
+::  A reused card key must not inherit the previous card's first show.
+::
+++  retain-shows
+  |=  keys=(list entity-key)
+  ^+  pending-show.state
+  =/  pending  pending-show.state
+  |-
+  ?:  =(~ pending)  ~
+  ?~  keys  pending
+  =/  key  i.keys
+  ?.  =(%card kind.key)  $(keys t.keys)
+  ?:  present:(~(got by versions.operating.state) key)  $(keys t.keys)
+  $(keys t.keys, pending (~(del by pending) [owner.key scope.key id.key]))
+::
 ::  +answer-refusal: why a conditional answer may not grade .rev: it is
 ::  not the review head now, the head's revision is not the one the
 ::  answer cites, or grading it would change another card: write over
@@ -2750,6 +2766,7 @@
       ==
     =.  state  original
     (retain-receipt receipt(status %budget-exhausted, reason %affected-limit) ~)
+  =.  pending-show.state  (retain-shows keys)
   ::  A command can archive a source directly or by deleting its
   ::  parent. Cancel its fetch before +flush reuses the slot.
   =?  moves  !=(contexts.original contexts.state)

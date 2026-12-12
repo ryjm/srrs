@@ -4393,6 +4393,24 @@
     (expect-eq !>(~) !>(items:(need (peek-stack deleted %s1))))
   ==
 ::
+++  test-deleted-card-forgets-first-show
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c1 'Old' *perm-config 'old' 'back'])
+  =.  core  +:(show core)
+  =/  removed  (do core [%delete-item %s1 %c1])
+  =/  dropped  (do core [%delete-stack ~zod %s1])
+  =/  next  (when removed in-one-hour)
+  =.  next  (do next [%new-item ~zod ~zod %s1 %c1 'New' *perm-config 'new' 'back'])
+  =.  next  (do next [%answered-item ~zod %s1 %c1 %good])
+  =/  event  (need (get:revlog-on review-log:(saved next) next-review-id:(saved core)))
+  ;:  weld
+    (expect-eq !>(`fixed-now) !>((~(get by pending-show:(saved core)) (card-in %c1))))
+    (expect-eq !>(~) !>(pending-show:(saved removed)))
+    (expect-eq !>(~) !>(pending-show:(saved dropped)))
+    (expect-eq !>(in-one-hour) !>(shown-at.event))
+  ==
+::
 ::  the revision the page shows on all four grade forms is the one
 ::  stacks.json returns, and a form citing it grades the head as a plain
 ::  answer does: it logs the answer, consumes the shown stamp, moves the
