@@ -181,6 +181,26 @@
     (expect-eq !>(`'invalid-json') !>(error.garbage))
   ==
 ::
+++  test-messages-need-terminal-stop
+  ^-  tang
+  =/  completed
+    |=  stop=@t
+    ^-  ?
+    =/  body
+      %-  en:json:html
+      %-  json-object
+      :~  ['type' s+'message']
+          ['content' a+~[(json-object ~[['type' s+'text'] ['text' s+'{"answer":"yes","citations":[]}']])]]
+          ['stop_reason' s+stop]
+      ==
+    completed:(messages-result:net body)
+  ;:  weld
+    (expect-eq !>(%.n) !>((completed 'max_tokens')))
+    (expect-eq !>(%.n) !>((completed 'pause_turn')))
+    (expect-eq !>(%.y) !>((completed 'end_turn')))
+    (expect-eq !>(%.y) !>((completed 'stop_sequence')))
+  ==
+::
 ++  test-html-text
   ^-  tang
   =/  page
