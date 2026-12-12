@@ -3005,12 +3005,7 @@
       %collect-retained
     collect-retained
       %import-account
-    ?.  ?&  !=('' access.act)
-            (bounded-text:ev access.act 16.384)
-            (bounded-text:ev refresh.act 16.384)
-            (bounded-text:ev account.act 512)
-            (bounded-text:ev scopes.act 1.024)
-        ==
+    ?.  (account-fields-valid:oa access.act refresh.act account.act scopes.act)
       (fail-action %invalid %invalid-account)
     ::  a new sign-in fences any renewal of the slot it replaces: the
     ::  serial keeps counting so a late rotation can never match.
@@ -3037,7 +3032,8 @@
     ?~  slot  (fail-action %blocked %account-missing)
     ?.  ?&(?=(^ active.renewal.u.slot) =(serial.act serial.u.active.renewal.u.slot))
       (fail-action %blocked %attempt-fenced)
-    ?:  =('' access.act)  (fail-action %invalid %invalid-account)
+    ?.  (account-fields-valid:oa access.act refresh.act '' '')
+      (fail-action %invalid %invalid-account)
     =/  next=provider-account
       %=  u.slot
         access       access.act

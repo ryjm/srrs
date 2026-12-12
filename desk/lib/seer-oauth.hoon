@@ -3,7 +3,7 @@
 ::  the account slots of agent state. everything here is pure.
 ::
 /-  *seer
-/+  net=seer-net
+/+  net=seer-net, ev=seer-evidence
 |%
 ++  codex-client-id   'app_EMoamEEZ73f0CkXaXp7hrann'
 ++  claude-client-id  '9d1c250a-e61b-44d9-88ed-5944d1962f5e'
@@ -287,6 +287,19 @@
       scopes=@t
   ==
 ::
+::  A decoded grant must fit the same slot as a manual import. Reject
+::  it while the caller can still fail the exchange or renewal.
+::
+++  account-fields-valid
+  |=  [access=@t refresh=@t account=@t scopes=@t]
+  ^-  ?
+  ?&  !=('' access)
+      (bounded-text:ev access 16.384)
+      (bounded-text:ev refresh 16.384)
+      (bounded-text:ev account 512)
+      (bounded-text:ev scopes 1.024)
+  ==
+::
 ++  parse-token-response
   |=  [provider=ai-provider now=@da body=@t]
   ^-  (unit granted)
@@ -316,7 +329,9 @@
       :-  (string-or:net acct 'uuid' (string-or:net org 'uuid' ''))
       (string-or:net acct 'email_address' (string-or:net org 'name' ''))
     ==
-  `[u.access refresh expires account label (fall (get-string:net u.jon 'scope') '')]
+  =/  scopes  (fall (get-string:net u.jon 'scope') '')
+  ?.  (account-fields-valid u.access refresh ?:(=('' account) label account) scopes)  ~
+  `[u.access refresh expires account label scopes]
 ::
 ::  +parse-pasted: credentials pasted by the operator. accepts the codex
 ::  auth.json shape, the claude credentials.json shape, a bare setup
