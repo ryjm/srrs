@@ -1927,12 +1927,6 @@
       %hoon  %js  %mjs  %ts  %tsx  %jsx  %py  %rs  %go  %toml  %yaml  %yml
   ==
 ::
-++  parse-clay-path
-  |=  raw=@t
-  ^-  (unit path)
-  %+  rush  raw
-  ;~(pfix fas (more fas (cook crip (star ;~(less fas prn)))))
-::
 ++  shared-manifest
   ^-  (list manifest-entry)
   %+  turn  ~(tap by shared-context.state)
