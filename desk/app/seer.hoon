@@ -5327,6 +5327,7 @@
   ::
       [%delete-stack * *]
     ?.  &(=(who who.del) =(name stack.del))  [~ state]
+    =.  state  (archive-context-scope [%stack who name ~])
     =.  stack-subs.state  (~(del by stack-subs.state) key)
     :_  state
     [%pass /import/(scot %p who)/[name] %agent [who %seer] %leave ~]~
