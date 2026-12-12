@@ -4934,15 +4934,6 @@
     `[u.summary u.title u.front u.back u.citations]
   ==
 ::
-++  valid-slug
-  |=  text=@t
-  ^-  ?
-  =/  tap  (trip text)
-  ?~  tap  %.n
-  ?.  ?|(&((gte i.tap 'a') (lte i.tap 'z')) &((gte i.tap '0') (lte i.tap '9')))  %.n
-  %+  levy  t.tap
-  |=(ch=@ ?|(&((gte ch 'a') (lte ch 'z')) &((gte ch '0') (lte ch '9')) =(ch '-')))
-::
 ::  +title-slug: a card identifier derived from a title when the planner
 ::  leaves card_id empty on a create-card candidate. lowercase ascii
 ::  letters and digits are kept, every other run becomes one dash.
@@ -5018,15 +5009,14 @@
           ?=(~ original-title)  ?=(~ original-front)  ?=(~ original-back)
       ==
     ~
-  ?.  (valid-slug u.stack)  ~
-  ?.  ?:(card-required (valid-slug u.card) =('' u.card))  ~
-  =/  stack-id=(unit @tas)  (slaw %tas u.stack)
-  =/  card-id=(unit @tas)  ?:(=('' u.card) `%$ (slaw %tas u.card))
-  ?:  |(?=(~ stack-id) ?=(~ card-id))  ~
+  =/  stack-id  (@tas u.stack)
+  =/  card-id  (@tas u.card)
+  ?.  (target-id-valid:effects stack-id =(%create-stack u.kind))  ~
+  ?.  ?:(card-required (target-id-valid:effects card-id =(%create-card u.kind)) =('' card-id))  ~
   :-  ~
   :*  u.kind
-      u.stack-id
-      u.card-id
+      stack-id
+      card-id
       u.title
       u.front
       u.back
