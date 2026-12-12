@@ -4939,6 +4939,16 @@
     $(catalogs t.catalogs, cards (weld cards moves))
   [cards state]
 ::
+::  Recreating a deleted question or change can reuse its attempt
+::  number. A wake for the old record must not stop a newer request.
+::
+++  provider-deadline-due
+  |=  key=entity-key
+  ^-  ?
+  =/  job  (~(get by jobs.operating.state) key)
+  ?~  job  %.n
+  ?&(?=(^ deadline.u.job) (gte now.bol u.deadline.u.job))
+::
 ++  take-deadline
   |=  [kind=@tas id=@tas attempt=@ud]
   ^-  (quip card _state)
@@ -4948,6 +4958,7 @@
     ?~  found  [~ state]
     ?.  ?&(=(%working status.u.found) =(attempt attempt.u.found))  [~ state]
     =/  key=entity-key  [%question our.bol %root id]
+    ?.  (provider-deadline-due key)  [~ state]
     =^  moves  state  (system-command [%fail-card-question id attempt %timeout])
     =.  state  (mark-unknown key %timeout)
     [(weld (cancel-cards key attempt) moves) state]
@@ -4956,6 +4967,7 @@
     ?~  found  [~ state]
     ?.  ?&(=(%working status.u.found) =(attempt attempt.u.found))  [~ state]
     =/  key=entity-key  [%change our.bol %root id]
+    ?.  (provider-deadline-due key)  [~ state]
     =^  moves  state  (system-command [%fail-change id attempt %timeout])
     =.  state  (mark-unknown key %timeout)
     [(weld (cancel-cards key attempt) moves) state]
