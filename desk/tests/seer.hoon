@@ -2511,6 +2511,48 @@
     (expect-eq !>(%.y) !>((cancel-on cards (request-wire %question %q1 1))))
   ==
 ::
+::  a body past its cap is refused whether it streams in or arrives
+::  whole: an answer, a sign-in's user code, a token renewal and a
+::  catalog that each arrive as one finished body over the cap, but
+::  would otherwise parse, are not used
+::
+++  test-whole-body-over-cap-is-refused
+  ^-  tang
+  =/  padded
+    |=  [fields=(list [@t json]) size=@ud]
+    ^-  @t
+    (en:json:html (json-object (snoc fields ['padding' s+(crip (reap size 'x'))])))
+  =/  core  core:connected-question
+  =^  ignored  core
+    %^  arvo  core  (request-wire %question %q1 1)
+    (finished 200 ~ (codex-answer (crip (reap 270.000 'x')) 10 5))
+  =/  question  (~(got by questions:(peek-ai core)) %q1)
+  =^  ignored  core  (run core [%request-login %login-codex %codex])
+  =^  ignored  core
+    %^  arvo  core  (login-wire %login-codex %usercode 1)
+    %^  finished  200  ~
+    (padded ~[['device_auth_id' s+'dev-1'] ['user_code' s+'ABCD-EFGH'] ['interval' (numb:enjs:format 5)]] 70.000)
+  =/  login  (~(got by (peek-logins core)) %login-codex)
+  =^  imported  core
+    (run core [%import-account %claude %oauth 'old-access' 'old-refresh' 'acct' `(add fixed-now ~m3) 'user:inference'])
+  =^  ignored  core
+    %^  arvo  core  /seer-renew/claude/1
+    %^  finished  200  ~
+    (padded ~[['access_token' s+'new-access'] ['refresh_token' s+'new-refresh'] ['expires_in' (numb:enjs:format 3.600)]] 70.000)
+  =/  account  (~(got by (peek-accounts core)) %claude)
+  =^  cards  core  (run core [%refresh-catalog %codex])
+  =^  ignored  core
+    %^  arvo  core  (need (wire-headed cards %seer-catalog))
+    %^  finished  200  ~
+    (padded ~[['data' a+~[(json-object ~[['id' s+'gpt-5-mini'] ['display_name' s+'GPT-5 mini']])]]] 1.100.000)
+  ;:  weld
+    (expect-eq !>([%failed 'output-limit']) !>([status response]:question))
+    (expect-eq !>(%failed) !>(status.login))
+    (expect-eq !>('') !>(user-code.login))
+    (expect-eq !>(`(add fixed-now ~m3)) !>(expires.account))
+    (expect-eq !>(%.n) !>((~(has by models:(peek-ai core)) %codex-gpt-5-mini)))
+  ==
+::
 ::  Web sources are fetched by the ship under its destination policy;
 ::  redirects are re-issued by the agent and html is reduced to text.
 ::

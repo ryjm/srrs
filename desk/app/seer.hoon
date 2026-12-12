@@ -4213,6 +4213,18 @@
   ?:  =(%login kind)  65.536
   262.144
 ::
+::  +whole-body: a finished response's body, ~ when it passes .cap. the
+::  %progress signs cut off a body that streams in past its cap, but a
+::  body that arrives whole never makes one, so each %finished branch
+::  reads its body here
+::
+++  whole-body
+  |=  [cap=@ud file=(unit mime-data:iris)]
+  ^-  (unit @t)
+  =/  body  (body-text:net file)
+  ?:  (gth (met 3 body) cap)  ~
+  `body
+::
 ++  request-wire
   |=  [key=entity-key attempt=@ud]
   ^-  wire
@@ -4848,7 +4860,9 @@
     (system-command [%fail-card-question id attempt %unreachable])
       %finished
     =/  status  status-code.response-header.res
-    =/  body  (body-text:net full-file.res)
+    =/  whole  (whole-body (response-cap %question) full-file.res)
+    ?~  whole  (system-command [%fail-card-question id attempt %output-limit])
+    =/  body  u.whole
     ?.  =(200 status)
       (system-command [%fail-card-question id attempt (http-failure status body)])
     =/  result  (provider-result provider.profile.question body)
@@ -4885,7 +4899,9 @@
     (system-command [%fail-change id attempt %unreachable])
       %finished
     =/  status  status-code.response-header.res
-    =/  body  (body-text:net full-file.res)
+    =/  whole  (whole-body (response-cap %change) full-file.res)
+    ?~  whole  (system-command [%fail-change id attempt %output-limit])
+    =/  body  u.whole
     ?.  =(200 status)
       (system-command [%fail-change id attempt (http-failure status body)])
     =/  result  (provider-result provider.profile.request body)
@@ -4937,9 +4953,9 @@
       ~[(iris-card:net (request-wire key attempt) (fetch-request u.next-url))]
     ?.  =(200 status)
       (system-command [%fail-context-source id attempt ?:((gte status 500) %provider-unavailable %fetch-failed)])
-    =/  raw  (body-text:net full-file.res)
-    ?:  (gth (met 3 raw) (response-cap %context))
-      (system-command [%fail-context-source id attempt %output-limit])
+    =/  whole  (whole-body (response-cap %context) full-file.res)
+    ?~  whole  (system-command [%fail-context-source id attempt %output-limit])
+    =/  raw  u.whole
     =/  text  ?:((is-html:net headers) (html-text:net raw) raw)
     ?:  =('' text)  (system-command [%fail-context-source id attempt %fetch-failed])
     (system-command [%finish-context-source id attempt '' text current-url])
@@ -5048,7 +5064,9 @@
       %finished
     =.  logins.state  (~(put by logins.state) id req(inflight ~))
     =/  status  status-code.response-header.res
-    =/  body  (body-text:net full-file.res)
+    =/  whole  (whole-body (response-cap %login) full-file.res)
+    ?~  whole  (system-command [%fail-login id attempt %denied])
+    =/  body  u.whole
     ?+    step  [~ state]
         %usercode
       ?.  =(%working status.req)  [~ state]
@@ -5133,7 +5151,9 @@
     ?.  =(200 status)
       =/  terminal  ?|(=(400 status) =(401 status) =(403 status))
       (system-command [%fail-renewal provider serial ?:(terminal %renewal-terminal %renewal-failed) terminal])
-    =/  granted  (parse-token-response:oa provider now.bol (body-text:net full-file.res))
+    =/  whole  (whole-body (response-cap %login) full-file.res)
+    ?~  whole  (system-command [%fail-renewal provider serial %renewal-failed %.n])
+    =/  granted  (parse-token-response:oa provider now.bol u.whole)
     ?~  granted  (system-command [%fail-renewal provider serial %renewal-failed %.n])
     ?:  ?~(expires.u.granted %.y (lte u.expires.u.granted (add now.bol renewal-margin:oa)))
       (system-command [%fail-renewal provider serial %renewal-failed %.n])
@@ -5199,7 +5219,9 @@
       %finished
     =.  catalog-active.state  (~(del by catalog-active.state) provider)
     ?.  =(200 status-code.response-header.res)  [~ state]
-    =/  body  (body-text:net full-file.res)
+    =/  whole  (whole-body 1.048.576 full-file.res)
+    ?~  whole  [~ state]
+    =/  body  u.whole
     =/  rows
       ?-  provider
         %codex   (codex-catalog:net body)
