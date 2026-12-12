@@ -379,6 +379,10 @@
         [%import @ @ ~]  `[%import (slav %p i.t.wire) i.t.t.wire]
       ==
     ?~  act  [moves this]
+    =^  moves  state
+      ?.  ?&(?=(%import -.u.act) !=(subscribed.before stack-subs.state))
+        [moves state]
+      (archive-removed-sources:sc who.u.act stack.u.act subscribed.before moves)
     =.  operating.state
       (track-agent-state our.bol now.bol u.act before observation-view:sc operating.state)
     =.  operating.state  operating.state(changed ~, failure ~)
@@ -2262,12 +2266,51 @@
   =/  [id=@tas source=context-source]  i.rows
   ?.  ?&(active.source (scope-applies:ev scope scope.source))
     $(rows t.rows)
+  =.  state  (archive-source id source)
+  $(rows t.rows)
+::
+++  archive-source
+  |=  [id=@tas source=context-source]
+  ^-  _state
   =/  before  observation-view
   =.  contexts.state
     (~(put by contexts.state) id source(active %.n, generation +(generation.source), updated-at now.bol))
   =.  outstanding-keens.state  (~(del by outstanding-keens.state) id)
   =/  tracker  (agent-tracker our.bol now.bol before observation-view operating.state)
   =.  operating.state  (one:tracker [%context our.bol %root id])
+  state
+::
+::  Publisher facts bypass the command path. A replacement can remove
+::  a card without removing its stack or any of the sibling sources.
+::
+++  archive-removed-sources
+  |=  [who=@p name=@tas before=(map [@p @tas] stack) moves=(list card)]
+  ^-  (quip card _state)
+  =/  old  (~(get by before) [who name])
+  ?~  old  [moves state]
+  =/  next  (~(get by stack-subs.state) [who name])
+  =/  rows  ~(tap by contexts.state)
+  |-
+  ?~  rows  [moves state]
+  =/  [id=@tas source=context-source]  i.rows
+  ?.  ?&(active.source (scope-applies:ev [%stack who name ~] scope.source))
+    $(rows t.rows)
+  ?>  ?=(%stack -.scope.source)
+  =/  removed
+    ?~  next  %.y
+    ?~  card.scope.source  %.n
+    ?&  (~(has by items.u.old) u.card.scope.source)
+        !(~(has by items.u.next) u.card.scope.source)
+    ==
+  ?.  removed  $(rows t.rows)
+  =/  keen  (~(get by outstanding-keens.state) id)
+  =.  state  (archive-source id source)
+  =?  moves  ?&(=(%web kind.source) =(%working status.source))
+    =/  key=entity-key  [%context our.bol %root id]
+    [(cancel-card:net (request-wire key attempt.source)) moves]
+  =?  moves  ?&(?=(^ keen) =(%pending status.source))
+    =/  wire  [%shared-fetch id (scot %ud generation.source) ~]
+    [[%pass wire %agent [who.u.keen %seer] %leave ~] moves]
   $(rows t.rows)
 ::
 ++  scope-source-count
@@ -5574,7 +5617,6 @@
   ::
       [%delete-stack * *]
     ?.  &(=(who who.del) =(name stack.del))  [~ state]
-    =.  state  (archive-context-scope [%stack who name ~])
     =.  stack-subs.state  (~(del by stack-subs.state) key)
     :_  state
     [%pass /import/(scot %p who)/[name] %agent [who %seer] %leave ~]~
