@@ -17,7 +17,16 @@ unset RWKV_ARTIFACT_OPTIONAL RWKV_REFERENCE RWKV_GOLDEN
   cd "$root/rwkv-engine"
   cargo run --quiet --locked --release --example predict -- \
     "$dist/weights.bin" tests/fixtures/revlog.json >"$dist/native-r.json"
-  RWKV_WEIGHTS=$dist/weights.bin cargo test --quiet --locked --release -- --nocapture
+  # Cargo succeeds with ignored tests. Check every test binary's summary.
+  rust=$(RWKV_WEIGHTS=$dist/weights.bin cargo test --quiet --locked --release -- --nocapture --color never) || {
+    echo "$rust"
+    exit 1
+  }
+  echo "$rust"
+  if grep -Eq '^test result: .*; [1-9][0-9]* ignored;' <<<"$rust"; then
+    echo "FAIL: a Rust test was ignored" >&2
+    exit 1
+  fi
 )
 # The skip check below reads the plain spec reporter's summary.
 out=$(cd "$root" && FORCE_COLOR=0 RWKV_ARTIFACT_DIR=$dist \
