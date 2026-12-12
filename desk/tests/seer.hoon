@@ -2617,6 +2617,26 @@
     (expect-eq !>(%.n) !>(renewing.after))
   ==
 ::
+++  test-renewal-wake-after-sign-out
+  ^-  tang
+  =/  core  ag
+  =/  soon  (add fixed-now ~m3)
+  =.  core  (do core [%import-account %claude %oauth 'a' 'r' 'first' `soon ''])
+  =.  core  (do core [%clear-account %claude])
+  =.  core  (at-time core (add fixed-now ~s10))
+  =.  core  (do core [%import-account %claude %oauth 'b' 's' 'second' `soon ''])
+  =.  core  ~(. core %*(. bol now (add fixed-now ~s30)))
+  =^  old  core  (arvo core /seer-renew-deadline/claude/1 wake)
+  =/  current  (~(got by (peek-accounts core)) %claude)
+  =.  core  ~(. core %*(. bol now (add fixed-now ~s40)))
+  =^  due  core  (arvo core /seer-renew-deadline/claude/1 wake)
+  ;:  weld
+    (expect-eq !>(~) !>((cancels old)))
+    (expect-eq !>(%.y) !>(renewing.current))
+    (expect-eq !>(~[/seer-renew/claude/1]) !>((cancels due)))
+    (expect-eq !>(%.n) !>(renewing:(~(got by (peek-accounts core)) %claude)))
+  ==
+::
 ::  A completed stream stores the answer and its reported usage.
 ::
 ++  test-codex-answer-is-stored-with-usage
