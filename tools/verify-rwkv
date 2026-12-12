@@ -12,6 +12,11 @@ dist=$root/rwkv-engine/dist
 # comparison with an alternate reference are separate commands.
 unset RWKV_ARTIFACT_OPTIONAL RWKV_REFERENCE RWKV_GOLDEN
 
+# The artifact and native builds must use the same caller-relative paths,
+# including after the native build changes directory for the toolchain pin.
+case ${CARGO_HOME:-} in ''|/*) ;; *) export CARGO_HOME=$PWD/$CARGO_HOME ;; esac
+case ${CARGO_TARGET_DIR:-} in ''|/*) ;; *) export CARGO_TARGET_DIR=$PWD/$CARGO_TARGET_DIR ;; esac
+
 "$root/tools/build-rwkv-artifact" "$dist"
 (
   cd "$root/rwkv-engine"
