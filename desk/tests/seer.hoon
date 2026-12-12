@@ -1665,80 +1665,6 @@
     (expect-eq !>(%.y) !>((~(has by review-items.committed) %card)))
   ==
 ::
-::  The provider sees c1 through c8. Card c2 has left the queue.
-::
-++  pending-card-plan
-  ^-  agent:gall
-  =/  core  (do ag [%new-stack %s1 'Stack' ~])
-  =/  names=(list @tas)  ~[%c1 %c2 %c3 %c4 %c5 %c6 %c7 %c8 %c9]
-  |-
-  ?^  names
-    %=  $
-      names  t.names
-      core   (do core [%new-item ~zod ~zod %s1 i.names 'Card' *perm-config 'front' 'back'])
-    ==
-  =.  core  (do core [%answered-item ~zod %s1 %c2 %good])
-  =.  core  (connect core %codex)
-  =/  profile  (~(got by models:(peek-ai core)) %codex-test)
-  (do core [%request-change %plan %library profile 'Delete one card and queue another' %.y])
-::
-++  finish-card-plan
-  |=  [core=agent:gall deleted=@tas]
-  ^-  agent:gall
-  =/  operation
-    |=  [kind=@t id=@tas]
-    %-  json-object
-    :~  ['kind' s+kind]
-        ['stack_id' s+'s1']
-        ['card_id' s+id]
-        ['original_title' s+'Card']
-        ['original_front' s+'front']
-        ['original_back' s+'back']
-    ==
-  =/  ops  ~[(operation 'delete-card' deleted) (operation 'queue-card' %c2)]
-  =/  text  (en:json:html (json-object ~[['summary' s+'Update cards'] ['operations' a+ops] ['citations' a+~]]))
-  =/  body  (sse-body ~[(codex-message text) (codex-completed 10 5)])
-  +:(arvo core (request-wire %change %plan 1) (finished 200 ~ body))
-::
-++  test-provider-card-plan-approval
-  ^-  tang
-  =/  core  (finish-card-plan pending-card-plan %c1)
-  =/  request  (~(got by changes:(peek-ai core)) %plan)
-  =/  before  (need (peek-stack core %s1))
-  =/  apply=action  [%apply-change %plan (fall plan.request 0x0)]
-  =/  approved  (do core apply)
-  =/  after  (need (peek-stack approved %s1))
-  ::  A grade after preview invalidates the whole plan.
-  =/  graded  (do core [%answered-item ~zod %s1 %c1 %good])
-  =/  cmd  (command-for graded apply)
-  =/  refused  (do-command graded cmd)
-  ;:  weld
-    (expect-eq !>(%ready) !>(status.request))
-    (expect-eq !>(%.y) !>((~(has by items.before) %c1)))
-    (expect-eq !>(%.n) !>((~(has by review-items.before) %c2)))
-    (expect-eq !>(%applied) !>(status:(~(got by changes:(peek-ai approved)) %plan)))
-    (expect-eq !>(%.n) !>((~(has by items.after) %c1)))
-    (expect-eq !>(%.n) !>((~(has by review-items.after) %c1)))
-    (expect-eq !>(%.y) !>((~(has by review-items.after) %c2)))
-    (expect-eq !>('stale-precondition') !>((json-text (peek-receipt refused cmd) 'reason')))
-    (expect-eq !>((peek-stack graded %s1)) !>((peek-stack refused %s1)))
-  ==
-::
-++  test-provider-card-plan-refuses-stale-and-omitted
-  ^-  tang
-  =/  core  pending-card-plan
-  ::  Restore the original text so only the frozen revision detects the edit.
-  =/  edited  (do core [%edit-item ~zod %s1 %c1 'Changed' *perm-config 'front' 'back'])
-  =.  edited  (do edited [%edit-item ~zod %s1 %c1 'Card' *perm-config 'front' 'back'])
-  =/  stale  (finish-card-plan edited %c1)
-  =/  omitted  (finish-card-plan core %c9)
-  ;:  weld
-    (expect-eq !>(%failed) !>(status:(~(got by changes:(peek-ai stale)) %plan)))
-    (expect-eq !>((peek-stack edited %s1)) !>((peek-stack stale %s1)))
-    (expect-eq !>(%failed) !>(status:(~(got by changes:(peek-ai omitted)) %plan)))
-    (expect-eq !>((peek-stack core %s1)) !>((peek-stack omitted %s1)))
-  ==
-::
 ++  test-operation-replay-and-retirement
   ^-  tang
   =/  core  ag
@@ -2733,6 +2659,80 @@
     (expect-eq !>('Local stack') !>(title.p.info.local))
     (expect-eq !>(%.y) !>((~(has by items.local) %local)))
     (expect-eq !>(%.y) !>((~(has by items.local) %remote)))
+  ==
+::
+::  The provider sees c1 through c8. Card c2 has left the queue.
+::
+++  pending-card-plan
+  ^-  agent:gall
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =/  names=(list @tas)  ~[%c1 %c2 %c3 %c4 %c5 %c6 %c7 %c8 %c9]
+  |-
+  ?^  names
+    %=  $
+      names  t.names
+      core   (do core [%new-item ~zod ~zod %s1 i.names 'Card' *perm-config 'front' 'back'])
+    ==
+  =.  core  (do core [%answered-item ~zod %s1 %c2 %good])
+  =.  core  (connect core %codex)
+  =/  profile  (~(got by models:(peek-ai core)) %codex-test)
+  (do core [%request-change %plan %library profile 'Delete one card and queue another' %.y])
+::
+++  finish-card-plan
+  |=  [core=agent:gall deleted=@tas]
+  ^-  agent:gall
+  =/  operation
+    |=  [kind=@t id=@tas]
+    %-  json-object
+    :~  ['kind' s+kind]
+        ['stack_id' s+'s1']
+        ['card_id' s+id]
+        ['original_title' s+'Card']
+        ['original_front' s+'front']
+        ['original_back' s+'back']
+    ==
+  =/  ops  ~[(operation 'delete-card' deleted) (operation 'queue-card' %c2)]
+  =/  text  (en:json:html (json-object ~[['summary' s+'Update cards'] ['operations' a+ops] ['citations' a+~]]))
+  =/  body  (sse-body ~[(codex-message text) (codex-completed 10 5)])
+  +:(arvo core (request-wire %change %plan 1) (finished 200 ~ body))
+::
+++  test-provider-card-plan-approval
+  ^-  tang
+  =/  core  (finish-card-plan pending-card-plan %c1)
+  =/  request  (~(got by changes:(peek-ai core)) %plan)
+  =/  before  (need (peek-stack core %s1))
+  =/  apply=action  [%apply-change %plan (fall plan.request 0x0)]
+  =/  approved  (do core apply)
+  =/  after  (need (peek-stack approved %s1))
+  ::  A grade after preview invalidates the whole plan.
+  =/  graded  (do core [%answered-item ~zod %s1 %c1 %good])
+  =/  cmd  (command-for graded apply)
+  =/  refused  (do-command graded cmd)
+  ;:  weld
+    (expect-eq !>(%ready) !>(status.request))
+    (expect-eq !>(%.y) !>((~(has by items.before) %c1)))
+    (expect-eq !>(%.n) !>((~(has by review-items.before) %c2)))
+    (expect-eq !>(%applied) !>(status:(~(got by changes:(peek-ai approved)) %plan)))
+    (expect-eq !>(%.n) !>((~(has by items.after) %c1)))
+    (expect-eq !>(%.n) !>((~(has by review-items.after) %c1)))
+    (expect-eq !>(%.y) !>((~(has by review-items.after) %c2)))
+    (expect-eq !>('stale-precondition') !>((json-text (peek-receipt refused cmd) 'reason')))
+    (expect-eq !>((peek-stack graded %s1)) !>((peek-stack refused %s1)))
+  ==
+::
+++  test-provider-card-plan-refuses-stale-and-omitted
+  ^-  tang
+  =/  core  pending-card-plan
+  ::  Restore the original text so only the frozen revision detects the edit.
+  =/  edited  (do core [%edit-item ~zod %s1 %c1 'Changed' *perm-config 'front' 'back'])
+  =.  edited  (do edited [%edit-item ~zod %s1 %c1 'Card' *perm-config 'front' 'back'])
+  =/  stale  (finish-card-plan edited %c1)
+  =/  omitted  (finish-card-plan core %c9)
+  ;:  weld
+    (expect-eq !>(%failed) !>(status:(~(got by changes:(peek-ai stale)) %plan)))
+    (expect-eq !>((peek-stack edited %s1)) !>((peek-stack stale %s1)))
+    (expect-eq !>(%failed) !>(status:(~(got by changes:(peek-ai omitted)) %plan)))
+    (expect-eq !>((peek-stack core %s1)) !>((peek-stack omitted %s1)))
   ==
 ::
 ++  test-unsent-change-can-be-discarded
