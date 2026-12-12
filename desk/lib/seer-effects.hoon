@@ -622,7 +622,7 @@
   ^-  json
   =/  next=(list @t)  ~['seer/get-operation-result' 'seer/agent-context']
   =?  next  ?&(=(%budget-exhausted status.receipt) =(%receipt-limit reason.receipt))
-    (weld next ~['seer/retire-operation-epoch'])
+    (weld next ~['/apps/seer/settings'])
   %-  pairs:enjs:format
   :~  ['schema_version' (numb:enjs:format 3)]
       ['idempotency_epoch' s+(scot %da epoch.receipt)]
