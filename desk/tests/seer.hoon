@@ -1394,6 +1394,26 @@
   %+  expect-eq  !>((time:enjs:format in-one-hour))
   !>((json-field (peek-rwkv core) 'now_ms'))
 ::
+++  test-review-count-is-decimal
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %sample 'Card' *perm-config 'front' 'back'])
+  =/  st  (saved core)
+  =/  parent  (~(got by stacks.st) %s1)
+  =/  sample  (~(got by items.parent) %sample)
+  =/  due=(map @tas item)
+    %-  malt
+    %+  turn  (gulf 0 999)
+    |=  n=@ud
+    =/  id  (@tas (cat 3 'c' (scot %ud n)))
+    [id sample(name id)]
+  =.  stacks.st  (~(put by stacks.st) %s1 parent(items due, review-items due))
+  =/  page  -:(show (load-state st))
+  =/  html  (trip q:(need data.page))
+  =/  tag  "data-remaining=\""
+  =/  rest  (slag (add (need (find tag html)) (lent tag)) html)
+  (expect-eq !>('1000') !>((crip (scag (need (find "\"" rest)) rest))))
+::
 ::  sm-2: box walks the fixed intervals on %good and resets on %again.
 ::
 ++  test-sm2-scheduling

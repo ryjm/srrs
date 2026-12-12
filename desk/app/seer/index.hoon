@@ -4724,7 +4724,7 @@
       review-empty
     ;section.review-session
       =data-review     ""
-      =data-remaining  "{<total>}"
+      =data-remaining  (a-co:co total)
       ;*  rwkv-loader
       ;header.session-bar
         ;h1.session-title: Review
