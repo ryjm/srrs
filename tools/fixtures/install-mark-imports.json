@@ -1,0 +1,4 @@
+{
+  "mar/umd.hoon": ["lib/cram"],
+  "mar/udon.hoon": ["lib/cram"]
+}
