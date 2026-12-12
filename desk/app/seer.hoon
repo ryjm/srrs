@@ -3097,7 +3097,12 @@
     =.  predictions.state  `[head.act artifact.act now.bol r.act]
     =<  abet  update-review:stack-emit
       %import
+    ?:  =(who.act our.bol)  (fail-action %invalid %invalid-stack)
     =/  =wire  /import/(scot %p who.act)/[stack.act]
+    ::  Gall tracks pending watches too. A cached stack alone does
+    ::  not mean a watch is still live after a refused re-watch.
+    ?:  (~(has by wex.bol) [wire who.act %seer])
+      (fail-action %blocked %action-not-applicable)
     :_  state
     [%pass wire %agent [who.act %seer] %watch /stack/[stack.act]]~
       %import-file

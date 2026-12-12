@@ -2362,6 +2362,27 @@
     (expect-eq !>(%.y) !>(?=(^ (peek-stack accepted %wire-test))))
   ==
 ::
+++  test-import-only-opens-new-foreign-watches
+  ^-  tang
+  =/  core  ag
+  =/  watch=action  [%import ~nec %s1]
+  =/  first  (run core watch)
+  =/  blocked
+    |=  acked=?
+    =/  subscriptions  (~(put by *boat:gall) [/import/~nec/s1 ~nec %seer] [acked /stack/s1])
+    =/  watching  (agent-via +.first %*(. bol wex subscriptions))
+    =/  cmd  (command-for watching watch)
+    =/  result  (run watching watch)
+    (json-text (peek-receipt +.result cmd) 'status')
+  =/  own  (command-for core [%import ~zod %s1])
+  =/  refused  (do-command core own)
+  ;:  weld
+    (expect-eq !>(~[[%pass /import/~nec/s1 %agent [~nec %seer] %watch /stack/s1]]) !>((passes -.first)))
+    (expect-eq !>('blocked') !>((blocked %.n)))
+    (expect-eq !>('blocked') !>((blocked %.y)))
+    (expect-eq !>('invalid') !>((json-text (peek-receipt refused own) 'status')))
+  ==
+::
 ::  Local transport is not human authority, including cached schema-2 tools.
 ::
 ++  test-planner-transport-cannot-grant-operator-actions
