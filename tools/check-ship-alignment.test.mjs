@@ -112,6 +112,25 @@ test("an unchanged resume must return the requested watermark", async (t) => {
   assert.equal((await checkAlignment(changed.config, cookie)).resume_status, "ok");
 });
 
+test("resumed library pages must respect the row limit and continuation contract", async (t) => {
+  const changed = { status: "ok", watermark: "new-snapshot" };
+  const row = { stack_id: "one" };
+  for (const [name, resume] of [
+    ["unchanged with rows", { stacks: [row] }],
+    ["missing collection", { ...changed, stacks: undefined }],
+    ["too many rows", { ...changed, stacks: [row, { stack_id: "two" }] }],
+    ["partial without cursor", { ...changed, stacks: [row], complete: false }],
+  ]) {
+    await t.test(name, async (t) => {
+      const ship = await localShip(t, { resume });
+      await assert.rejects(checkAlignment(ship.config, cookie), /invalid bounded response/);
+    });
+  }
+  const resume = { ...changed, stacks: [row], complete: false, next_cursor: "more" };
+  const ship = await localShip(t, { resume });
+  assert.equal((await checkAlignment(ship.config, cookie)).resume_status, "ok");
+});
+
 test("a valid active-work orientation exceeding 4 KiB is not reported as protocol drift", async (t) => {
   const orientation = JSON.parse(await readFile(
     new URL("./fixtures/active-work-orientation.json", import.meta.url), "utf8",
