@@ -4240,6 +4240,33 @@
   =/  rest  (slag (add u.at (lent tag)) html)
   =/  stop  (need (find "\"" rest))
   $(out [(crip (scag stop rest)) out], html (slag stop rest))
+::
+++  test-cancel-returns-to-stack
+  ^-  tang
+  =/  core  core:connected-question
+  =.  core  +:(web-source core %page 'https://example.com/a')
+  =/  st  (saved core)
+  =/  html
+    %-  en-xml:html
+    %:  render:index
+      ~zod  stacks.st  ~  ~  questions.st  contexts.st  evidence.st
+      models.st  ~  ~  ~  ~  [%stack ~zod %s1]  ~  ~  ~  ~  ~  ~  ~
+      operating.st  learning.st  ~  %.n
+    ==
+  =/  returns=(list ?)
+    |-
+    =/  at  (find "action=\"/apps/seer/actions/cancel-work\"" html)
+    ?~  at  ~
+    =/  rest  (slag u.at html)
+    =/  end  (need (find "</form>" rest))
+    =/  form  (scag end rest)
+    :-  ?&  ?=(^ (find "name=\"owner\" value=\"~zod\"" form))
+            ?=(^ (find "name=\"stack\" value=\"s1\"" form))
+            ?=(~ (find "name=\"return\" value=\"inbox\"" form))
+        ==
+    $(html (slag end rest))
+  (expect-eq !>(~[%.y %.y]) !>(returns))
+::
 ::  +post-answer: POST a grade form for .rev as operation .op to .url,
 ::  citing .revision as head-revision if there is one; the response,
 ::  every card, and the next core, back under +bol as +show's is
