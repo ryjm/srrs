@@ -1841,6 +1841,18 @@
     (expect-eq !>(%.y) !>((gth incarnation.recreated incarnation.first)))
   ==
 ::
+++  test-delete-missing-card
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =/  missing  (command-for core [%delete-item %s1 %absent])
+  =/  result  (do-command core missing)
+  =/  receipt  (peek-receipt result missing)
+  ;:  weld
+    (expect-eq !>('blocked') !>((json-text receipt 'status')))
+    (expect-eq !>('missing-card') !>((json-text receipt 'reason')))
+    (expect-eq !>((peek-stack core %s1)) !>((peek-stack result %s1)))
+  ==
+::
 ++  test-versioned-command-boundary
   ^-  tang
   =/  act=action  [%new-stack %wire-test 'Wire test' ~]

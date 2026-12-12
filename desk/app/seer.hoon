@@ -2839,12 +2839,16 @@
     =<  abet
     (~(delete-stack stack-emit stack-to-delete) who.act)
       %delete-item
+    =/  parent  (~(get by stacks) stak.act)
+    ?~  parent  (fail-action %blocked %missing-stack)
+    ?.  (~(has by items.u.parent) item.act)
+      (fail-action %blocked %missing-card)
     =.  provenance.state
       (~(del by provenance.state) [stak.act item.act])
     =.  state  (archive-context-scope [%stack our.bol stak.act `item.act])
     =<  abet
     %.  item.act
-    ~(delete-item stack-emit (~(got by stacks) stak.act))
+    ~(delete-item stack-emit u.parent)
       %edit-stack
     =/  =stack  (~(got by stacks) name.act)
     ?>  ?=(%.y -.info.stack)
