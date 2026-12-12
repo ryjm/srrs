@@ -2902,6 +2902,22 @@
     (expect-eq !>(%.n) !>((~(has by models:(peek-ai core)) %codex-gpt-5-mini)))
   ==
 ::
+++  test-fetch-octet-limit
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =^  ignored  core  (web-source core %page 'https://example.com/page')
+  =/  finish
+    |=  [code=@ud headers=header-list:http]
+    ::  The stream ends in zero bytes, which the atom alone cannot count.
+    =/  res=sign-arvo  [%iris %http-response %finished [code headers] `['text/plain' 131.073 'Text']]
+    =^  cards  core  (arvo core (request-wire %context %page 1) res)
+    =/  page  (~(got by contexts:(peek-ai core)) %page)
+    [status.page error.page (lent (requests cards))]
+  ;:  weld
+    (expect-eq !>([%failed 'output-limit' 0]) !>((finish 200 ~)))
+    (expect-eq !>([%failed 'output-limit' 0]) !>((finish 302 ~[['Location' '/other']])))
+  ==
+::
 ::  Web sources are fetched by the ship under its destination policy;
 ::  redirects are re-issued by the agent and html is reduced to text.
 ::
