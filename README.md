@@ -516,8 +516,10 @@ with the evidence packet before dispatch. Alternatively, a planner can submit
 a complete `seer/propose-change` without any provider invocation.
 Subscribed remote stacks are read-only and appear in the packet as
 `remote-read-only` omissions; the stack, card, and byte caps produce explicit
-`stack-limit`, `card-limit`, and `byte-limit` omissions. Partial observation
-is not proof that no relevant card exists.
+`stack-limit`, `card-limit`, and `byte-limit` omissions. The packet lists up
+to 4,096 bytes of individual omissions. Additional omissions are grouped by
+reason with `ref: null` and a `count` of unlisted references. Partial
+observation is not proof that no relevant card exists.
 
 Plans are limited to 64 operations, 131,072 operation-text bytes, and 256
 affected entities. A `create-card` operation without a `card_id` receives one
