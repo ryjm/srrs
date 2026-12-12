@@ -6347,7 +6347,7 @@
       :~  [%name "question"]
           [%required ""]
           [%placeholder "Enter a question or edit instruction."]
-          [%id (weld "ask-" (tas-tape item-name))]
+          [%id "ask-{(scow %p owner)}|{(tas-tape stack-name)}|{(tas-tape item-name)}"]
           [%hx-preserve "true"]
       ==
     ;div

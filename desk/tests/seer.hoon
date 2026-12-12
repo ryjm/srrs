@@ -3093,6 +3093,31 @@
   ^-  [simple-payload:http agent:gall]
   =/  sent  (send core owner %'GET' '/apps/seer/review' ~ ~)
   [-.sent (agent-via +.sent bol)]
+::
+::  HTMX preserves a draft by textarea ID. It may follow a refresh,
+::  but not another stack's card with the same local name.
+::
+++  test-question-draft-identity
+  ^-  tang
+  =/  core  (connect ag %codex)
+  =/  make
+    |=  name=@tas
+    =/  parent  (do core [%new-stack name 'Stack' ~])
+    (do parent [%new-item ~zod ~zod name %c1 'Card' *perm-config 'front' 'back'])
+  =/  draft-id
+    |=  agent=agent:gall
+    =/  page  -:(show agent)
+    =/  html  (trip q:(need data.page))
+    =/  tag  "id=\"ask-"
+    =/  rest  (slag (add (need (find tag html)) (lent tag)) html)
+    (crip (scag (need (find "\"" rest)) rest))
+  =/  first  (make %s1)
+  =/  refreshed  (do first [%edit-stack %s1 'Renamed'])
+  =/  id  (draft-id first)
+  ;:  weld
+    (expect-eq !>(id) !>((draft-id refreshed)))
+    (expect-eq !>(%.n) !>(=(id (draft-id (make %s2)))))
+  ==
 ::  +stacks-json: /seer/stacks.json as the owner's client reads it
 ::
 ++  stacks-json
