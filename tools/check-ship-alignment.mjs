@@ -169,6 +169,10 @@ export async function readBoundedPage(config, cookie, tool, scope = {}) {
     || page.limits?.limit !== query.limit || page.limits?.max_bytes !== query.max_bytes
     || !(page.next_cursor === null || (typeof page.next_cursor === "string" && page.next_cursor))
     || (page.complete && page.next_cursor !== null)
+    || (page.status === "ok" && !page.complete && page.next_cursor === null)
+    || (tool === "seer/state-context" && query.stack_id == null
+      && (page.status === "ok" || page.status === "unchanged")
+      && (!Array.isArray(page.stacks) || page.stacks.length > (page.status === "unchanged" ? 0 : query.limit)))
     || (page.status === "unchanged"
       && (page.watermark !== query.since || !page.complete || page.omissions.length))
     || bytes(page) > query.max_bytes) {
@@ -185,7 +189,7 @@ export async function checkAlignment(config, cookie) {
     config, cookie, "seer/agent-context", { ...bounds, max_bytes: 32_768 },
   ));
   const library = await readBoundedPage(config, cookie, "seer/state-context", bounds);
-  if (library.status !== "ok" || !Array.isArray(library.stacks)) {
+  if (library.status !== "ok") {
     throw new Error("bounded library metadata unavailable");
   }
   const resumed = await readBoundedPage(config, cookie, "seer/state-context", {
