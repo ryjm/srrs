@@ -1,5 +1,6 @@
 /-  *seer
 /+  *test, effects=seer-effects, codec=seer-json
+/=  info-mark  /mar/seer/info
 |%
 ++  fixed-now  ~2026.9.2
 ++  stack-key  ^-  entity-key  [%stack ~zod %root %s1]
@@ -21,6 +22,18 @@
   =/  ops  ~[new-stack new-card]
   =/  fences  (capture-preconditions:effects ~zod ~ ops)
   candidate:(validate-plan:effects ~zod fixed-now ~ ~ ops fences)
+++  test-stack-info-edit-permissions
+  ^-  tang
+  =/  check
+    |=  permission=edit-config
+    =/  info=stack-info  [~zod 'Stack' %s1 permission fixed-now fixed-now]
+    =/  mark  info-mark(stak info)
+    (expect-eq !>(`info) !>((mole |.((txt:grab:mark txt:grow:mark)))))
+  ;:  weld
+    (check %none)
+    (check %item)
+    (check %all)
+  ==
 ++  json-field
   |=  [value=json key=@t]
   ^-  json
