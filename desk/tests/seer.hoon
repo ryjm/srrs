@@ -2947,6 +2947,20 @@
     (expect-eq !>(%.y) !>(?=(^ (peek-stack core %other))))
   ==
 ::
+++  test-scoped-context-status-after-archive
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'One' ~])
+  =/  scope=context-scope  [%stack ~zod %s1 ~]
+  =.  core  (do core [%add-context-source %note scope %note 'Note' '' 'Text'])
+  =.  core  (do core [%remove-context-source %note])
+  =/  query  %*(. read-query kind %context, context `scope)
+  =/  archived  (peek-read core query(status `%archived))
+  =/  ready  (peek-read core query(status `%ready))
+  ;:  weld
+    (expect-eq !>(1) !>((lent (json-rows archived 'contexts'))))
+    (expect-eq !>(0) !>((lent (json-rows ready 'contexts'))))
+  ==
+::
 ::  Normal deletion archives eagerly; inject only the missing-parent fixture.
 ::
 ++  test-orphan-sweep-is-exact-and-idempotent

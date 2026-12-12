@@ -68,7 +68,7 @@
         |=  key=entity-key
         =/  source  (~(get by contexts.data.view) id.key)
         ?~  source  %.n
-        =(u.status.query status.u.source)
+        =(u.status.query ?:(active.u.source status.u.source %archived))
       index(keys (silt selected), total (lent selected))
     ?.  =(%orientation kind.query)  index
     %-  fall
