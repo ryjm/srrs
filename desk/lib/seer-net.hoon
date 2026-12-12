@@ -88,8 +88,8 @@
     ~
   `[u.secure (lower (crip host)) port (crip ?~(path "/" path))]
 ::
-::  +resolve-redirect: an absolute location is checked again; a root
-::  relative location inherits the origin. anything else is rejected.
+::  +resolve-redirect: // inherits the scheme, / the whole origin.
+::  +take-fetch checks the destination after resolution.
 ::
 ++  resolve-redirect
   |=  [base=@t location=@t]
@@ -101,6 +101,8 @@
   ?.  =('/' (snag 0 text))  ~
   =/  parsed  (parse-target base)
   ?~  parsed  ~
+  ?:  =("//" (scag 2 text))
+    `(cat 3 ?:(secure.u.parsed 'https:' 'http:') location)
   =/  origin=tape
     ;:  weld
       ?:(secure.u.parsed "https://" "http://")
