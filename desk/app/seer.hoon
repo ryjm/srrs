@@ -165,11 +165,16 @@
   |=  [bol=bowl:gall eyre-id=@ta]
   ^-  ?
   ?:  =(our.bol src.bol)  =(/eyre sap.bol)
-  %+  lien  ~(tap by sup.bol)
-  |=  [=duct =ship =path]
-  ?&  =(src.bol ship)
-      =(/http-response/[eyre-id] path)
-      ?=([[%eyre *] *] duct)
+  ::  A channel subscription also comes from Eyre. Only the response
+  ::  wire may watch this path, even while that wire is already present.
+  =/  matches=(list [=duct =ship =path])
+    %+  skim  ~(tap by sup.bol)
+    |=  [=duct =ship =path]
+    ?&(=(src.bol ship) =(/http-response/[eyre-id] path))
+  ?~  matches  %.n
+  ?&  ?=(~ t.matches)
+      ?=(^ duct.i.matches)
+      =(i.duct.i.matches /eyre/watch-response/[eyre-id])
   ==
 +$  card  card:agent:gall
 ::

@@ -757,6 +757,15 @@
   =/  cli=bowl:gall       %*(. (eyre-bowl ~zod 'blob') sap /gall/seer-cli)
   =/  unwatched=bowl:gall  %*(. bol src guest-id, sap ~)
   =/  elsewhere=bowl:gall  (eyre-bowl guest-id 'other')
+  =/  channel=bowl:gall
+    %*  .  (eyre-bowl guest-id 'blob')
+      sup  (~(put by *bitt:gall) ~[/eyre/channel/subscription/session/1] guest-id /http-response/blob)
+    ==
+  =/  mismatch=bowl:gall
+    %*  .  (eyre-bowl guest-id 'blob')
+      sup  (~(put by *bitt:gall) ~[/eyre/watch-response/other] guest-id /http-response/blob)
+    ==
+  =/  mixed  channel(sup (~(put by sup.channel) ~[/eyre/watch-response/blob] guest-id /http-response/blob))
   ;:  weld
     (expect-eq !>(201) !>((status stored)))
     (expect-success (poke (eyre-bowl ~zod 'blob')))
@@ -775,6 +784,9 @@
     (expect-fail (watch remote))
     (expect-fail (watch unwatched))
     (expect-fail (watch elsewhere))
+    (expect-fail (watch channel))
+    (expect-fail (watch mismatch))
+    (expect-fail (watch mixed))
   ==
 ::
 ::  /seer-primary carries every library delta and /seertile the due
