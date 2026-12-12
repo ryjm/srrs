@@ -2204,7 +2204,7 @@
 ::  back to a listing when those bodies pass the context cap.
 ::
 ++  read-clay-context
-  |=  raw=@t
+  |=  [raw=@t purpose=?(%attach %share)]
   ^-  acquired-context
   =/  parsed  (parse-clay-locator raw)
   ?~  parsed  !!
@@ -2220,6 +2220,9 @@
   =/  origin=(unit @t)  ?:(=(0 rev) ~ `(scot %ud rev))
   ?^  fil.archive
     [(clay-file-text pax) %full origin]
+  ::  A small directory can also have full coverage. Only a file
+  ::  belongs on the shared-file watch, even after registration.
+  ?:  =(%share purpose)  !!
   =/  base=path
     [(scot %p who.u.parsed) dek.u.parsed (scot %da now.bol) ~]
   =/  found=(list path)
@@ -3524,7 +3527,7 @@
     =/  foreign  (foreign-clay-locator kind.act locator.act)
     ?~  foreign
       =/  loaded=(each acquired-context tang)
-        (mule |.((read-clay-context locator.act)))
+        (mule |.((read-clay-context locator.act %attach)))
       ?:  ?=(%| -.loaded)
         =.  contexts.state  (~(put by contexts.state) id.act source(status %failed, error 'clay-unavailable'))
         (fail-action %blocked %clay-unavailable)
@@ -3624,7 +3627,7 @@
     =/  parsed  (parse-clay-locator locator.source)
     ?~  parsed  [~ state]
     =/  loaded=(each acquired-context tang)
-      (mule |.((read-clay-context locator.source)))
+      (mule |.((read-clay-context locator.source %attach)))
     ?:  ?=(%| -.loaded)  [~ state]
     =.  context-revs.state
       (~(put by context-revs.state) id.act (clay-desk-rev dek.u.parsed))
@@ -3661,9 +3664,8 @@
       :-  "/{(trip (scot %p our.bol))}/{(trip dek)}"
       (turn rest |=(k=@ta "/{(trip k)}"))
     =/  loaded=(each acquired-context tang)
-      (mule |.((read-clay-context (crip loc))))
+      (mule |.((read-clay-context (crip loc) %share)))
     ?:  ?=(%| -.loaded)  [~ state]
-    ?.  =(%full coverage.p.loaded)  [~ state]
     =/  content=@t  content.p.loaded
     ?:  ?|  =(0 (met 3 content))
             (gth (met 3 content) 131.072)
@@ -5535,9 +5537,8 @@
     :-  "/{(trip (scot %p our.bol))}"
     (turn pax |=(k=@ta "/{(trip k)}"))
   =/  loaded=(each acquired-context tang)
-    (mule |.((read-clay-context (crip loc))))
+    (mule |.((read-clay-context (crip loc) %share)))
   ?:  ?=(%| -.loaded)  ~|(%shared-file-unreadable !!)
-  ?.  =(%full coverage.p.loaded)  ~|(%shared-file-content-required !!)
   ?:  (gth (met 3 content.p.loaded) 131.072)
     ~|(%shared-file-too-large !!)
   :_  state
