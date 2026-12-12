@@ -122,6 +122,24 @@ test("refuses to start without a cookie or a complete artifact, and stops on a r
   }
 });
 
+test("uploads the original manifest when its named digests use uppercase hex", async () => {
+  const dir = artifactDir();
+  const manifest = JSON.parse(content("manifest.json"));
+  manifest.engine.sha256 = manifest.engine.sha256.toUpperCase();
+  manifest.weights.sha256 = manifest.weights.sha256.toUpperCase();
+  const body = JSON.stringify(manifest);
+  try {
+    writeFileSync(join(dir, "manifest.json"), body);
+    await withStore(async (ship, stored) => {
+      const out = await upload([ship, dir], { SEER_COOKIE: cookie });
+      assert.equal(out.code, 0, out.stderr);
+      assert.equal(stored.get(sha256(body)).body, body);
+    });
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
 test("refuses malformed manifests and swapped file hashes before any PUT", async () => {
   const dir = artifactDir();
   const original = content("manifest.json");

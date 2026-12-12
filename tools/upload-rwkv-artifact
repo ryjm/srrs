@@ -86,7 +86,8 @@ try {
   process.exit(1);
 }
 for (const [field, file, hash] of [["engine", "engine.wasm", engine], ["weights", "weights.bin", weights]]) {
-  if (manifest?.[field]?.sha256 !== hash) {
+  const digest = manifest?.[field]?.sha256;
+  if (typeof digest !== "string" || digest.toLowerCase() !== hash) {
     console.error(`${dir}/manifest.json does not name this ${file}: upload one completed build`);
     process.exit(1);
   }
