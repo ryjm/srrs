@@ -5567,7 +5567,12 @@
   ?.  (~(has by stack-subs.state) key)  [~ state]
   ?+  del  [~ state]
       [%update-stack * *]
-    ?.  &(=(who who.del) =(name name.data.del))  [~ state]
+    ?.  ?&  =(who who.del)
+            =(name name.data.del)
+            ?=(%.y -.info.data.del)
+            =(who owner.p.info.data.del)
+        ==
+      [~ state]
     =.  stack-subs.state
       (~(put by stack-subs.state) key data.del)
     [~ state]
