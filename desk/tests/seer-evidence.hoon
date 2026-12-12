@@ -60,6 +60,14 @@
   =/  sources  (~(put by *(map @tas context-source)) %note source.first)
   =/  built  (build-packet:ev ~zod fixed-now request sources store.first)
   =/  original  (packet-projection:ev packet.built sources store.built 32.768)
+  =/  advanced  source.first(active %.n, generation +(generation.source.first))
+  =/  archived-only
+    (packet-projection:ev packet.built (~(put by sources) %note advanced) store.built 32.768)
+  =/  freshness
+    |=  view=json
+    =/  rows  (field view 'freshness')
+    ?>  ?=(%a -.rows)
+    (field (snag 0 p.rows) 'status')
   =/  refreshed
     (publish-snapshot:ev ~zod fixed-now source.first 'aéz' %full 'local note' ~ %note store.built)
   =/  archived  source.refreshed(active %.n, label 'Renamed locator')
@@ -78,6 +86,9 @@
     (expect-eq !>(4) !>(stored-bytes.store.refreshed))
     (expect-eq !>(2) !>(snapshot-count.store.refreshed))
     (expect-eq !>(2) !>((~(got by blob-refs.store.refreshed) blob.old)))
+    (expect-eq !>(s+'current') !>((freshness original)))
+    (expect-eq !>(s+'stale') !>((freshness archived-only)))
+    (expect-eq !>((field original 'canonical_prompt')) !>((field archived-only 'canonical_prompt')))
     (expect-eq !>((field original 'canonical_prompt')) !>((field historical 'canonical_prompt')))
     (expect-eq !>(~) !>((packet-egress-error:ev packet.built sources store.refreshed)))
     (expect-eq !>(`%egress-denied) !>((packet-egress-error:ev packet.built revoked store.refreshed)))
@@ -85,6 +96,24 @@
     (expect-eq !>(~) !>((field unavailable 'canonical_prompt')))
     (expect-eq !>(`%purged) !>((validate-citations:ev packet.built ~[[old-id 1 3 'é']] purged)))
   ==
+++  test-omitted-snapshot-egress
+  ^-  tang
+  =/  first  published
+  =/  sources  (~(put by *(map @tas context-source)) %note source.first)
+  ::  One byte cannot fit the first character of the selected range, é.
+  =/  req  %*(. request selections ~[[%note 1 ~ %.y %.n]], excerpt-bytes 1)
+  =/  built  (build-packet:ev ~zod fixed-now req sources store.first)
+  =/  excluded
+    (build-packet:ev ~zod fixed-now req(selections ~[[%note 1 ~ %.n %.n]]) sources store.first)
+  =/  revoked  (~(put by sources) %note source.first(egress ~))
+  =/  entry  (snag 0 entries.packet.built)
+  ;:  weld
+    (expect-eq !>([snapshot.source.first 1 1 `%budget-omitted]) !>([snapshot start end reason]:entry))
+    (expect-eq !>(~) !>((packet-egress-error:ev packet.built sources store.built)))
+    (expect-eq !>(`%egress-denied) !>((packet-egress-error:ev packet.built revoked store.built)))
+    (expect-eq !>(~) !>((packet-egress-error:ev packet.excluded revoked store.excluded)))
+  ==
+::
 ::  Byte limits must not split a multibyte character. Optional prefix
 ::  selection is explicit; exactly the same mandatory range must block.
 ++  test-utf8-selection-and-exact-citations
@@ -111,6 +140,21 @@
     (expect-eq !>(`%unselected-citation) !>((validate-citations:ev packet.limited ~[[id 1 3 'é']] store.limited)))
     (expect-eq !>(`%unselected-citation) !>((validate-citations:ev packet.full ~[[0x0 0 1 'a']] store.full)))
   ==
+++  test-citation-byte-length
+  ^-  tang
+  =/  first  (publish-snapshot:ev ~zod fixed-now source 'a\00b' %full '' ~ %note *evidence-state)
+  =/  id  (need snapshot.source.first)
+  =/  sources  (~(put by *(map @tas context-source)) %note source.first)
+  =/  built  (build-packet:ev ~zod fixed-now request sources store.first)
+  =/  wide=evidence-citation  [id 0 2 'a']
+  =/  fixed  (anchor-citations:ev ~[wide] store.built)
+  ;:  weld
+    (expect-eq !>(`%citation-mismatch) !>((validate-citations:ev packet.built ~[wide] store.built)))
+    (expect-eq !>(`%citation-mismatch) !>((validate-citations:ev packet.built ~[[id 1 2 '']] store.built)))
+    (expect-eq !>(~[[id 0 1 'a']]) !>(fixed))
+    (expect-eq !>(~) !>((validate-citations:ev packet.built fixed store.built)))
+  ==
+::
 ::  A model's byte offsets are advisory: a citation is moved to the quoted
 ::  bytes nearest its claimed start, a quote the body lacks is left alone
 ::  for validation to reject, and a correct citation is untouched.
@@ -130,6 +174,21 @@
     (expect-eq !>([id 0 1 'q']) !>((snag 3 anchored)))
     (expect-eq !>([twice 4 7 'abc']) !>((snag 4 anchored)))
     (expect-eq !>([twice 0 3 'abc']) !>((snag 5 anchored)))
+  ==
+++  test-complete-snapshot-fits
+  ^-  tang
+  =/  locator  (crip (reap 1.024 'x'))
+  =/  saved  (publish-snapshot:ev ~zod fixed-now source 'é' %full locator ~ %note *evidence-state)
+  =/  id  (need snapshot.source.saved)
+  =/  roomy  (snapshot-projection:ev id 0 2 8.192 store.saved)
+  =/  limit  (met 3 (en:json:html roomy))
+  =/  exact  (snapshot-projection:ev id 0 2 limit store.saved)
+  =/  short  (snapshot-projection:ev id 0 2 (dec limit) store.saved)
+  ;:  weld
+    (expect-eq !>([%s 'ok']) !>((field exact 'status')))
+    (expect-eq !>([%s 'é']) !>((field exact 'text')))
+    (expect-eq !>(limit) !>((met 3 (en:json:html exact))))
+    (expect-eq !>([%s 'budget-exhausted']) !>((field short 'status')))
   ==
 ::  Failed admission must preserve every old snapshot and body reference.
 ++  test-snapshot-admission-and-bounded-expansion

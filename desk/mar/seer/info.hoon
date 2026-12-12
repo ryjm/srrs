@@ -50,7 +50,7 @@
       ;~  pfix
         (jest 'allow-edit: ')
         %+  cook  edit-config:seer
-        ;~(pose (jest %post) (jest %comment) (jest %all) (jest %none))
+        ;~(pose (jest %item) (jest %all) (jest %none))
       ==
     ::
       %+  rash  date-created.txs

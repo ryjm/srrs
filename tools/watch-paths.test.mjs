@@ -18,9 +18,6 @@ const POLICY = {
   "[%shared-context ~]": "public",
   "[%shared-context %file @ *]": "public",
 };
-// owner paths that still take any watcher on this branch; the guard is in
-// srrs-r1/seer-primary-owner-only. Drop them from here once it is merged.
-const UNGUARDED = new Set(["[%seertile *]", "[%seer-primary *]"]);
 
 // the cases of +on-watch's `?+  path`: [pattern, handler text]
 function watchCases(source) {
@@ -62,7 +59,7 @@ test("a watch path that is not public refuses other watchers", () => {
   for (const [pattern, handler] of watchCases(app)) {
     const policy = POLICY[pattern];
     // a path with no policy fails the test above
-    if (!policy || policy === "public" || UNGUARDED.has(pattern)) continue;
+    if (!policy || policy === "public") continue;
     const guard = policy === "owner" ? /\?>\s*\(\s*=\(our\.bol src\.bol\)/ : /\?>\s*\(\s*\(from-eyre /;
     assert.match(handler, guard, `${pattern} (${policy}) has no guard: ${handler}`);
   }
