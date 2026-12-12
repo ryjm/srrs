@@ -5279,6 +5279,8 @@
       %cancel
     (system-command [%fail-renewal provider serial %renewal-failed %.n])
       %finished
+    ?:  (gte now.bol deadline.u.active.renewal.u.slot)
+      (system-command [%fail-renewal provider serial %renewal-timeout %.n])
     =/  status  status-code.response-header.res
     ?.  =(200 status)
       =/  terminal  ?|(=(400 status) =(401 status) =(403 status))
@@ -5352,6 +5354,7 @@
     [~ state(catalog-active (~(del by catalog-active.state) provider))]
       %finished
     =.  catalog-active.state  (~(del by catalog-active.state) provider)
+    ?:  (gte now.bol deadline.u.active)  [~ state]
     ?.  =(200 status-code.response-header.res)  [~ state]
     =/  whole  (whole-body 1.048.576 full-file.res)
     ?~  whole  [~ state]

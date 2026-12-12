@@ -2589,9 +2589,16 @@
         ['refresh_token' s+'new-refresh']
         ['expires_in' (numb:enjs:format 3.600)]
     ==
+  =/  expired  (when core (need (wait-on imported /seer-renew-deadline/claude/1)))
+  =^  late-renewal  expired  (arvo expired /seer-renew/claude/1 (finished 200 ~ token-body))
+  =/  timed-out  (~(got by (peek-accounts expired)) %claude)
   =^  rotated  core  (arvo core /seer-renew/claude/1 (finished 200 ~ token-body))
   =/  account  (~(got by (peek-accounts core)) %claude)
   =/  catalog  (need (request-on rotated /seer-catalog/claude/1))
+  =/  delayed  (when core (need (wait-on rotated /seer-catalog-deadline/claude/1)))
+  =^  late-catalog  delayed
+    (arvo delayed /seer-catalog/claude/1 (finished 200 ~ (catalog-body 'claude-test' 'Claude Test')))
+  =^  wake-cards  delayed  (arvo delayed /seer-catalog-deadline/claude/1 wake)
   =.  core  +:(arvo core /seer-catalog/claude/1 (finished 200 ~ (catalog-body 'claude-test' 'Claude Test')))
   =/  profile  (~(got by models:(peek-ai core)) %claude-claude-test)
   =^  asked  core  (run core [%ask-card %q1 ~zod %s1 %c1 %ask profile 'Explain' ~ 65.536 32.768])
@@ -2607,6 +2614,11 @@
     (expect-eq !>(`'refresh_token') !>((get-string:net grant 'grant_type')))
     (expect-eq !>(`'old-refresh') !>((get-string:net grant 'refresh_token')))
     (expect-eq !>(`(add fixed-now ~s30)) !>((wait-on imported /seer-renew-deadline/claude/1)))
+    (expect-eq !>(expires.waiting-account) !>(expires.timed-out))
+    (expect-eq !>('renewal-timeout') !>(renewal-error.timed-out))
+    (expect-eq !>(0) !>((lent (requests late-renewal))))
+    (expect-eq !>(%.n) !>((~(has by models:(peek-ai delayed)) %claude-claude-test)))
+    (expect-eq !>(~) !>((cancels :(weld late-renewal late-catalog wake-cards))))
     (expect-eq !>(%.n) !>(renewing.account))
     (expect-eq !>(`in-one-hour) !>(expires.account))
     (expect-eq !>(`'Bearer new-access') !>((header:net header-list.catalog 'authorization')))
