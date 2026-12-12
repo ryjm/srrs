@@ -3226,6 +3226,12 @@
   =/  reused  (~(got by questions:(peek-ai core)) %q2)
   =/  reused-work  (need (peek-work core %question %root %q2))
   =.  core  (do core [%edit-item ~zod %s1 %c1 'Card' *perm-config 'changed front' 'back'])
+  =/  lookup
+    |=  front=@t
+    =/  query  [[%stack ~zod %s1 `%c1] 'Explain' %codex 5 32.768 ['Card' front 'back'] ~]
+    =/  res  (on-peek:core /x/learning/[(scot %uv (jam query))])
+    ?>  ?=([~ ~ *] res)
+    (json-rows (need ((soft json) q.q.u.u.res)) 'artifacts')
   =^  fresh-cards  core  (run core [%ask-card %q3 ~zod %s1 %c1 %ask profile 'Explain' ~ 65.536 32.768])
   =/  fresh  (~(got by questions:(peek-ai core)) %q3)
   ;:  weld
@@ -3235,6 +3241,9 @@
     (expect-eq !>('Qualified explanation') !>(response.reused))
     (expect-eq !>(0) !>(attempt.reused-work))
     (expect-eq !>(~) !>((requests reused-cards)))
+    (expect-eq !>(1) !>((lent (lookup 'front'))))
+    (expect-eq !>(~) !>((lookup 'changed front')))
+    (expect-eq !>(~) !>((lookup 'Qualified explanation')))
     (expect-eq !>(%working) !>(status.fresh))
     (expect-eq !>(1) !>(attempt.fresh))
     (expect-eq !>(%.y) !>(?=(^ (request-on fresh-cards (request-wire %question %q3 1)))))
