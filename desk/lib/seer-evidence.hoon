@@ -636,14 +636,16 @@
   |-
   ?~  entries  ~
   =/  entry  i.entries
-  ?.  (included entry)  $(entries t.entries)
+  ::  Even an omitted excerpt can send the snapshot's label and locator.
+  ?~  snapshot.entry  $(entries t.entries)
   =/  source  (~(get by sources) source.entry)
   ?~  source  `%missing
   ?.  (scope-applies scope.u.source scope.request.packet)  `%out-of-scope
   ?.  (~(has in egress.u.source) provider.profile.request.packet)
     `%egress-denied
   ?.  =(policy-revision.entry policy-revision.u.source)  `%policy-changed
-  =/  snapshot  (~(get by snapshots.store) (need snapshot.entry))
+  ?.  (included entry)  $(entries t.entries)
+  =/  snapshot  (~(get by snapshots.store) u.snapshot.entry)
   ?~  snapshot  `%purged
   ?.  ?&  =(source.entry source.u.snapshot)
           =(scope.u.source scope.u.snapshot)
