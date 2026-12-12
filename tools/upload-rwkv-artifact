@@ -75,6 +75,7 @@ snap=$(mktemp -d "${TMPDIR:-/tmp}/rwkv-upload.XXXXXX")
 trap 'rm -rf "$snap"' EXIT
 for entry in "${files[@]}"; do
   cp "$dir/${entry%%|*}" "$snap/${entry%%|*}"
+  [ -s "$snap/${entry%%|*}" ] || { echo "empty $dir/${entry%%|*}: rebuild the artifact" >&2; exit 1; }
 done
 # Read the same named fields as the loader. A digest elsewhere in the
 # document does not identify the file the loader will fetch.

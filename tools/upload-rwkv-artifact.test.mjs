@@ -122,6 +122,19 @@ test("refuses to start without a cookie or a complete artifact, and stops on a r
   }
 });
 
+test("an empty notice or source archive stops the upload before the first PUT", async (t) => {
+  for (const name of ["NOTICE", "rwkv-engine-source.tar"]) {
+    const dir = artifactDir();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    writeFileSync(join(dir, name), "");
+    await withStore(async (ship, stored, requests) => {
+      const out = await upload([ship, dir], { SEER_COOKIE: cookie });
+      assert.equal(out.code, 1, name);
+      assert.deepEqual(requests, []);
+    });
+  }
+});
+
 test("uploads the original manifest when its named digests use uppercase hex", async () => {
   const dir = artifactDir();
   const manifest = JSON.parse(content("manifest.json"));
