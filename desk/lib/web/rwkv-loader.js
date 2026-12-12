@@ -259,16 +259,18 @@
   // deps: run's deps plus refresh().
   function scheduler(deps) {
     var busy = null;
-    var next = null;
+    var latest = null;
+    var rerun = false;
     var kept = {};
-    async function loop(view) {
+    async function loop() {
       var accepted = false;
-      for (;;) {
+      do {
+        rerun = false;
+        quietUntil = clock() + QUIET_MS;
         if (await run(deps, kept)) accepted = true;
-        if (!next) break;
-        view = next;
-        next = null;
-      }
+      } while (rerun);
+      var view = latest;
+      latest = null;
       busy = null;
       if (accepted && view.isConnected) deps.refresh();
     }
@@ -287,13 +289,16 @@
         view.getAttribute("data-remaining") === "0";
       var poll = empty && polling;
       polling = empty;
+      var quiet = poll && clock() < quietUntil;
       if (busy) {
-        next = view;
+        // A quiet poll still replaces the view that needs the refresh.
+        latest = view;
+        if (!quiet) rerun = true;
         return busy;
       }
-      if (poll && clock() < quietUntil) return Promise.resolve();
-      quietUntil = clock() + QUIET_MS;
-      busy = loop(view);
+      if (quiet) return Promise.resolve();
+      latest = view;
+      busy = loop();
       return busy;
     };
   }
