@@ -889,7 +889,11 @@
   =/  updates  (facts edits /stack/shared)
   =/  expected  (need (peek-stack (do stack-feed-peer edit) %shared))
   =/  shared  expected(review-items ~)
-  =.  core  +:(on-agent:core wire [%fact %seer-primary-delta !>((snag 0 updates))])
+  =/  fact  [%fact %seer-primary-delta !>((snag 0 updates))]
+  =^  changed  core  (on-agent:core wire fact)
+  =^  repeated  core  (on-agent:core wire fact)
+  =/  deletion=primary-delta  [%delete-stack ~nec %shared]
+  =/  removed  -:(on-agent:core wire [%fact %seer-primary-delta !>(deletion)])
   =/  copied  (need (peek-stack (do core [%copy-stack ~nec %shared %.y]) %shared))
   ;:  weld
     (expect-eq !>(%.y) !>((lien moves |=(c=card:agent:gall =(c watch)))))
@@ -898,6 +902,11 @@
     %+  expect-eq  !>(%.y)
     !>((lien (facts answer /seer-primary) |=(d=primary-delta =(d [%update-stack ~nec graded]))))
     (expect-eq !>(~[[%update-stack ~nec shared]]) !>(updates))
+    (expect-eq !>(updates) !>((facts changed /seer-primary)))
+    (expect-eq !>(~) !>((facts repeated /seer-primary)))
+    (expect-eq !>(~[deletion]) !>((facts removed /seer-primary)))
+    (expect-eq !>(~) !>((facts changed /stack/shared)))
+    (expect-eq !>(~) !>((facts removed /stack/shared)))
     (expect-eq !>(shared) !>((followed core)))
     (expect-eq !>('Edited') !>(title.content:(~(got by items.copied) %c1)))
   ==
