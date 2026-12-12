@@ -2930,9 +2930,13 @@
   ?~  rows  ~(update-review stack-emit stak)
   =/  current  (~(get by stacks.state) i.rows)
   =.  ..emit
-    %-  emit-primary
-    ?~  current  [%delete-stack our.bol i.rows]
-    [%update-stack our.bol u.current]
+    ?~  current  (emit-primary [%delete-stack our.bol i.rows])
+    =/  delta=primary-delta  [%update-stack our.bol u.current]
+    ::  Queue-only changes are private, just as in +review-stack.
+    =/  old  (~(get by stacks.data.before) i.rows)
+    ?:  ?&(?=(^ old) =(u.old(review-items review-items.u.current) u.current))
+      (emit-local delta)
+    (emit-primary delta)
   $(rows t.rows)
 ::
 ++  index-learning
