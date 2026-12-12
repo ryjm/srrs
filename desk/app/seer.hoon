@@ -2338,9 +2338,11 @@
   ?:  (gth (add bytes cost) 98.304)
     $(card-rows t.card-rows, omissions [[%byte-limit ref] omissions])
   =/  card-key=entity-key  [%card our.bol id name]
+  ::  Delete and queue need both revisions. A stack observation does
+  ::  not cover its omitted cards, so only cards get a review fence.
   %=  $
     card-rows  t.card-rows
-    fences     [[card-key (~(get by versions.operating.state) card-key) %.y %.n] fences]
+    fences     [[card-key (~(get by versions.operating.state) card-key) %.y %.y] fences]
     taken      +(taken)
     cards      +(cards)
     bytes      (add bytes cost)

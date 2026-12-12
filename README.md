@@ -504,7 +504,7 @@ The inbox accepts change requests for **My library** and **Seer itself**.
 
 A library request can use these operations:
 
-- Create, rename, or delete a stack.
+- Create or rename a stack. Only a direct `seer/propose-change` plan can delete a stack.
 - Create, edit, or delete a card.
 - Add a card to the review queue.
 
@@ -524,9 +524,10 @@ affected entities. A `create-card` operation without a `card_id` receives one
 derived from its title (lowercase letters and digits, runs of anything else
 become one dash, at most 48 characters); an existing card with that id is a
 validation conflict, not an overwrite. Preview discloses before/after text
-and review effects. Approval compares exact content/incarnation fences and
-the plan digest; a conflict changes no library entities and requires a newly
-reviewed plan.
+and review effects. For `delete-card` and `queue-card`, Seer checks the
+selected card's incarnation, content revision, and review revision when the
+provider responds and again at approval. Approval also checks the plan
+digest. A conflict changes no library entities and requires a new plan.
 
 A request for **Seer itself** produces an implementation brief. The brief covers the interface, state, actions, MCP contract, development resets, security, tests, and acceptance criteria.
 
