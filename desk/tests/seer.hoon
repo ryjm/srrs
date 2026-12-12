@@ -1922,6 +1922,31 @@
     (expect-eq !>(replaced) !>(models:(peek-ai signed-out)))
   ==
 ::
+::  browsing a ship's shared files takes the first manifest it sends and
+::  leaves the subscription; a later fact on that wire, from a ship that
+::  never kicked, changes nothing
+::
+++  test-remote-manifest-is-taken-once
+  ^-  tang
+  =/  manifest
+    |=  label=@t
+    ^-  sign:agent:gall
+    [%fact %noun !>([%0 `(list manifest-entry)`~[[/notes/txt label %txt 10]]])]
+  =/  core  (do ag [%fetch-remote-manifest ~nec])
+  =^  first  core  (on-agent:core /shared-manifest/~nec (manifest 'First'))
+  =/  taken  (~(got by remote-manifests:(saved core)) ~nec)
+  =^  later  core  (on-agent:core /shared-manifest/~nec (manifest 'Later'))
+  =/  left
+    |=  =card:agent:gall
+    ?=([%pass [%shared-manifest *] %agent [@ %seer] %leave ~] card)
+  ;:  weld
+    (expect-eq !>(1) !>(rev.taken))
+    (expect-eq !>(~['First']) !>((turn entries.taken |=(e=manifest-entry label.e))))
+    (expect-eq !>(1) !>((lent (skim first left))))
+    (expect-eq !>(taken) !>((~(got by remote-manifests:(saved core)) ~nec)))
+    (expect-eq !>(~) !>((passes later)))
+  ==
+::
 ++  test-atomic-change-validation
   ^-  tang
   =/  core  ag
