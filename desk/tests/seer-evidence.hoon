@@ -60,6 +60,14 @@
   =/  sources  (~(put by *(map @tas context-source)) %note source.first)
   =/  built  (build-packet:ev ~zod fixed-now request sources store.first)
   =/  original  (packet-projection:ev packet.built sources store.built 32.768)
+  =/  advanced  source.first(active %.n, generation +(generation.source.first))
+  =/  archived-only
+    (packet-projection:ev packet.built (~(put by sources) %note advanced) store.built 32.768)
+  =/  freshness
+    |=  view=json
+    =/  rows  (field view 'freshness')
+    ?>  ?=(%a -.rows)
+    (field (snag 0 p.rows) 'status')
   =/  refreshed
     (publish-snapshot:ev ~zod fixed-now source.first 'aéz' %full 'local note' ~ %note store.built)
   =/  archived  source.refreshed(active %.n, label 'Renamed locator')
@@ -78,6 +86,9 @@
     (expect-eq !>(4) !>(stored-bytes.store.refreshed))
     (expect-eq !>(2) !>(snapshot-count.store.refreshed))
     (expect-eq !>(2) !>((~(got by blob-refs.store.refreshed) blob.old)))
+    (expect-eq !>(s+'current') !>((freshness original)))
+    (expect-eq !>(s+'stale') !>((freshness archived-only)))
+    (expect-eq !>((field original 'canonical_prompt')) !>((field archived-only 'canonical_prompt')))
     (expect-eq !>((field original 'canonical_prompt')) !>((field historical 'canonical_prompt')))
     (expect-eq !>(~) !>((packet-egress-error:ev packet.built sources store.refreshed)))
     (expect-eq !>(`%egress-denied) !>((packet-egress-error:ev packet.built revoked store.refreshed)))
