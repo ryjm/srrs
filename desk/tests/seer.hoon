@@ -3097,6 +3097,38 @@
     (expect-eq !>(%.y) !>(?=(^ (request-on allowed-cards (request-wire %question %allowed 1)))))
   ==
 ::
+++  test-bounded-library-omissions
+  ^-  tang
+  =/  core  (connect (do ag [%new-stack %s1 'Study' ~]) %codex)
+  =/  profile  (~(got by models:(peek-ai core)) %codex-test)
+  ::  One omission row per remote stack exceeds the observation budget.
+  =/  st  (saved core)
+  =/  prefix  (rep 3 (reap 116 'x'))
+  =.  stack-subs.st
+    %-  malt
+    %+  turn  (gulf 1 900)
+    |=  n=@ud
+    =/  id=@tas  (@tas (cat 3 prefix (scot %ud n)))
+    [[~nec id] %*(. *stack name id)]
+  =^  cards  core  (run (load-state st) [%request-change %plan %library profile 'Study' %.y])
+  =/  change  (~(got by changes:(peek-ai core)) %plan)
+  ?~  packet.change  [leaf+"missing plan packet: {(trip response.change)}" ~]
+  =/  packet  (~(got by packets.evidence:(peek-ai core)) u.packet.change)
+  =/  front  (need (de:json:html front.request.packet))
+  =/  rows  (json-rows front 'omissions')
+  =/  omitted
+    %+  roll  rows
+    |=  [row=json total=@ud]
+    ?.  =('remote-read-only' (json-text row 'reason'))  total
+    (add total (fall (get-number:net row 'count') 1))
+  ;:  weld
+    (expect-eq !>(%working) !>(status.change))
+    (expect-eq !>(1) !>((lent (requests cards))))
+    (expect-eq !>(1) !>((lent (json-rows front 'observations'))))
+    (expect-eq !>(900) !>(omitted))
+    (expect-eq !>(%.y) !>((lth (lent rows) 900)))
+  ==
+::
 ++  test-bounded-library-navigation
   ^-  tang
   =/  query  read-query

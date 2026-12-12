@@ -2354,6 +2354,26 @@
   =/  found  (prompt-tokens text)
   ~(wyt in (~(int in words) found))
 ::
++$  library-gaps  [rows=(list json) used=@ud extra=(map @tas @ud)]
+::
+::  Keep up to 4 KiB of individual omission rows, including separators.
+::  Count the remaining references by reason instead of growing the
+::  provider input with the size of the unobserved library.
+::
+++  omit-library-ref
+  |=  [gaps=library-gaps reason=@tas ref=@t]
+  ^-  library-gaps
+  =/  room  (sub 4.096 used.gaps)
+  =/  detail=(unit [row=json cost=@ud])
+    ?:  (gte (met 3 ref) room)  ~
+    =/  row  (pairs:enjs:format ~[['reason' s+reason] ['ref' s+ref]])
+    =/  cost  +((met 3 (en:json:html row)))
+    ?:((lte cost room) `[row cost] ~)
+  ?^  detail
+    gaps(rows [row.u.detail rows.gaps], used (add used.gaps cost.u.detail))
+  =/  count  (fall (~(get by extra.gaps) reason) 0)
+  gaps(extra (~(put by extra.gaps) reason +(count)))
+::
 ::  +library-selection: the stacks and cards a library plan may observe,
 ::  chosen deterministically from this ship's own library under the
 ::  schema-2 limits. remote stacks are read-only and appear as omissions.
@@ -2361,7 +2381,7 @@
 ++  library-selection
   |=  prompt=@t
   ^-  $:  fences=(list entity-precondition)
-          omissions=(list [reason=@tas ref=@t])
+          omissions=(list json)
           observed=[stacks=@ud cards=@ud]
       ==
   =/  words  (prompt-tokens prompt)
@@ -2378,20 +2398,24 @@
     |=  [a=[score=@ud id=@tas *] b=[score=@ud id=@tas *]]
     ?:  =(score.a score.b)  (aor id.a id.b)
     (gth score.a score.b)
-  =/  remote=(list [reason=@tas ref=@t])
-    %+  turn  ~(tap by stack-subs.state)
-    |=  [[who=@p id=@tas] *]
-    [%remote-read-only (rap 3 (scot %p who) '/' id ~)]
+  =/  gaps=library-gaps
+    %-  ~(rep by stack-subs.state)
+    |=  [[[who=@p id=@tas] *] acc=library-gaps]
+    (omit-library-ref acc %remote-read-only (rap 3 (scot %p who) '/' id ~))
   =/  fences=(list entity-precondition)  ~
-  =/  omissions=(list [reason=@tas ref=@t])  remote
   =/  stacks=@ud  0
   =/  cards=@ud  0
   =/  bytes=@ud  0
   |-
-  ?~  ranked  [(flop fences) (flop omissions) stacks cards]
+  ?~  ranked
+    =/  summary
+      %+  turn  ~(tap by extra.gaps)
+      |=  [reason=@tas count=@ud]
+      (pairs:enjs:format ~[['reason' s+reason] ['ref' ~] ['count' (numb:enjs:format count)]])
+    [(flop fences) (weld (flop rows.gaps) summary) stacks cards]
   =/  [score=@ud id=@tas =stack]  i.ranked
   ?:  (gte stacks 6)
-    $(ranked t.ranked, omissions [[%stack-limit id] omissions])
+    $(ranked t.ranked, gaps (omit-library-ref gaps %stack-limit id))
   =/  stack-key=entity-key  [%stack our.bol %root id]
   =.  fences  [[stack-key (~(get by versions.operating.state) stack-key) %.y %.n] fences]
   =.  stacks  +(stacks)
@@ -2409,10 +2433,10 @@
   =/  [card-score=@ud name=@tas =item]  i.card-rows
   =/  ref  (rap 3 id '/' name ~)
   ?:  ?|((gte taken 8) (gte cards 24))
-    $(card-rows t.card-rows, omissions [[%card-limit ref] omissions])
+    $(card-rows t.card-rows, gaps (omit-library-ref gaps %card-limit ref))
   =/  cost  (add 96 (add (met 3 title.content.item) (add (met 3 front.content.item) (met 3 back.content.item))))
   ?:  (gth (add bytes cost) 98.304)
-    $(card-rows t.card-rows, omissions [[%byte-limit ref] omissions])
+    $(card-rows t.card-rows, gaps (omit-library-ref gaps %byte-limit ref))
   =/  card-key=entity-key  [%card our.bol id name]
   ::  Delete and queue need both revisions. A stack observation does
   ::  not cover its omitted cards, so only cards get a review fence.
@@ -2435,7 +2459,7 @@
   =/  key=entity-key  [%change our.bol %root id]
   ?.  ?&(=(%working status.u.request) ?=(~ packet.u.request))
     (fail-action %blocked %packet-already-frozen)
-  =/  selection=[fences=(list entity-precondition) omissions=(list [reason=@tas ref=@t]) observed=[stacks=@ud cards=@ud]]
+  =/  selection=[fences=(list entity-precondition) omissions=(list json) observed=[stacks=@ud cards=@ud]]
     ?:  =(%desk target.u.request)  [~ ~ 0 0]
     (library-selection prompt.u.request)
   =/  observations  fences.selection
@@ -2464,11 +2488,7 @@
     %-  pairs:enjs:format
     :~  ['observations' [%a (turn observations library-observation)]]
         ['source_coverage' coverage]
-        :-  'omissions'
-        :-  %a
-        %+  turn  omissions.selection
-        |=  [reason=@tas ref=@t]
-        (pairs:enjs:format ~[['reason' s+reason] ['ref' s+ref]])
+        ['omissions' [%a omissions.selection]]
     ==
   ?:  (gth (met 3 front) 131.072)  (fail-action %budget-exhausted %observation-byte-limit)
   =/  selections=(list evidence-selection)
