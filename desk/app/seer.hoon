@@ -5669,7 +5669,9 @@
 ++  take-remote-manifest
   |=  [who=@p =cage]
   ^-  (quip card _state)
-  ?~  (manifest-deadline who)  [~ state]
+  =/  deadline  (manifest-deadline who)
+  ?~  deadline  [~ state]
+  ?:  (gte now.bol u.deadline)  (remote-manifest-timeout who)
   =/  leave  (leave-manifest who)
   =/  payload
     ((soft ,[%0 entries=(list manifest-entry)]) q.q.cage)
