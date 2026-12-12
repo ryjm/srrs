@@ -1287,26 +1287,6 @@
     $(capture-rows t.capture-rows)
   ==
 ::
-++  form-snippet
-  |=  file=@t
-  ^-  @t
-  =/  front-id     (add 3 (need (find ";>" (trip file))))
-  =/  front-matter  (cat 3 (end [3 front-id] file) 'dummy text\0a')
-  =/  body  (cut 3 [front-id (met 3 file)] file)
-  (of-wain:format (scag 1 (to-wain:format body)))
-::
-++  add-front-matter
-  |=  [fro=(map knot cord) udon=@t]
-  ^-  @t
-  %-  of-wain:format
-  =/  tum  (trip udon)
-  =/  id  (find ";>" tum)
-  ?~  id
-    %+  weld  (front-to-wain fro)
-    (to-wain:format (crip :(weld ";>\0a" tum)))
-  %+  weld  (front-to-wain fro)
-  (to-wain:format (crip (slag u.id tum)))
-::
 ++  front-to-wain
   |=  a=(map knot cord)
   ^-  wain

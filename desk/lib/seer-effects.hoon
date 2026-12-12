@@ -1,14 +1,32 @@
 /-  *seer
 /+  *seer, ev=seer-evidence
 |%
-::  These constructors are shared by operator actions and approved plans.
+::  Only a serialized header ends at the marker. Titles and card bodies
+::  can contain the same two characters as ordinary text.
+::
 ++  clean-body
   |=  raw=@t
   ^-  @t
-  =/  marker  (find ";>" (trip raw))
+  ?:  =(';>\0a' (end [3 3] raw))  (rsh [3 3] raw)
+  ?.  =(':-  :~\0a' (end [3 7] raw))  raw
+  =/  boundary  "\0a    ==\0a;>\0a"
+  =/  marker  (find boundary (trip raw))
   ?~  marker  raw
-  =/  start  (add 3 u.marker)
-  (cut 3 [start (met 3 raw)] raw)
+  (rsh [3 (add u.marker (lent boundary))] raw)
+::
+++  form-snippet
+  |=  file=@t
+  ^-  @t
+  (of-wain:format (scag 1 (to-wain:format (clean-body file))))
+::
+++  add-front-matter
+  |=  [fro=(map knot cord) raw=@t]
+  ^-  @t
+  ::  Copied items already carry the publisher's full header.
+  =/  body  ?:(=(':-  :~\0a' (end [3 7] raw)) (clean-body raw) raw)
+  %-  of-wain:format
+  %+  weld  (front-to-wain fro)
+  (to-wain:format (cat 3 ';>\0a' body))
 ::
 ++  create-item
   ::  A filtered union can crash while bunting a gate's default sample.
