@@ -110,6 +110,8 @@ cp -f "$engine/NOTICE" "$out/NOTICE"
       if [ -f "$file" ]; then printf -- '--- %s\n' "${file##*/}"; cat "$file"; echo; fi
     done
   done >"$out/THIRD-PARTY-LICENSES"
+# Local backup exclusions must not remove files from Corresponding Source.
+unset TAR_OPTIONS
 tar --version 2>/dev/null | grep -q 'GNU tar' || { echo "needs GNU tar" >&2; exit 1; }
 (
   cd "$root"
