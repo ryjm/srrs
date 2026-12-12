@@ -589,9 +589,22 @@
     (lookup-envelope ~ 0 0 max-bytes `%invalid-scope)
   ::  Deterministic retrieval keys: scope, exact objective, normalized card
   ::  content, and an exact source snapshot reference.
+  =/  wanted  [(normalize title.content) (card-body front.content) (card-body back.content)]
   =/  content-mark=(unit @ux)
-    ?:  ?&(=('' title.content) =('' front.content) =('' back.content))  ~
-    `(shax (jam [(normalize title.content) (card-body front.content) (card-body back.content)]))
+    ?:  =(['' '' ''] content)  ~
+    `(shax (jam wanted))
+  =/  matches-card
+    |=  artifact=learning-artifact
+    ^-  ?
+    ?~  content-mark  %.y
+    ?:  =(%proposal kind.artifact)  =(u.content-mark fingerprint.artifact)
+    ::  Explanations and corrections fingerprint the answer. The packet
+    ::  retains the card as it was asked, already stripped of front matter.
+    ?~  packet.artifact  %.n
+    =/  packet  (~(get by packets.evidence) u.packet.artifact)
+    ?~  packet  %.n
+    =/  req  request.u.packet
+    =(wanted [(normalize title.req) (normalize front.req) (normalize back.req)])
   =/  ids  (fall (~(get by scope-index.store) scope) *(set @ux))
   =/  matched
     %+  skim  (sort ~(tap in ids) lth)
@@ -599,7 +612,7 @@
     =/  artifact  (~(get by artifacts.store) id)
     ?~  artifact  %.n
     ?.  ?|(=(0 objective) =(objective objective.u.artifact) !available.u.artifact)  %.n
-    ?.  ?~(content-mark %.y =(u.content-mark fingerprint.u.artifact))  %.n
+    ?.  (matches-card u.artifact)  %.n
     ?~  snapshot  %.y
     (~(has in (artifact-snapshots u.artifact evidence)) u.snapshot)
   =/  total  (lent matched)
