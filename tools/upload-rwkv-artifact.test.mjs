@@ -230,6 +230,19 @@ test("uploads licenses, notices and source first and the manifest last", async (
   }
 });
 
+test("plain HTTP requires actual loopback octets, not a 127 prefix", async (t) => {
+  // An empty directory stops even an accepted origin before curl runs.
+  const dir = artifactDir([]);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const host of ["127.256.0.1", "127.0.999.1", "127.0.0.256", "127.0.0.08"]) {
+    const out = await upload([`http://${host}`, dir], { SEER_COOKIE: cookie });
+    assert.equal(out.code, 2, host);
+  }
+  const local = await upload(["http://127.255.0.1", dir], { SEER_COOKIE: cookie });
+  assert.equal(local.code, 1);
+  assert.match(local.stderr, /missing .*LICENSE/);
+});
+
 test("sends the cookie only over HTTPS, or plain HTTP to loopback", async () => {
   const dir = artifactDir();
   try {
