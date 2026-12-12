@@ -636,14 +636,16 @@
   |-
   ?~  entries  ~
   =/  entry  i.entries
-  ?.  (included entry)  $(entries t.entries)
+  ::  Even an omitted excerpt can send the snapshot's label and locator.
+  ?~  snapshot.entry  $(entries t.entries)
   =/  source  (~(get by sources) source.entry)
   ?~  source  `%missing
   ?.  (scope-applies scope.u.source scope.request.packet)  `%out-of-scope
   ?.  (~(has in egress.u.source) provider.profile.request.packet)
     `%egress-denied
   ?.  =(policy-revision.entry policy-revision.u.source)  `%policy-changed
-  =/  snapshot  (~(get by snapshots.store) (need snapshot.entry))
+  ?.  (included entry)  $(entries t.entries)
+  =/  snapshot  (~(get by snapshots.store) u.snapshot.entry)
   ?~  snapshot  `%purged
   ?.  ?&  =(source.entry source.u.snapshot)
           =(scope.u.source scope.u.snapshot)
@@ -702,7 +704,12 @@
         :~  ['source_id' s+source.entry]
             ['basis' s+'current local locator generation, not remote truth']
             :-  'status'
-            [%s ?~(source 'unknown' ?~(snapshot.entry 'unknown' ?:(=(snapshot.entry snapshot.u.source) 'current' 'stale')))]
+            ?~  source  s+'unknown'
+            ?~  snapshot.entry  s+'unknown'
+            ?.  =(snapshot.entry snapshot.u.source)  s+'stale'
+            =/  snap  (~(get by snapshots.store) u.snapshot.entry)
+            ?~  snap  s+'unknown'
+            s+?:(=(generation.u.snap generation.u.source) 'current' 'stale')
         ==
     ==
   =/  extra  (pairs:enjs:format fields)
@@ -736,7 +743,8 @@
   ?:  =(0 length)  citation
   ?:  ?&  (lth start.citation end.citation)
           (lte end.citation (met 3 u.text))
-          =(quote.citation (cut 3 [start.citation (sub end.citation start.citation)] u.text))
+          =(length (sub end.citation start.citation))
+          =(quote.citation (cut 3 [start.citation length] u.text))
       ==
     citation
   =/  haystack  (trip u.text)
@@ -785,7 +793,11 @@
           (exact-range u.text start.citation end.citation)
       ==
     `%invalid-citation-range
-  ?.  =(quote.citation (cut 3 [start.citation (sub end.citation start.citation)] u.text))
+  ::  An atom slice alone loses any trailing zero octets.
+  =/  length  (sub end.citation start.citation)
+  ?.  ?&  =(length (met 3 quote.citation))
+          =(quote.citation (cut 3 [start.citation length] u.text))
+      ==
     `%citation-mismatch
   $(citations t.citations)
 ::
@@ -843,11 +855,18 @@
         ['text' s+(cut 3 [start (sub end start)] u.text)]
         ['max_bytes' (numb:enjs:format max-bytes)]
     ==
+  ::  A complete range can be smaller than a partial one: it drops
+  ::  omission metadata and the budget-exhausted status.
+  =/  full=(unit json)
+    ?:  (gth (sub requested-end start) max-bytes)  ~
+    `(render requested-end)
+  ?:  ?&(?=(^ full) (lte (met 3 (en:json:html u.full)) max-bytes))  u.full
+  ?:  =(start requested-end)  (error 'budget-exhausted')
   =/  empty  (render start)
   ?:  (gth (met 3 (en:json:html empty)) max-bytes)
     (error 'budget-exhausted')
-  =/  low  start
-  =/  high  requested-end
+  =/  low  +(start)
+  =/  high  (dec requested-end)
   =/  best  empty
   |-
   ?:  (gth low high)  best
@@ -856,6 +875,5 @@
   =/  candidate  (render end)
   ?:  (lte (met 3 (en:json:html candidate)) max-bytes)
     $(low +(middle), best candidate)
-  ?:  =(middle 0)  best
   $(high (dec middle))
 --

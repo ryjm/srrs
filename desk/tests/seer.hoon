@@ -11,7 +11,7 @@
 ::    -test /=seer=/tests ~
 ::
 /-  *seer
-/+  *test, *seer, effects=seer-effects, net=seer-net, oa=seer-oauth
+/+  *test, *seer, effects=seer-effects, net=seer-net, oa=seer-oauth, ev=seer-evidence
 /=  seer-agent  /app/seer
 /=  index  /app/seer/index
 |%
@@ -1151,9 +1151,20 @@
   =/  core  rwkv-deck
   =.  core  (do core [%set-rwkv-config (rwkv-on 200)])
   =/  sm2  (peek-queue core)
-  =.  core
-    (do core (predict (head-of core) ~[[%c2 .~0.99] [%c3 .~0.99] [%c4 .~0.99] [%c5 .~0.99]]))
+  =/  scores  (predict (head-of core) ~[[%c2 .~0.99] [%c3 .~0.99] [%c4 .~0.99] [%c5 .~0.99]])
+  =^  sent  core  (run core scores)
   =/  held  (peek-queue core)
+  =/  wire  /rwkv-expiry/(scot %da fixed-now)
+  =/  due  (add fixed-now rwkv-max-age)
+  =/  scheduled  (wait-on sent wire)
+  ?~  scheduled  (expect-eq !>(`due) !>(scheduled))
+  =/  refreshed  (do (when core (add fixed-now ~s5)) scores)
+  =^  old  refreshed  (arvo (when refreshed due) wire wake)
+  =/  expired  (when core due)
+  =^  facts  expired  (arvo expired wire wake)
+  =^  repeated  expired  (arvo expired wire wake)
+  =/  reload  ~(. seer-agent %*(. bol now due))
+  =^  restored  reload  (on-load:reload on-save:core)
   =.  core  (at-time core (add fixed-now (sub rwkv-max-age ~s1)))
   =/  still  (peek-queue core)
   =.  core  (at-time core (add fixed-now rwkv-max-age))
@@ -1161,6 +1172,12 @@
     (expect-eq !>(4) !>((lent sm2)))
     (expect-eq !>(`(list review)`~) !>(held))
     (expect-eq !>(`(list review)`~) !>(still))
+    (expect-eq !>(due) !>(u.scheduled))
+    (expect-queue-facts held facts expired)
+    (expect-queue-facts held restored reload)
+    (expect-eq !>(held) !>((peek-queue refreshed)))
+    (expect-eq !>([~ ~]) !>((feed-facts old)))
+    (expect-eq !>([~ ~]) !>((feed-facts repeated)))
     (expect-eq !>(sm2) !>((peek-queue core)))
     (expect-eq !>(b+%.n) !>((json-field (peek-rwkv core) 'fresh')))
   ==
@@ -1900,7 +1917,7 @@
   =/  peer  ~(. seer-agent %*(. bol our ~nec, src ~nec))
   =.  peer  (do peer [%new-stack %shared 'Remote' ~])
   =.  peer  (add-card peer ~nec %graded 'updated')
-  =.  peer  (add-card peer ~nec %queued 'queued')
+  =.  peer  (add-card peer ~nec %queued 'updated while due')
   =.  peer  (do peer [%answered-item ~nec %shared %queued %good])
   =.  peer  (add-card peer ~nec %new 'only there')
   =/  source  (need (peek-stack peer %shared))
@@ -1930,6 +1947,8 @@
     (expect-eq !>(%.y) !>((~(has by review-items.again) %new)))
     (expect-eq !>(%.n) !>((~(has by review-items.again) %graded)))
     (expect-eq !>(%.y) !>((~(has by review-items.again) %queued)))
+    (expect-eq !>('updated while due') !>((front-of again %queued)))
+    (expect-eq !>((~(got by items.again) %queued)) !>((~(got by review-items.again) %queued)))
     (expect-eq !>(%.y) !>((~(has by review-items.due) %graded)))
     (expect-eq !>(mine) !>((~(get by items.kept) %mine)))
     (expect-eq !>(mine) !>((~(get by review-items.kept) %mine)))
@@ -2174,12 +2193,20 @@
   =/  blocked  (command-for core [%new-stack %s1 'Stack one' ~])
   =/  full  (do-command core blocked)
   =/  refused  (peek-receipt full blocked)
+  =/  retire  (command-for full [%retire-operation-epoch ~])
+  =/  invalid  (do-command full retire(digest 0x0))
+  =/  planner  (agent-via full %*(. bol sap /khan))
+  =/  denied  (do-command planner retire)
   =/  retired  (do full [%retire-operation-epoch ~])
   =/  again  (command-for retired [%new-stack %s1 'Stack one' ~])
   =/  open  (do-command retired again)
   ;:  weld
     (expect-eq !>(~) !>((peek-stack full %s1)))
     (expect-eq !>(4.096) !>(receipt-count.operating:(saved full)))
+    (expect-eq !>(4.096) !>(receipt-count.operating:(saved invalid)))
+    (expect-eq !>(4.096) !>(receipt-count.operating:(saved denied)))
+    (expect-eq !>('receipt-limit') !>((json-text (peek-receipt invalid retire) 'reason')))
+    (expect-eq !>('receipt-limit') !>((json-text (peek-receipt denied retire) 'reason')))
     (expect-eq !>('budget-exhausted') !>((json-text refused 'status')))
     (expect-eq !>('receipt-limit') !>((json-text refused 'reason')))
     (expect-eq !>(%.n) !>(=((peek-epoch full) (peek-epoch retired))))
@@ -2191,12 +2218,9 @@
 ::  Give the file importer a tab-separated file through its two Clay
 ::  reads, then deliver the actual %new-stack poke it sends itself.
 ::
-++  import-rows
-  |=  count=@ud
+++  import-lines
+  |=  lines=wain
   ^-  [status=@tas reason=@tas pokes=@ud cards=@ud]
-  =/  lines=wain
-    %+  turn  (gulf 1 count)
-    |=(i=@ud (crip "Question {<i>}\09Answer"))
   =/  attempt
     |.
     =/  core  ag
@@ -2220,8 +2244,18 @@
   ?>  ?=(%0 -.result)
   ;;([@tas @tas @ud @ud] product.result)
 ::
+++  test-import-distinct-answers
+  ^-  tang
+  =/  imported  (import-lines ~['Question\09First' 'Question\09Second'])
+  (expect-eq !>([%ok %ok 1 2]) !>(imported))
+::
 ++  test-stack-budget-file
   ^-  tang
+  =/  import-rows
+    |=  count=@ud
+    %-  import-lines
+    %+  turn  (gulf 1 count)
+    |=(i=@ud (crip "Question {<i>}\09Answer"))
   ;:  weld
     (expect-eq !>([%ok %ok 1 1.024]) !>((import-rows 1.024)))
     (expect-eq !>([%budget-exhausted %affected-limit 0 0]) !>((import-rows 1.025)))
@@ -2362,9 +2396,17 @@
   =.  core  (deliver core (filed ~zod %mine))
   =/  spoofed  stack-subs:(saved core)
   =.  core  (deliver core source)
+  =/  update
+    |=  data=stack
+    =/  delta=primary-delta  [%update-stack ~nec data]
+    +:(on-agent:core /import/~nec/shared [%fact %seer-primary-delta !>(delta)])
+  =/  other  (update (filed ~bud %shared))
+  =/  broken  (update source(info [%.n ~]))
   =/  deleted  (do core [%delete-stack ~nec %shared])
   ;:  weld
     (expect-eq !>(~) !>(spoofed))
+    (expect-eq !>(source) !>((followed other)))
+    (expect-eq !>(source) !>((followed broken)))
     %+  expect-eq  !>(`(list [@p @tas])`~[[~nec %shared]])
     !>(~(tap in ~(key by stack-subs:(saved core))))
     (expect-eq !>(~) !>(stack-subs:(saved deleted)))
@@ -2589,9 +2631,16 @@
         ['refresh_token' s+'new-refresh']
         ['expires_in' (numb:enjs:format 3.600)]
     ==
+  =/  expired  (when core (need (wait-on imported /seer-renew-deadline/claude/1)))
+  =^  late-renewal  expired  (arvo expired /seer-renew/claude/1 (finished 200 ~ token-body))
+  =/  timed-out  (~(got by (peek-accounts expired)) %claude)
   =^  rotated  core  (arvo core /seer-renew/claude/1 (finished 200 ~ token-body))
   =/  account  (~(got by (peek-accounts core)) %claude)
   =/  catalog  (need (request-on rotated /seer-catalog/claude/1))
+  =/  delayed  (when core (need (wait-on rotated /seer-catalog-deadline/claude/1)))
+  =^  late-catalog  delayed
+    (arvo delayed /seer-catalog/claude/1 (finished 200 ~ (catalog-body 'claude-test' 'Claude Test')))
+  =^  wake-cards  delayed  (arvo delayed /seer-catalog-deadline/claude/1 wake)
   =.  core  +:(arvo core /seer-catalog/claude/1 (finished 200 ~ (catalog-body 'claude-test' 'Claude Test')))
   =/  profile  (~(got by models:(peek-ai core)) %claude-claude-test)
   =^  asked  core  (run core [%ask-card %q1 ~zod %s1 %c1 %ask profile 'Explain' ~ 65.536 32.768])
@@ -2607,6 +2656,11 @@
     (expect-eq !>(`'refresh_token') !>((get-string:net grant 'grant_type')))
     (expect-eq !>(`'old-refresh') !>((get-string:net grant 'refresh_token')))
     (expect-eq !>(`(add fixed-now ~s30)) !>((wait-on imported /seer-renew-deadline/claude/1)))
+    (expect-eq !>(expires.waiting-account) !>(expires.timed-out))
+    (expect-eq !>('renewal-timeout') !>(renewal-error.timed-out))
+    (expect-eq !>(0) !>((lent (requests late-renewal))))
+    (expect-eq !>(%.n) !>((~(has by models:(peek-ai delayed)) %claude-claude-test)))
+    (expect-eq !>(~) !>((cancels :(weld late-renewal late-catalog wake-cards))))
     (expect-eq !>(%.n) !>(renewing.account))
     (expect-eq !>(`in-one-hour) !>(expires.account))
     (expect-eq !>(`'Bearer new-access') !>((header:net header-list.catalog 'authorization')))
@@ -2747,6 +2801,29 @@
     (expect-eq !>(~) !>((cancels old-plan)))
     (expect-eq !>(%working) !>(status:(~(got by questions:(peek-ai asked)) %q1)))
     (expect-eq !>(%working) !>(status:(~(got by changes:(peek-ai planned)) %plan)))
+  ==
+::
+++  test-finished-after-deadline
+  ^-  tang
+  =/  due  (add fixed-now ~m3)
+  =/  core  (when core:connected-question due)
+  =^  reply  core  (arvo core (request-wire %question %q1 1) (finished 200 ~ (codex-answer 'Late' 1 1)))
+  =/  question  (~(got by questions:(peek-ai core)) %q1)
+  =/  job  (need (peek-work core %question %root %q1))
+  =^  timer  core  (arvo core (deadline-wire %question %q1 1) wake)
+  =/  plan  (finish-card-plan (when pending-card-plan due) %c1)
+  =/  change  (~(got by changes:(peek-ai plan)) %plan)
+  =/  planned  (need (peek-work plan %change %root %plan))
+  =/  web  (web-source (do ag [%new-stack %s1 'Stack' ~]) %page 'https://example.com/a')
+  =/  page  (when core.web (add fixed-now ~s20))
+  =^  redirect  page  (arvo page (request-wire %context %page 1) (finished 302 ~[['Location' '/next']] ''))
+  =/  source  (~(got by contexts:(peek-ai page)) %page)
+  ;:  weld
+    (expect-eq !>([%failed 'timeout' %unknown]) !>([status.question response.question effect.job]))
+    (expect-eq !>([%failed 'timeout' %unknown]) !>([status.change response.change effect.planned]))
+    (expect-eq !>([%failed 'timeout']) !>([status.source error.source]))
+    (expect-eq !>(0) !>((lent (requests redirect))))
+    (expect-eq !>(~) !>((cancels :(weld reply timer redirect))))
   ==
 ::
 ::  A deadline on running work is an unknown outcome: the provider may
@@ -2902,6 +2979,22 @@
     (expect-eq !>(%.n) !>((~(has by models:(peek-ai core)) %codex-gpt-5-mini)))
   ==
 ::
+++  test-fetch-octet-limit
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =^  ignored  core  (web-source core %page 'https://example.com/page')
+  =/  finish
+    |=  [code=@ud headers=header-list:http]
+    ::  The stream ends in zero bytes, which the atom alone cannot count.
+    =/  res=sign-arvo  [%iris %http-response %finished [code headers] `['text/plain' 131.073 'Text']]
+    =^  cards  core  (arvo core (request-wire %context %page 1) res)
+    =/  page  (~(got by contexts:(peek-ai core)) %page)
+    [status.page error.page (lent (requests cards))]
+  ;:  weld
+    (expect-eq !>([%failed 'output-limit' 0]) !>((finish 200 ~)))
+    (expect-eq !>([%failed 'output-limit' 0]) !>((finish 302 ~[['Location' '/other']])))
+  ==
+::
 ::  Web sources are fetched by the ship under its destination policy;
 ::  redirects are re-issued by the agent and html is reduced to text.
 ::
@@ -2913,9 +3006,15 @@
   =^  cards  core  (web-source core %public 'https://example.com/page')
   =/  request  (need (request-on cards (request-wire %context %public 1)))
   =/  contexts  contexts:(peek-ai core)
+  =/  query  %*(. read-query kind %context, context `[%stack ~zod %s1 ~], id `%public)
+  =/  first  (peek-read core query)
   =^  moved  core  (arvo core (request-wire %context %public 1) (finished 301 ~[['Location' 'https://example.com/moved']] ''))
   =/  hop  (need (request-on moved (request-wire %context %public 1)))
   =/  job  (need (peek-work core %context %root %public))
+  =/  next  (peek-read core query(since `(json-text first 'watermark')))
+  =/  hops
+    %+  turn  (json-rows next 'contexts')
+    |=(row=json (json-field (json-field row 'work') 'redirects'))
   =/  html
     '<html><head><title>Moved</title><script>track()</script></head><body><h1>Title</h1><p>Hello &amp; welcome</p></body></html>'
   =^  done  core  (arvo core (request-wire %context %public 1) (finished 200 ~[['content-type' 'text/html; charset=utf-8']] html))
@@ -2936,6 +3035,8 @@
     (expect-eq !>(%'GET') !>(method.hop))
     (expect-eq !>('https://example.com/moved') !>(url.hop))
     (expect-eq !>(1) !>(redirects.job))
+    (expect-eq !>('ok') !>((json-text next 'status')))
+    (expect-eq !>(~[n+'1']) !>(hops))
     (expect-eq !>(`'https://example.com/moved') !>(external.job))
     (expect-eq !>(%ready) !>(status.source))
     (expect-eq !>('') !>(error.source))
@@ -3002,6 +3103,29 @@
     (expect-eq !>([%failed 'fetch-failed']) !>(empty))
   ==
 ::
+++  test-numbered-work-reads
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =/  id  (@tas '1web')
+  =^  ignored  core  (web-source core id 'https://example.com/a')
+  =/  job  (mole |.((need (peek-work core %context %root id))))
+  =/  version  (mole |.((need (peek-version core %context ~zod %root id))))
+  =/  op=state-operation  [%create-stack %other '' 'Another' '' '' '' '' '']
+  =/  fences=(list entity-precondition)  ~[[[%stack ~zod %root %other] ~ %.y %.n]]
+  =/  plan  (@tas '2plan')
+  =.  core  (do core [%propose-change plan 'Create' 'Stack' ~[op] fences])
+  =/  preview
+    %-  mole
+    |.
+    =/  res  (on-peek:core /x/preview-change/[plan]/[(scot %ud 32.768)])
+    ?>  ?=([~ ~ *] res)
+    (json-text (need ((soft json) q.q.u.u.res)) 'status')
+  ;:  weld
+    (expect-eq !>(`%running) !>((bind job |=(w=work-record execution.w))))
+    (expect-eq !>(`%.y) !>((bind version |=(v=entity-version present.v))))
+    (expect-eq !>(`'ok') !>(preview))
+  ==
+::
 ::  a work id need not parse as a symbol: the reply to a web source
 ::  named 1web settles it, and so does the deadline of one named 2web
 ::
@@ -3042,9 +3166,13 @@
   =^  duplicate  core  (arvo core (poll-wire %login-codex 1) wake)
   =^  pending  core  (arvo core (login-wire %login-codex %poll 1) (finished 202 ~ '{"status":"pending"}'))
   =^  polled-again  core  (arvo core (poll-wire %login-codex 1) wake)
+  =/  challenges  %*(. read-query kind %login, status `%challenge)
+  =/  pending-page  (peek-read core challenges)
   =^  coded  core
     (arvo core (login-wire %login-codex %poll 1) (finished 200 ~ '{"authorization_code":"code-1","code_verifier":"ver-1"}'))
   =/  exchanging  (~(got by (peek-logins core)) %login-codex)
+  =/  resumed  (peek-read core challenges(since `(json-text pending-page 'watermark')))
+  =/  working-page  (peek-read core challenges(status `%working))
   =/  exchange  (need (request-on coded (login-wire %login-codex %exchange 1)))
   =/  form  (trip q:(need body.exchange))
   =^  granted  core  (arvo core (login-wire %login-codex %exchange 1) (finished 200 ~ codex-token-body))
@@ -3053,7 +3181,9 @@
   =/  catalog  (need (wire-headed granted %seer-catalog))
   =/  catalog-request  (need (request-on granted catalog))
   =/  context  (trip (en:json:html (peek-context core)))
+  =/  signed-in-page  -:(send core owner %'GET' '/apps/seer/settings' ~ ~)
   =/  signed-out  (do-noun core [%clear-account %codex])
+  =/  signed-out-page  -:(send signed-out owner %'GET' '/apps/seer/settings' ~ ~)
   =/  removed-peek  (mule |.((on-peek:core /x/login-code)))
   ;:  weld
     (expect-eq !>(%'POST') !>(method.usercode))
@@ -3075,6 +3205,10 @@
     (expect-eq !>(`(add fixed-now ~s5)) !>((wait-on pending (poll-wire %login-codex 1))))
     (expect-eq !>(%.y) !>(?=(^ (request-on polled-again (login-wire %login-codex %poll 1)))))
     (expect-eq !>(%working) !>(status.exchanging))
+    (expect-eq !>(1) !>((lent (json-rows pending-page 'logins'))))
+    (expect-eq !>('ok') !>((json-text resumed 'status')))
+    (expect-eq !>(~) !>((json-rows resumed 'logins')))
+    (expect-eq !>(1) !>((lent (json-rows working-page 'logins'))))
     (expect-eq !>('') !>(verifier.exchanging))
     (expect-eq !>(codex-token-url:oa) !>(url.exchange))
     (expect-eq !>(%.y) !>(?=(^ (find "code=code-1" form))))
@@ -3083,6 +3217,7 @@
     (expect-eq !>('') !>(auth-url.done))
     (expect-eq !>('') !>(user-code.done))
     (expect-eq !>(~) !>(deadline.done))
+    (expect-eq !>(`(list @t)`~['login-codex']) !>((form-values signed-in-page "login-id")))
     (expect-eq !>(%oauth) !>(method.account))
     (expect-eq !>('acct-1') !>(account.account))
     (expect-eq !>(`in-one-hour) !>(expires.account))
@@ -3093,6 +3228,8 @@
     (expect-eq !>(~) !>((find (trip codex-access-token) context)))
     (expect-eq !>(~) !>((find "codex-refresh-1" context)))
     (expect-eq !>(~) !>((peek-accounts signed-out)))
+    (expect-eq !>(`(list @t)`~) !>((form-values signed-out-page "login-id")))
+    (expect-eq !>(%.y) !>((lien (form-values signed-out-page "provider") |=(p=@t =('codex' p)))))
     (expect-eq !>(%.y) !>(?=(%| -.removed-peek)))
   ==
 ::
@@ -3160,6 +3297,28 @@
     (expect-eq !>([%failed 'expired']) !>([status message]:expired))
   ==
 ::
+++  test-late-login-completion
+  ^-  tang
+  =/  core  (do ag [%request-login %login-claude %claude])
+  =/  deadline  (add fixed-now login-window:oa)
+  =/  keys  (pkce:oa eny:bol)
+  =/  submit=action  [%submit-login-code %login-claude (rap 3 'code-1#' state.keys ~)]
+  =/  [sent=(list card:agent:gall) rejected=agent:gall]  (run (when core deadline) submit)
+  =/  working  (do core submit)
+  =/  [moves=(list card:agent:gall) late=agent:gall]
+    (arvo (when working deadline) (login-wire %login-claude %exchange 1) (finished 200 ~ claude-token-body))
+  =/  result
+    |=  c=agent:gall
+    =/  login  (~(got by (peek-logins c)) %login-claude)
+    [status.login message.login (~(has by (peek-accounts c)) %claude)]
+  ;:  weld
+    (expect-eq !>([%failed 'expired' %.n]) !>((result rejected)))
+    (expect-eq !>(0) !>((lent (requests sent))))
+    (expect-eq !>([%failed 'expired' %.n]) !>((result late)))
+    (expect-eq !>(0) !>((lent (requests moves))))
+    (expect-eq !>(~) !>((cancels moves)))
+  ==
+::
 ::  Claude sign-in is the paste-back flow: the ship holds the verifier and
 ::  state, rejects a code pasted with the wrong state, and exchanges the
 ::  right one itself.
@@ -3171,6 +3330,11 @@
   =/  challenge  (~(got by (peek-logins core)) %login-claude)
   =/  keys  (pkce:oa eny:bol)
   =/  link  (trip auth-url.challenge)
+  =/  rejected
+    |=  pasted=@t
+    =^  sent  core  (run core [%submit-login-code %login-claude pasted])
+    =/  login  (~(got by (peek-logins core)) %login-claude)
+    [status.login (lent (requests sent))]
   =/  wrong  (command-for core [%submit-login-code %login-claude 'code-1#not-the-state'])
   =.  core  (do-command core wrong)
   =/  still  (~(got by (peek-logins core)) %login-claude)
@@ -3193,6 +3357,10 @@
     (expect-eq !>('') !>(verifier.challenge))
     (expect-eq !>('') !>(nonce.challenge))
     (expect-eq !>(`(add fixed-now login-window:oa)) !>(deadline.challenge))
+    (expect-eq !>([%challenge 0]) !>((rejected 'without-state')))
+    (expect-eq !>([%challenge 0]) !>((rejected 'empty-state#')))
+    (expect-eq !>([%challenge 0]) !>((rejected (cat 3 '#' state.keys))))
+    (expect-eq !>([%challenge 0]) !>((rejected '   ')))
     (expect-eq !>('invalid') !>((json-text (peek-receipt core wrong) 'status')))
     (expect-eq !>('invalid-login-state') !>((json-text (peek-receipt core wrong) 'reason')))
     (expect-eq !>(%challenge) !>(status.still))
@@ -3226,6 +3394,12 @@
   =/  reused  (~(got by questions:(peek-ai core)) %q2)
   =/  reused-work  (need (peek-work core %question %root %q2))
   =.  core  (do core [%edit-item ~zod %s1 %c1 'Card' *perm-config 'changed front' 'back'])
+  =/  lookup
+    |=  front=@t
+    =/  query  [[%stack ~zod %s1 `%c1] 'Explain' %codex 5 32.768 ['Card' front 'back'] ~]
+    =/  res  (on-peek:core /x/learning/[(scot %uv (jam query))])
+    ?>  ?=([~ ~ *] res)
+    (json-rows (need ((soft json) q.q.u.u.res)) 'artifacts')
   =^  fresh-cards  core  (run core [%ask-card %q3 ~zod %s1 %c1 %ask profile 'Explain' ~ 65.536 32.768])
   =/  fresh  (~(got by questions:(peek-ai core)) %q3)
   ;:  weld
@@ -3235,9 +3409,47 @@
     (expect-eq !>('Qualified explanation') !>(response.reused))
     (expect-eq !>(0) !>(attempt.reused-work))
     (expect-eq !>(~) !>((requests reused-cards)))
+    (expect-eq !>(1) !>((lent (lookup 'front'))))
+    (expect-eq !>(~) !>((lookup 'changed front')))
+    (expect-eq !>(~) !>((lookup 'Qualified explanation')))
     (expect-eq !>(%working) !>(status.fresh))
     (expect-eq !>(1) !>(attempt.fresh))
     (expect-eq !>(%.y) !>(?=(^ (request-on fresh-cards (request-wire %question %q3 1)))))
+  ==
+::
+++  test-purge-cancels-dependent-requests
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c1 'Card' *perm-config 'front' 'back'])
+  =.  core  (connect core %codex)
+  =/  profile  (~(got by models:(peek-ai core)) %codex-test)
+  =.  core  +:(web-source core %page 'https://example.com/page')
+  =.  core  +:(arvo core (request-wire %context %page 1) (finished 200 ~ 'Evidence'))
+  =.  core  (do core [%set-context-egress %page (silt ~[%codex])])
+  =/  page  (~(got by contexts:(peek-ai core)) %page)
+  =.  core  (do core [%ask-card %q1 ~zod %s1 %c1 %ask profile 'Explain' ~[[%page 0 ~ %.y %.y]] 65.536 32.768])
+  =.  core  (do core [%refresh-context-source %page])
+  =.  core  +:(web-source core %other 'https://example.com/other')
+  =.  core  (do core [%add-context-source %file [%stack ~zod %s1 ~] %clay 'File' '/~nec/base/file/txt' ''])
+  =.  core  (take-clay core %file 0 'File text')
+  =.  core  (do core [%refresh-context-source %file])
+  =/  file  (~(got by contexts:(peek-ai core)) %file)
+  =/  purge=action  [%purge-evidence (silt ~[(need snapshot.page) (need snapshot.file)])]
+  =^  moves  core  (run core purge)
+  =/  job  (need (peek-work core %question %root %q1))
+  =/  leave=card:agent:gall  [%pass /shared-fetch/file/(scot %ud generation.file) %agent [~nec %seer] %leave ~]
+  =^  late  core  (arvo core (request-wire %question %q1 1) (finished 200 ~ (codex-answer 'Late' 1 1)))
+  =^  repeated  core  (run (when core in-one-hour) purge)
+  ;:  weld
+    (expect-eq !>(2) !>((lent (cancels moves))))
+    (expect-eq !>(%.y) !>((cancel-on moves (request-wire %question %q1 1))))
+    (expect-eq !>(%.y) !>((cancel-on moves (request-wire %context %page 2))))
+    (expect-eq !>(%.y) !>((lien moves |=(c=card:agent:gall =(c leave)))))
+    (expect-eq !>(~) !>(outstanding-keens:(saved core)))
+    (expect-eq !>([%failed %unknown]) !>([execution effect]:job))
+    (expect-eq !>(%unknown) !>(effect:(need (peek-work core %question %root %q1))))
+    (expect-eq !>(%working) !>(status:(~(got by contexts:(peek-ai core)) %other)))
+    (expect-eq !>(~) !>((passes (weld late repeated))))
   ==
 ::
 ::  Attaching evidence never grants provider egress implicitly.
@@ -3656,6 +3868,29 @@
     (expect-eq !>(%.y) !>((offers after 'seer/lookup-learning')))
   ==
 ::
+++  test-long-default-source-label
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =/  prefix  (crip (reap 239 'a'))
+  =/  locator  (cat 3 prefix 'é.txt')
+  =/  attach
+    |=  label=@t
+    =/  body
+      ;:  (cury cat 3)
+        'owner=~zod&stack=s1&kind=file&content=Text&return=inbox&locator='
+        prefix  '%C3%A9.txt&label='  label
+        '&operation-id=attach&idempotency-epoch='  (peek-epoch core)
+      ==
+    =/  sent  (exchange core owner %'POST' '/apps/seer/actions/add-context-source' ~ `[(met 3 body) body])
+    %+  turn  ~(val by contexts:(peek-ai core.sent))
+    |=  source=context-source
+    [status label locator]:source
+  ;:  weld
+    (expect-eq !>(~[[%ready prefix locator]]) !>((attach '')))
+    (expect-eq !>(~[[%ready 'Named' locator]]) !>((attach 'Named')))
+    (expect-eq !>(~) !>((attach (cat 3 prefix 'xx'))))
+  ==
+::
 ++  test-browser-source-preparation-accepts-decimal-budgets
   ^-  tang
   =/  core  (connect ag %codex)
@@ -3721,6 +3956,37 @@
     (expect-eq !>(200) !>(status-code.header))
     (expect-eq !>(`'application/json') !>((get-header:http 'content-type' headers.header)))
     (expect-eq !>(`expected) !>((de:json:html q:(need data))))
+  ==
+::
+++  test-clay-member-attachment
+  ^-  tang
+  =/  stacks  (~(put by *(map @tas stack)) %s1 (create-stack:effects [~zod 'Notes' %s1 %none fixed-now fixed-now] ~))
+  =/  offered
+    |=  [coverage=evidence-coverage locator=@t expected=tape]
+    =/  source=context-source
+      %*  .  *context-source
+        id       %notes
+        scope    [%stack ~zod %s1 ~]
+        kind     %clay
+        label    'Notes'
+        locator  locator
+        status   %ready
+        active   %.y
+      ==
+    =/  text  '=== listing notes\0a/notes/file/txt'
+    =/  result  (publish-snapshot:ev ~zod fixed-now source text coverage locator ~ %clay-text *evidence-state)
+    =/  contexts  (~(put by *(map @tas context-source)) %notes source.result)
+    =/  html
+      %-  en-xml:html
+      %:  render:index
+        ~zod  stacks  ~  ~  ~  contexts  store.result  ~  ~  ~  ~  ~
+        [%stack ~zod %s1]  ~  ~  ~  ~  ~  ~  ~  *agent-state  *learning-state  ~  %.n
+      ==
+    ?=(^ (find "name=\"locator\" value=\"{expected}\"" html))
+  ;:  weld
+    (expect-eq !>(%.y) !>((offered %listing '/~zod/base/notes' "/~zod/base/notes/file/txt")))
+    (expect-eq !>(%.y) !>((offered %listing '/notes' "/notes/file/txt")))
+    (expect-eq !>(%.n) !>((offered %full '/~zod/base' "/~zod/base/notes/file/txt")))
   ==
 ::
 ::  the clay picker links each file back to the stack page that asked;
@@ -3824,6 +4090,26 @@
     (expect-eq !>(%.y) !>((lte (met 3 (en:json:html unchanged)) 1.024)))
   ==
 ::
+++  test-foreign-retries-need-files
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =/  check
+    |=  [locator=@t act=action]
+    =.  core  (do core [%add-context-source %clay [%stack ~zod %s1 ~] %clay 'File' locator ''])
+    =^  moves  core  (run core act)
+    =/  source  (~(got by contexts:(peek-ai core)) %clay)
+    ;:  weld
+      (expect-eq !>([%failed 'remote-file-required']) !>([status error]:source))
+      (expect-eq !>(~) !>((passes moves)))
+      (expect-eq !>(~) !>(outstanding-keens:(saved core)))
+    ==
+  ;:  weld
+    (check '/~nec/base' [%retry-context-source %clay])
+    (check '/~nec/base' [%refresh-context-source %clay])
+    (check '/~nec/base/image/png' [%retry-context-source %clay])
+    (check '/~nec/base/image/png' [%refresh-context-source %clay])
+  ==
+::
 ++  test-manifest-timeout-follows-current-browse
   ^-  tang
   =/  core  (do ag [%fetch-remote-manifest ~nec])
@@ -3838,6 +4124,8 @@
   =^  expired  core  (arvo core /shared-manifest-timeout/~nec wake)
   =/  failed  (~(got by remote-manifests:(saved core)) ~nec)
   =^  late  core  (arvo core /shared-manifest-timeout/~nec wake)
+  =^  reply  core
+    (on-agent:core /shared-manifest/~nec [%fact %noun !>([%0 `(list manifest-entry)`~[[/notes/txt 'Late' %txt 10]]])])
   ;:  weld
     (expect-eq !>((add fixed-now ~s10)) !>(at.pending))
     (expect-eq !>(pending) !>(kept))
@@ -3845,6 +4133,8 @@
     (expect-eq !>(*@da) !>(at.failed))
     (expect-eq !>(~[[%pass /shared-manifest/~nec %agent [~nec %seer] %leave ~]]) !>((passes expired)))
     (expect-eq !>(~) !>((passes late)))
+    (expect-eq !>(failed) !>((~(got by remote-manifests:(saved core)) ~nec)))
+    (expect-eq !>(~) !>((passes reply)))
   ==
 ::
 ::  each way a source on another ship is fetched watches the publisher's
@@ -3876,21 +4166,64 @@
   =/  first  (generation core)
   =^  timed-out  core  (arvo core /shared-timeout/clay/(scot %ud first) wake)
   =/  failed  status:(~(got by contexts:(peek-ai core)) %clay)
+  =^  repeated  core  (arvo core /shared-timeout/clay/(scot %ud first) wake)
   =^  retried  core  (run core [%retry-context-source %clay])
   =/  second  (generation core)
+  =^  stale  core  (arvo core /shared-timeout/clay/(scot %ud first) wake)
   =.  core  (take-clay core %clay second 'Clay text')
   =/  loaded  status:(~(got by contexts:(peek-ai core)) %clay)
   =^  refreshed  core  (run core [%refresh-context-source %clay])
   =/  third  (generation core)
+  =/  stopped  (do core [%cancel-work [%context ~zod %root %clay]])
+  =/  late  (take-clay stopped %clay third 'Too late')
+  =/  retired  (do core [%retire-operation-epoch ~])
   ;:  weld
     (expect-eq !>((fetch first)) !>((shared added)))
     (expect-eq !>(%failed) !>(failed))
+    (expect-eq !>(~[[%pass /shared-fetch/clay/(scot %ud first) %agent [~nec %seer] %leave ~]]) !>((shared timed-out)))
+    (expect-eq !>(~) !>((shared repeated)))
+    (expect-eq !>(~) !>((shared stale)))
     (expect-eq !>((fetch second)) !>((shared retried)))
     (expect-eq !>(%ready) !>(loaded))
     (expect-eq !>((fetch third)) !>((shared refreshed)))
     (expect-eq !>(%.y) !>(&((lth first second) (lth second third))))
+    (expect-eq !>(~) !>((~(get by outstanding-keens:(saved stopped)) %clay)))
+    (expect-eq !>(~) !>((~(get by outstanding-keens:(saved retired)) %clay)))
+    (expect-eq !>(contexts:(peek-ai stopped)) !>(contexts:(peek-ai late)))
     %+  expect-eq  !>(`(unit keen-track)``[~nec /base/fixture/txt fixed-now])
     !>((~(get by outstanding-keens:(saved core)) %clay))
+  ==
+::
+++  test-publisher-removal-stops-sources
+  ^-  tang
+  =/  peer  stack-feed-peer
+  =/  wire  /import/~nec/shared
+  =/  core  +:(on-agent:ag wire [%fact %seer-stack !>((need (peek-stack peer %shared)))])
+  =/  scope=context-scope  [%stack ~nec %shared `%c1]
+  =.  core  (do core [%add-context-source %web scope %web 'Page' 'https://example.com/page' ''])
+  =.  core  (do core [%add-context-source %file scope %clay 'File' '/~nec/base/notes/txt' ''])
+  =.  core  (do core [%add-context-source %card [%stack ~nec %shared `%c2] %note 'Sibling' '' 'Sibling'])
+  =.  core  (do core [%add-context-source %stack [%stack ~nec %shared ~] %note 'Parent' '' 'Parent'])
+  =.  peer  (do peer [%delete-item %shared %c1])
+  =/  next  (need (peek-stack peer %shared))
+  =/  check
+    |=  [fact=cage whole=?]
+    =/  [moves=(list card:agent:gall) after=agent:gall]  (on-agent:core wire [%fact fact])
+    =/  sources  contexts:(peek-ai after)
+    =/  live  |=(id=@tas active:(~(got by sources) id))
+    =/  repeated  -:(on-agent:after wire [%fact fact])
+    =/  leave=card:agent:gall  [%pass /shared-fetch/file/0 %agent [~nec %seer] %leave ~]
+    ;:  weld
+      (expect-eq !>([%.n %.n !whole !whole]) !>([(live %web) (live %file) (live %card) (live %stack)]))
+      (expect-eq !>(~[(request-wire %context %web 1)]) !>((cancels moves)))
+      (expect-eq !>(%.y) !>((lien moves |=(c=card:agent:gall =(c leave)))))
+      (expect-eq !>(~) !>(outstanding-keens:(saved after)))
+      (expect-eq !>(~) !>((passes repeated)))
+    ==
+  ;:  weld
+    (check [%seer-stack !>(next)] %.n)
+    (check [%seer-primary-delta !>([%update-stack ~nec next])] %.n)
+    (check [%seer-primary-delta !>([%delete-stack ~nec %shared])] %.y)
   ==
 ::
 ++  test-remote-delete-archives-exact-scope
@@ -4240,6 +4573,33 @@
   =/  rest  (slag (add u.at (lent tag)) html)
   =/  stop  (need (find "\"" rest))
   $(out [(crip (scag stop rest)) out], html (slag stop rest))
+::
+++  test-cancel-returns-to-stack
+  ^-  tang
+  =/  core  core:connected-question
+  =.  core  +:(web-source core %page 'https://example.com/a')
+  =/  st  (saved core)
+  =/  html
+    %-  en-xml:html
+    %:  render:index
+      ~zod  stacks.st  ~  ~  questions.st  contexts.st  evidence.st
+      models.st  ~  ~  ~  ~  [%stack ~zod %s1]  ~  ~  ~  ~  ~  ~  ~
+      operating.st  learning.st  ~  %.n
+    ==
+  =/  returns=(list ?)
+    |-
+    =/  at  (find "action=\"/apps/seer/actions/cancel-work\"" html)
+    ?~  at  ~
+    =/  rest  (slag u.at html)
+    =/  end  (need (find "</form>" rest))
+    =/  form  (scag end rest)
+    :-  ?&  ?=(^ (find "name=\"owner\" value=\"~zod\"" form))
+            ?=(^ (find "name=\"stack\" value=\"s1\"" form))
+            ?=(~ (find "name=\"return\" value=\"inbox\"" form))
+        ==
+    $(html (slag end rest))
+  (expect-eq !>(~[%.y %.y]) !>(returns))
+::
 ::  +post-answer: POST a grade form for .rev as operation .op to .url,
 ::  citing .revision as head-revision if there is one; the response,
 ::  every card, and the next core, back under +bol as +show's is
@@ -4367,7 +4727,7 @@
 ::
 ++  test-imported-card-forms
   ^-  tang
-  ::  The key format produced by +import-from-file, without a Clay read.
+  ::  A digit-leading key from a file imported before answers entered the hash.
   =/  id  (string-to-symbol "{<(sham %seer ~zod 'front' 0v1)>}")
   =/  rev  (card-in id)
   =/  core  (do ag [%new-stack %s1 'Stack' ~])
@@ -4391,6 +4751,24 @@
     (expect-eq !>(`(list review)`~[rev]) !>((peek-queue raised)))
     (expect-eq !>(~) !>((peek-queue core.plain)))
     (expect-eq !>(~) !>(items:(need (peek-stack deleted %s1))))
+  ==
+::
+++  test-deleted-card-forgets-first-show
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c1 'Old' *perm-config 'old' 'back'])
+  =.  core  +:(show core)
+  =/  removed  (do core [%delete-item %s1 %c1])
+  =/  dropped  (do core [%delete-stack ~zod %s1])
+  =/  next  (when removed in-one-hour)
+  =.  next  (do next [%new-item ~zod ~zod %s1 %c1 'New' *perm-config 'new' 'back'])
+  =.  next  (do next [%answered-item ~zod %s1 %c1 %good])
+  =/  event  (need (get:revlog-on review-log:(saved next) next-review-id:(saved core)))
+  ;:  weld
+    (expect-eq !>(`fixed-now) !>((~(get by pending-show:(saved core)) (card-in %c1))))
+    (expect-eq !>(~) !>(pending-show:(saved removed)))
+    (expect-eq !>(~) !>(pending-show:(saved dropped)))
+    (expect-eq !>(in-one-hour) !>(shown-at.event))
   ==
 ::
 ::  the revision the page shows on all four grade forms is the one

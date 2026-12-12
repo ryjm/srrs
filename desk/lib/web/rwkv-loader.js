@@ -224,17 +224,17 @@
       }
       if (config.head === null || config.fresh) return null;
       var engine = await engineFor(deps, config, held);
-      var rows;
+      var body;
       try {
         // the ship's clock, the one its revlog uses: a browser clock behind
         // the newest answer would query before the history it replays
-        rows = await engine.predict({ now_ms: config.now_ms, events: config.revlog });
+        var rows = await engine.predict({ now_ms: config.now_ms, events: config.revlog });
+        body = pokeBody(config, rows, "rwkv-" + config.head + "-" + config.now_ms);
       } catch (err) {
         // the engine may be broken; the next run loads a new one
         release(held);
         throw err;
       }
-      var body = pokeBody(config, rows, "rwkv-" + config.head + "-" + config.now_ms);
       var res = await deps.fetch(POKE_URL, {
         method: "POST",
         credentials: "same-origin",
