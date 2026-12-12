@@ -3888,17 +3888,21 @@
   =/  remote-stack  (need (peek-stack peer %orphan))
   =.  core  +:(on-agent:core /import/~nec/orphan [%fact %seer-stack !>(remote-stack)])
   =.  core  (do core [%add-context-source %remote [%stack ~nec %orphan ~] %note 'Remote' '' 'Remote evidence'])
+  =.  core  (do core [%add-context-source %fetch [%stack ~zod %orphan ~] %clay 'Pending' '/~nec/base/fixture/txt' ''])
+  =.  core  (do core [%add-context-source %other [%stack ~zod %keep ~] %clay 'Other' '/~nec/base/other/txt' ''])
+  =/  pending  outstanding-keens:(saved core)
   =/  before  (peek-ai core)
   =/  source  (~(got by contexts.before) %orphan)
   ::  Preserve the current saved vase/mold ([%3 seer-state]); remove the
   ::  first state field's parent
   ::  without invoking deletion. This is not an old-state migration fixture.
-  =/  saved  on-save:core
-  =.  saved  saved(q [%3 (~(del by stacks.before) %orphan) +>.q.saved])
-  =.  core  +:(on-load:ag saved)
+  =/  snapshot  on-save:core
+  =.  snapshot  snapshot(q [%3 (~(del by stacks.before) %orphan) +>.q.snapshot])
+  =.  core  +:(on-load:ag snapshot)
   =.  core  (do core [%archive-orphan-contexts ~])
   =/  swept  (peek-ai core)
   =/  archived  (~(got by contexts.swept) %orphan)
+  =/  remaining  outstanding-keens:(saved core)
   =/  version  (peek-version core %context ~zod %root %orphan)
   =.  core  (do core [%archive-orphan-contexts ~])
   =/  repeated  (peek-ai core)
@@ -3907,6 +3911,9 @@
   =/  history-rows  (json-rows history 'contexts')
   =/  historical=json  ?~(history-rows o+~ i.history-rows)
   ;:  weld
+    (expect-eq !>(%.y) !>((~(has by pending) %fetch)))
+    (expect-eq !>(%.n) !>((~(has by remaining) %fetch)))
+    (expect-eq !>((~(got by pending) %other)) !>((~(got by remaining) %other)))
     (expect-eq !>(%.n) !>(active.archived))
     (expect-eq !>(+(generation.source)) !>(generation.archived))
     (expect-eq !>((~(got by contexts.before) %keep)) !>((~(got by contexts.swept) %keep)))

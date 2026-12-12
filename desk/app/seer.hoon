@@ -3471,6 +3471,7 @@
       $(rows t.rows)
     =.  contexts.state
       (~(put by contexts.state) id source(active %.n, generation +(generation.source), updated-at now.bol))
+    =.  outstanding-keens.state  (~(del by outstanding-keens.state) id)
     $(rows t.rows)
       %remove-context-source
     =/  maybe-source  (~(get by contexts.state) id.act)
