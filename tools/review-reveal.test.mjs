@@ -26,6 +26,7 @@ const ANSWER = "/apps/seer/actions/conditional-answer";
 const HOME = "/apps/seer";
 const REVIEW = "/apps/seer/review";
 const INBOX = "/apps/seer/inbox";
+const STACK = "/apps/seer/stack/~zod/notes";
 const CARD = "~nec|shared|card";
 const reveal = (revision) => `reveal|${CARD}|${revision}`;
 const CALL_MS = 10_000;
@@ -54,6 +55,20 @@ function review(revision) {
       </section>`;
 }
 
+function fileForm() {
+  return `<form data-context-form>
+    <select data-context-type><option value="file">File</option></select>
+    <input name="label">
+    <div data-context-kind="file">
+      <input type="file" data-context-file>
+      <span data-context-file-status></span>
+      <input type="hidden" name="locator" data-context-file-locator>
+      <textarea hidden name="content" data-context-file-content></textarea>
+    </div>
+    <button data-context-submit>Attach</button>
+  </form>`;
+}
+
 // The review is at /apps/seer and /apps/seer/review; the inbox has no card.
 function page(path, revision) {
   return `<!doctype html><html><head><script src="/htmx.js"></script>
@@ -61,7 +76,7 @@ function page(path, revision) {
     <body hx-boost="true" hx-target="#seer-app" hx-select="#seer-app"
       hx-swap="outerHTML show:top"><main id="seer-app">
       <nav><a href="${REVIEW}">Review</a> <a href="${INBOX}">Inbox</a></nav>
-      ${path === INBOX ? "<section>Inbox</section>" : review(revision)}
+      ${path === INBOX ? "<section>Inbox</section>" : path === STACK ? fileForm() : review(revision)}
     </main></body></html>`;
 }
 
@@ -393,4 +408,40 @@ test("Back to the same card at the same revision keeps it revealed", async (t) =
   await browser.swap(() => browser.press("3"));
   assert.equal(await browser.grades(), 1);
   assert.deepEqual(server.posts, ["0v1"]);
+});
+
+test("clearing a local file discards its bytes and any pending read", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  await browser.open(`${server.origin}${STACK}`);
+  const states = await browser.run(`(async () => {
+    const form = document.querySelector("[data-context-form]");
+    const input = form.querySelector("[data-context-file]");
+    const select = file => {
+      const transfer = new DataTransfer();
+      if (file) transfer.items.add(file);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const values = () => {
+      const data = new FormData(form);
+      return [data.get("locator"), data.get("content"), form.querySelector("button").disabled];
+    };
+    let reading;
+    const file = new File(["first"], "notes.txt");
+    file.text = () => reading = File.prototype.text.call(file);
+    select(file);
+    await reading;
+    const ready = values();
+    select(null);
+    const cleared = values();
+    select(file);
+    select(null);
+    await reading;
+    return [ready, cleared, values()];
+  })()`);
+  assert.deepEqual(states, [["notes.txt", "first", false], ["", "", true], ["", "", true]]);
 });
