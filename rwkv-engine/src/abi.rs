@@ -2,15 +2,16 @@
 //! it is passed to, with the same length, which frees it. Lengths outside
 //! `0..=i32::MAX` and null pointers are refused before any ownership is
 //! taken. `predict` output is borrowed until the next `predict` or the end
-//! of the instance.
+//! of the instance. The instance keeps the state of its last replay for the
+//! next `predict` (RWKV.md, "Replay").
 
 use std::cell::RefCell;
 
-use crate::seer;
+use crate::seer::Replay;
 use crate::Engine;
 
 thread_local! {
-    static ENGINE: RefCell<Option<Engine>> = const { RefCell::new(None) };
+    static REPLAY: RefCell<Option<Replay>> = const { RefCell::new(None) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -49,7 +50,7 @@ pub unsafe extern "C" fn load_weights(ptr: i32, len: i32) -> i32 {
     };
     match Engine::load(&weights) {
         Ok(engine) => {
-            ENGINE.with(|slot| *slot.borrow_mut() = Some(engine));
+            REPLAY.with(|slot| *slot.borrow_mut() = Some(Replay::new(engine)));
             0
         }
         Err(_) => 1,
@@ -61,8 +62,8 @@ pub unsafe extern "C" fn load_weights(ptr: i32, len: i32) -> i32 {
 #[no_mangle]
 pub unsafe extern "C" fn predict(ptr: i32, len: i32) -> i32 {
     let output = unsafe { take(ptr, len) }.and_then(|input| {
-        ENGINE.with(|slot| match slot.borrow_mut().as_mut() {
-            Some(engine) => seer::predict(engine, &input).ok(),
+        REPLAY.with(|slot| match slot.borrow_mut().as_mut() {
+            Some(replay) => replay.predict(&input).ok(),
             None => None,
         })
     });

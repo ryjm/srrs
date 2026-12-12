@@ -28,6 +28,7 @@ const REVIEW = "/apps/seer/review";
 const INBOX = "/apps/seer/inbox";
 const CARD = "~nec|shared|card";
 const reveal = (revision) => `reveal|${CARD}|${revision}`;
+const CALL_MS = 10_000;
 
 function review(revision) {
   const form = (grade) => `
@@ -111,12 +112,17 @@ function chromium() {
 
 // One headless tab, driven over the DevTools protocol. It only loads the
 // local pages above, so it runs without the sandbox, which hosts that
-// restrict user namespaces cannot provide.
+// restrict user namespaces cannot provide. Chromium loads a profile's
+// cookies only once it holds their encryption key, which by default it asks
+// the desktop keyring for (the Keychain on macOS); a keyring that is locked
+// or never answers holds every http request, the first navigation included,
+// so the profile keeps its key itself.
 async function tab(t, exe) {
   const profile = await mkdtemp(join(tmpdir(), "seer-reveal-"));
   const proc = spawn(exe, [
     "--headless=new", "--no-sandbox", "--remote-debugging-port=0", `--user-data-dir=${profile}`,
-    "--no-first-run", "--no-default-browser-check", "--disable-gpu", "about:blank",
+    "--no-first-run", "--no-default-browser-check", "--disable-gpu",
+    "--password-store=basic", "--use-mock-keychain", "about:blank",
   ], { stdio: "ignore" });
   const exited = new Promise((done) => proc.once("exit", done));
   let socket = null;
@@ -146,10 +152,18 @@ async function tab(t, exe) {
     if (message.error) call.fail(new Error(message.error.message));
     else call.done(message.result);
   };
+  // a call Chromium does not answer fails the test and names the call
   const send = (method, params = {}) => new Promise((done, fail) => {
     next += 1;
-    pending.set(next, { done, fail });
-    socket.send(JSON.stringify({ id: next, method, params }));
+    const id = next;
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      const error = new Error(`Chromium did not answer ${method} in ${CALL_MS} ms`);
+      fail(Object.assign(error, { unanswered: true }));
+    }, CALL_MS);
+    const settle = (end) => (value) => { clearTimeout(timer); end(value); };
+    pending.set(id, { done: settle(done), fail: settle(fail) });
+    socket.send(JSON.stringify({ id, method, params }));
   });
   const run = async (expression) => {
     const { result, exceptionDetails } = await send("Runtime.evaluate", {
@@ -172,9 +186,11 @@ async function tab(t, exe) {
     async open(url) {
       await send("Page.navigate", { url });
       for (let tries = 0; tries < 200; tries += 1) {
+        // a document still committing may refuse the call; one that never
+        // answers fails
         const ready = await run(
           "document.readyState === 'complete' && typeof htmx === 'object'",
-        ).catch(() => false);
+        ).catch((error) => { if (error.unanswered) throw error; return false; });
         if (ready) break;
         await sleep(25);
       }
