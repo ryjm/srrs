@@ -784,11 +784,13 @@
     ^+  this
     =.  ..emit
       (emit-primary [%delete-item our.bol name.stack item])
+    =.  ..emit
     %~  update-stack  stack-emit
     %=  stack
       items  (~(del by items.stack) item)
       review-items  (~(del by review-items.stack) item)
     ==
+    ~(update-review stack-emit stak)
   ::
   ++  add-item
     |=  =item
@@ -2766,7 +2768,7 @@
   =<  abet
   =/  rows  ~(tap in parents)
   |-
-  ?~  rows  this
+  ?~  rows  ~(update-review stack-emit stak)
   =/  current  (~(get by stacks.state) i.rows)
   =.  ..emit
     %-  emit-primary
@@ -2934,7 +2936,8 @@
     =/  their-stack=stack
       (~(got by stack-subs) [owner.act stak.act])
     =<  abet
-    (~(copy-stack stack-emit their-stack) keep-learned.act)
+    =.  ..emit  (~(copy-stack stack-emit their-stack) keep-learned.act)
+    ~(update-review stack-emit stak)
       %answered-item
     ::  a refused conditional answer changes nothing, so check first
     ::
