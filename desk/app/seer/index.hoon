@@ -1609,14 +1609,19 @@
                   async function loadContextFile(input) {
                     var form = input.closest("[data-context-form]");
                     var file = input.files && input.files[0];
-                    if (!form || !file) { return; }
+                    if (!form) { return; }
                     var content =
                       form.querySelector("[data-context-file-content]");
                     var locator =
                       form.querySelector("[data-context-file-locator]");
                     var label = form.querySelector("input[name=label]");
                     if (content) { content.value = ""; }
+                    if (locator) { locator.value = ""; }
                     syncContextForm(form);
+                    if (!file) {
+                      contextFormStatus(form, "");
+                      return;
+                    }
                     if (file.size > 131072) {
                       contextFormStatus(
                         form,
@@ -1630,6 +1635,7 @@
                     );
                     try {
                       var text = await file.text();
+                      if (input.files[0] !== file) { return; }
                       if (new TextEncoder().encode(text).length > 131072) {
                         throw new Error(
                           "Choose a text file smaller than 128 KB."
@@ -1655,6 +1661,7 @@
                       );
                       syncContextForm(form);
                     } catch (error) {
+                      if (input.files[0] !== file) { return; }
                       if (content) { content.value = ""; }
                       contextFormStatus(
                         form,
