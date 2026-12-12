@@ -645,24 +645,44 @@
   |=  car=card
   this(cards [car cards])
 ::
+::  Keep the wire molds the follower reads, with a new card's schedule.
+::
+++  shared-item
+  |=  =item
+  item(learn (learn [.2.5 0 0]), last-review ~)
+::
+++  shared-stack
+  |=  =stack
+  stack(items (~(run by items.stack) shared-item), review-items ~)
+::
+++  emit-local
+  |=  del=primary-delta
+  (emit [%give %fact ~[/seer-primary] %seer-primary-delta !>(del)])
+::  A path fact reaches every watcher, including those from before
+::  reload. Only /seer-primary can carry the owner's full deltas.
+::
 ++  emit-primary
   |=  del=primary-delta
-  =/  target=(unit @tas)
-    ?+  del  ~
-      [%add-item * * *]            ?:(=(our.bol who.del) `stack.del ~)
-      [%add-review-item * * *]     ?:(=(our.bol who.del) `stack.del ~)
-      [%delete-item * * *]         ?:(=(our.bol who.del) `stack.del ~)
-      [%delete-review-item * * *]  ?:(=(our.bol who.del) `stack.del ~)
-      [%update-stack * *]          ?:(=(our.bol who.del) `name.data.del ~)
-      [%delete-stack * *]          ?:(=(our.bol who.del) `stack.del ~)
+  =.  ..emit  (emit-local del)
+  ?.  ?=(?(%add-item %delete-item %update-stack %delete-stack) -.del)  this
+  ?.  =(our.bol who.del)  this
+  =/  name
+    ?-  -.del
+      %add-item      stack.del
+      %delete-item   stack.del
+      %update-stack  name.data.del
+      %delete-stack  stack.del
     ==
-  %-  emil
-  %-  zing
-  :~  ~[[%give %fact ~[/seer-primary] %seer-primary-delta !>(del)]]
-    ::
-      ?~  target  ~
-      ~[[%give %fact ~[/stack/[u.target]] %seer-primary-delta !>(del)]]
-  ==
+  =/  feed=path  /stack/[name]
+  ?.  (~(any by sup.bol) |=([=ship =path] =(feed path)))  this
+  =/  public=primary-delta
+    ?-  -.del
+      %add-item      del(data (shared-item data.del))
+      %delete-item   del
+      %update-stack  del(data (shared-stack data.del))
+      %delete-stack  del
+    ==
+  (emit [%give %fact ~[feed] %seer-primary-delta !>(public)])
 ::
 ++  emit-action
   |=  =action
@@ -737,21 +757,23 @@
       ==
     ~(update-review stack-emit stak)
   ::
-  ++  update-stack
+  ++  update-stack  (save-stack %.y)
+  ::  Answers and timer wakes are private even in their timing.
+  ::
+  ++  save-stack
+    |=  publish=?
     ^+  this
     =.  ..emit  this(stak stack)
-    ?:  (~(has by stacks) name.stack)
-      %.  [%update-stack our.bol stack]
-      %=  emit-primary
-        stacks  (~(put by stacks) name.stack stack)
-      ==
-    this
+    ?.  (~(has by stacks) name.stack)  this
+    =.  stacks.state  (~(put by stacks) name.stack stack)
+    (?:(publish emit-primary emit-local) [%update-stack our.bol stack])
   ::
   ++  review-stack
     |=  owner=@p
     ^+  this
     =.  ..emit
-      %~  update-stack  stack-emit
+      %.  %.n
+      %~  save-stack  stack-emit
       %=  stack
         review-items  items.stack
       ==
@@ -781,9 +803,10 @@
     (~(add-review-item stack-emit stak) item)
   ::
   ++  edit-item
-    |=  =item
+    |=  [=item publish=?]
     ^+  this
-    %~  update-stack  stack-emit
+    %.  publish
+    %~  save-stack  stack-emit
     %=  stack
       items  (~(uni by items.stack) (my ~[[name.item item]]))
       review-items
@@ -796,7 +819,8 @@
     |=  =item
     ^+  this
     =.  ..emit
-      %~  update-stack  stack-emit
+      %.  %.n
+      %~  save-stack  stack-emit
       %=    stack
           review-items
         (~(uni by review-items.stack) (my ~[[name.item item]]))
@@ -807,7 +831,8 @@
     |=  =item
     ^+  this
     =.  ..emit
-      %~  update-stack  stack-emit
+      %.  %.n
+      %~  save-stack  stack-emit
       %=  stack
         review-items  (~(del by review-items.stack) name.item)
       ==
@@ -835,7 +860,7 @@
     ::  leaves: the row's last-review decides whether its answers are
     ::  live in the rwkv replay
     ::
-    =.  ..emit  (~(edit-item stack-emit stack) graded)
+    =.  ..emit  (~(edit-item stack-emit stack) graded %.n)
     =.  ..emit  (~(delete-review-item stack-emit stak) graded)
     (emit schedule-card)
   ::
@@ -2869,7 +2894,7 @@
     =/  item=item  (~(got by items.stack) name.act)
     =/  next  (edit-item:effects src.bol now.bol item title.act front.act back.act)
     =<  abet
-    %.  next
+    %.  [next %.y]
     %~  edit-item  stack-emit  stack
       %raise-item
     =/  stack  (~(got by stacks) stak.act)
@@ -5310,6 +5335,8 @@
   |=  stack-name=@tas
   ^-  (quip card _state)
   =/  =stack  (~(got by stacks.state) stack-name)
+  ::  Empty paths reply to this watcher alone.
+  =?  stack  !=(our.bol src.bol)  (shared-stack stack)
   :_  state
   [%give %fact ~ %seer-stack !>(stack)]~
 ::
