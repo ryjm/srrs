@@ -388,6 +388,8 @@
   =/  control  receipt-control
   =/  missing  (operation-receipt-at:effects receipt-control fixed-now 'missing' `0x5555)
   =/  full  (operation-receipt-at:effects control(receipt-count 4.096) fixed-now 'missing' `0x5555)
+  =/  actions  (json-field (receipt-json:effects full 32.768) 'legal_next_actions')
+  ?>  ?=(%a -.actions)
   =/  next  (add fixed-now ~s1)
   =/  retired  control(epoch next)
   =/  expired  (operation-receipt-at:effects retired fixed-now 'edit-1' `0x1234)
@@ -401,6 +403,8 @@
     (expect-eq !>(%unknown) !>(effect.missing))
     (expect-eq !>(%budget-exhausted) !>(status.full))
     (expect-eq !>(%none) !>(effect.full))
+    (expect-eq !>(%.y) !>((lien p.actions |=(a=json =([%s '/apps/seer/settings'] a)))))
+    (expect-eq !>(%.n) !>((lien p.actions |=(a=json =([%s 'seer/retire-operation-epoch'] a)))))
     (expect-eq !>(%replay-expired) !>(status.expired))
     (expect-eq !>(%replay-expired) !>(status.unknown))
     (expect-eq !>(ack) !>(acknowledged))
