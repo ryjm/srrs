@@ -3240,6 +3240,41 @@
     (expect-eq !>(%.y) !>(?=(^ (request-on fresh-cards (request-wire %question %q3 1)))))
   ==
 ::
+++  test-purge-cancels-dependent-requests
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c1 'Card' *perm-config 'front' 'back'])
+  =.  core  (connect core %codex)
+  =/  profile  (~(got by models:(peek-ai core)) %codex-test)
+  =.  core  +:(web-source core %page 'https://example.com/page')
+  =.  core  +:(arvo core (request-wire %context %page 1) (finished 200 ~ 'Evidence'))
+  =.  core  (do core [%set-context-egress %page (silt ~[%codex])])
+  =/  page  (~(got by contexts:(peek-ai core)) %page)
+  =.  core  (do core [%ask-card %q1 ~zod %s1 %c1 %ask profile 'Explain' ~[[%page 0 ~ %.y %.y]] 65.536 32.768])
+  =.  core  (do core [%refresh-context-source %page])
+  =.  core  +:(web-source core %other 'https://example.com/other')
+  =.  core  (do core [%add-context-source %file [%stack ~zod %s1 ~] %clay 'File' '/~nec/base/file/txt' ''])
+  =.  core  (take-clay core %file 0 'File text')
+  =.  core  (do core [%refresh-context-source %file])
+  =/  file  (~(got by contexts:(peek-ai core)) %file)
+  =/  purge=action  [%purge-evidence (silt ~[(need snapshot.page) (need snapshot.file)])]
+  =^  moves  core  (run core purge)
+  =/  job  (need (peek-work core %question %root %q1))
+  =/  leave=card:agent:gall  [%pass /shared-fetch/file/(scot %ud generation.file) %agent [~nec %seer] %leave ~]
+  =^  late  core  (arvo core (request-wire %question %q1 1) (finished 200 ~ (codex-answer 'Late' 1 1)))
+  =^  repeated  core  (run (when core in-one-hour) purge)
+  ;:  weld
+    (expect-eq !>(2) !>((lent (cancels moves))))
+    (expect-eq !>(%.y) !>((cancel-on moves (request-wire %question %q1 1))))
+    (expect-eq !>(%.y) !>((cancel-on moves (request-wire %context %page 2))))
+    (expect-eq !>(%.y) !>((lien moves |=(c=card:agent:gall =(c leave)))))
+    (expect-eq !>(~) !>(outstanding-keens:(saved core)))
+    (expect-eq !>([%failed %unknown]) !>([execution effect]:job))
+    (expect-eq !>(%unknown) !>(effect:(need (peek-work core %question %root %q1))))
+    (expect-eq !>(%working) !>(status:(~(got by contexts:(peek-ai core)) %other)))
+    (expect-eq !>(~) !>((passes (weld late repeated))))
+  ==
+::
 ::  Attaching evidence never grants provider egress implicitly.
 ::
 ++  test-source-egress-requires-owner-grant

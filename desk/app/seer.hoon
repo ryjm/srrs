@@ -2765,6 +2765,9 @@
       ?:  ?&(?=(^ next) active.u.next)  ~
       `(cancel-card:net (request-wire key attempt.u.old))
     moves
+  =^  moves  state
+    ?.  ?=(%purge-evidence -.semantic)  [moves state]
+    (cancel-purged original keys moves)
   =/  failure  failure.operating.state
   =/  no-change
     ?&  ?=(~ keys)
@@ -4221,6 +4224,32 @@
     ?.  (~(has in ids) u.snapshot.source)  source
     source(status %failed, error 'evidence-purged', generation +(generation.source), updated-at now.bol)
   [~ state]
+::
+::  Purge has already redacted the rows and reindexed the failed jobs.
+::  Cancel only transports that were active before that transition.
+::
+++  cancel-purged
+  |=  [before=seer-state keys=(list entity-key) moves=(list card)]
+  ^-  (quip card _state)
+  |-
+  ?~  keys  [moves state]
+  =/  key  i.keys
+  ?.  ?=(?(%question %change %context) kind.key)  $(keys t.keys)
+  =/  keen  ?:(=(%context kind.key) (~(get by outstanding-keens.before) id.key) ~)
+  ?^  keen
+    =/  source  (~(got by contexts.before) id.key)
+    =.  outstanding-keens.state  (~(del by outstanding-keens.state) id.key)
+    ?.  ?&(active.source =(%pending status.source))  $(keys t.keys)
+    =/  wire  [%shared-fetch id.key (scot %ud generation.source) ~]
+    =/  leave=card  [%pass wire %agent [who.u.keen %seer] %leave ~]
+    $(keys t.keys, moves [leave moves])
+  =/  job  (~(get by jobs.operating.before) key)
+  ?~  job  $(keys t.keys)
+  =/  running  =(%running execution.u.job)
+  =?  state  ?&(!=(%context kind.key) ?|(running =(%unknown effect.u.job)))
+    (mark-unknown key %evidence-purged)
+  ?.  running  $(keys t.keys)
+  $(keys t.keys, moves [(cancel-card:net (request-wire key attempt.u.job)) moves])
 ::
 ++  collect-retained
   ^-  (quip card _state)
