@@ -118,10 +118,9 @@ impl SrsModel {
         }
     }
 
-    fn feature_mlp(&self, features: &[f32]) -> Vec<f32> {
-        let mut features = features.to_vec();
-        self.zero_unused_features(&mut features);
-        let mut x = self.features_0.apply(&features);
+    fn feature_mlp(&self, features: &mut [f32]) -> Vec<f32> {
+        self.zero_unused_features(features);
+        let mut x = self.features_0.apply(features);
         silu_in_place(&mut x);
         x = self.features_norm.apply(&x);
         x = self.features_3.apply(&x);
@@ -131,7 +130,11 @@ impl SrsModel {
 
     /// The recurrent trunk of the per-review answer pass; the heads do not
     /// feed the next state and are not computed.
-    pub(super) fn review_next_state(&self, features: &[f32], state: SrsStateRef<'_>) -> SrsState {
+    pub(super) fn review_next_state(
+        &self,
+        features: &mut [f32],
+        state: SrsStateRef<'_>,
+    ) -> SrsState {
         let x = self.feature_mlp(features);
 
         let states = [
@@ -167,14 +170,13 @@ impl SrsModel {
 
     pub(super) fn review_retrievability_features(
         &self,
-        features: &[f32],
+        features: &mut [f32],
         state: SrsStateRef<'_>,
         scratch: &mut ReviewRetrievabilityScratch,
     ) -> f32 {
-        let mut features = features.to_vec();
-        self.zero_unused_features(&mut features);
+        self.zero_unused_features(features);
         self.features_0
-            .apply_into(&features, &mut scratch.feature_hidden);
+            .apply_into(features, &mut scratch.feature_hidden);
         silu_in_place(&mut scratch.feature_hidden);
         self.features_norm
             .apply_into(&scratch.feature_hidden, &mut scratch.normalized_features);

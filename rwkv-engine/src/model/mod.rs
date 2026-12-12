@@ -67,10 +67,10 @@ impl Engine {
         if input.ease.is_none() {
             return;
         }
-        let features = self.features.features_for(input);
+        let mut features = self.features.features_for(input);
         let next_state = self
             .model
-            .review_next_state(&features, self.states.state_ref(input));
+            .review_next_state(&mut features, self.states.state_ref(input));
         self.features.store_review(input);
         self.states.store(input, next_state);
     }
@@ -90,9 +90,9 @@ impl Engine {
         queries
             .iter()
             .map(|input| {
-                let features = self.features.features_for(input);
+                let mut features = self.features.features_for(input);
                 self.model.review_retrievability_features(
-                    &features,
+                    &mut features,
                     self.states.state_ref(input),
                     &mut scratch,
                 )
