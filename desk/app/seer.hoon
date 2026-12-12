@@ -2800,6 +2800,9 @@
 ++  retain-receipt
   |=  [receipt=operation-receipt moves=(list card)]
   ^-  (quip card _state)
+  ::  Only retirement can enter a full epoch. Success resets the count
+  ::  before this point; a refused retirement has no slot to record it.
+  ?:  (gte receipt-count.operating.state 4.096)  [~ state]
   =.  operating.state
     %=  operating.state
       receipts       (~(put by receipts.operating.state) [epoch.receipt id.receipt] receipt)
