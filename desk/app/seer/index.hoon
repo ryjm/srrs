@@ -511,7 +511,13 @@
             ;input(type "hidden", name "work-owner", value (scow %p owner.key));
             ;input(type "hidden", name "work-scope", value (trip scope.key));
             ;input(type "hidden", name "work-id", value (trip id.key));
-            ;input(type "hidden", name "return", value (trip return));
+            ;*  ?:  ?=(%stack -.page)
+                  (context-return-fields [%stack owner.page name.page ~])
+                ?:  ?=(%stack-browse -.page)
+                  (context-return-fields [%stack owner.page name.page ~])
+                :~
+                  ;input(type "hidden", name "return", value (trip return));
+                ==
             ;button.danger(type "submit"): Cancel request
           ==
     ==
