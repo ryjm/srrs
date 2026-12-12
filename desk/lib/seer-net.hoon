@@ -444,11 +444,11 @@
     =/  close  (find "-->" more)
     $(tap ?~(close ~ (slag (add u.close 3) more)))
   =/  name  (tag-name t.tap)
-  ?:  ?|(=("script" name) =("style" name) =("noscript" name) =("template" name) =("svg" name))
-    =/  close  (find-close t.tap name)
-    $(tap close, out [' ' out])
-  =/  close  (find ">" more)
-  =/  next  ?~(close ~ (slag +(u.close) more))
+  =/  next  (after-tag t.tap)
+  ?:  ?&  ?~(t.tap %.n !=('/' i.t.tap))
+          ?|(=("script" name) =("style" name) =("noscript" name) =("template" name) =("svg" name))
+      ==
+    $(tap (find-close next name), out [' ' out])
   ?:  (~(has in block-tags) (crip name))
     $(tap next, out ['\0a' out])
   $(tap next, out [' ' out])
@@ -470,24 +470,32 @@
   %-  cass
   |-
   ?~  rest  ~
-  ?.  ?|  &((gte i.rest 'a') (lte i.rest 'z'))
-          &((gte i.rest 'A') (lte i.rest 'Z'))
-          &((gte i.rest '0') (lte i.rest '9'))
+  ?:  ?|  =('/' i.rest)  =('>' i.rest)  =(' ' i.rest)
+          =('\09' i.rest)  =('\0a' i.rest)  =('\0c' i.rest)  =('\0d' i.rest)
       ==
     ~
   [i.rest $(rest t.rest)]
 ::
+++  after-tag
+  |=  tap=tape
+  ^-  tape
+  =/  quote=@  0
+  |-
+  ?~  tap  ~
+  ?:  !=(0 quote)  $(tap t.tap, quote ?:(=(quote i.tap) 0 quote))
+  ?:  ?|(=('\22' i.tap) =('\27' i.tap))  $(tap t.tap, quote i.tap)
+  ?:  =('>' i.tap)  t.tap
+  $(tap t.tap)
+::
 ++  find-close
   |=  [tap=tape name=tape]
   ^-  tape
-  =/  needle  (weld "</" name)
-  =/  lowered  (cass tap)
-  =/  at  (find needle lowered)
+  |-
+  =/  at  (find "</" tap)
   ?~  at  ~
-  =/  rest  (slag u.at tap)
-  =/  close  (find ">" rest)
-  ?~  close  ~
-  (slag +(u.close) rest)
+  =/  rest  (slag +(u.at) tap)
+  ?.  =(name (tag-name rest))  $(tap rest)
+  (after-tag rest)
 ::
 ++  entity
   |=  tap=tape
