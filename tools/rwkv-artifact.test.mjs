@@ -5,8 +5,10 @@
 // RWKV_ARTIFACT_OPTIONAL=1 they skip it instead, for a local run that
 // has not built them.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -69,6 +71,34 @@ test("real artifact: weights.bin and engine.wasm are the pinned files, and the m
     engine: { url: "engine.wasm", sha256: engine },
     weights: { url: "weights.bin", sha256: weights },
   });
+});
+
+test("parity refuses a work directory that aliases its golden fixtures", { skip }, (t) => {
+  const root = mkdtempSync(join(tmpdir(), "rwkv parity "));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const engine = join(root, "rwkv-engine");
+  const work = join(engine, "tests/fixtures");
+  mkdirSync(work, { recursive: true });
+  mkdirSync(join(engine, "parity"));
+  symlinkSync(new URL(".", import.meta.url), join(root, "tools"));
+  symlinkSync(work, join(root, "output"));
+  const script = join(engine, "parity/run.sh");
+  copyFileSync(new URL("../rwkv-engine/parity/run.sh", import.meta.url), script);
+  copyFileSync(new URL("../rwkv-engine/parity/reference.rs", import.meta.url), join(engine, "parity/reference.rs"));
+  const golden = join(work, "reference-r.json");
+  writeFileSync(golden, "original");
+  // Run through the reference deletion, then fail the fork build offline.
+  const result = spawnSync("bash", ["-c", `
+    git() { mkdir -p "$PARITY_DIR/anki/rslib/src/bin"; }
+    cargo() { [[ "$*" == *"--example plan"* ]]; }
+    export -f git cargo
+    bash "$1"
+  `, "parity", script], { env: {
+    PATH: process.env.PATH, PROTOC: "protoc", PARITY_DIR: join(root, "output"),
+    RWKV_WEIGHTS: resolve(dir, "weights.bin"),
+  } });
+  assert.equal(readFileSync(golden, "utf8"), "original");
+  assert.equal(result.status, 2, result.stderr.toString());
 });
 
 async function quiet(fn) {
