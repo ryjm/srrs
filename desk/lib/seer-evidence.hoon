@@ -843,11 +843,18 @@
         ['text' s+(cut 3 [start (sub end start)] u.text)]
         ['max_bytes' (numb:enjs:format max-bytes)]
     ==
+  ::  A complete range can be smaller than a partial one: it drops
+  ::  omission metadata and the budget-exhausted status.
+  =/  full=(unit json)
+    ?:  (gth (sub requested-end start) max-bytes)  ~
+    `(render requested-end)
+  ?:  ?&(?=(^ full) (lte (met 3 (en:json:html u.full)) max-bytes))  u.full
+  ?:  =(start requested-end)  (error 'budget-exhausted')
   =/  empty  (render start)
   ?:  (gth (met 3 (en:json:html empty)) max-bytes)
     (error 'budget-exhausted')
-  =/  low  start
-  =/  high  requested-end
+  =/  low  +(start)
+  =/  high  (dec requested-end)
   =/  best  empty
   |-
   ?:  (gth low high)  best
@@ -856,6 +863,5 @@
   =/  candidate  (render end)
   ?:  (lte (met 3 (en:json:html candidate)) max-bytes)
     $(low +(middle), best candidate)
-  ?:  =(middle 0)  best
   $(high (dec middle))
 --

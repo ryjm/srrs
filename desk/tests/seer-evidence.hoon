@@ -131,6 +131,21 @@
     (expect-eq !>([twice 4 7 'abc']) !>((snag 4 anchored)))
     (expect-eq !>([twice 0 3 'abc']) !>((snag 5 anchored)))
   ==
+++  test-complete-snapshot-fits
+  ^-  tang
+  =/  locator  (crip (reap 1.024 'x'))
+  =/  saved  (publish-snapshot:ev ~zod fixed-now source 'é' %full locator ~ %note *evidence-state)
+  =/  id  (need snapshot.source.saved)
+  =/  roomy  (snapshot-projection:ev id 0 2 8.192 store.saved)
+  =/  limit  (met 3 (en:json:html roomy))
+  =/  exact  (snapshot-projection:ev id 0 2 limit store.saved)
+  =/  short  (snapshot-projection:ev id 0 2 (dec limit) store.saved)
+  ;:  weld
+    (expect-eq !>([%s 'ok']) !>((field exact 'status')))
+    (expect-eq !>([%s 'é']) !>((field exact 'text')))
+    (expect-eq !>(limit) !>((met 3 (en:json:html exact))))
+    (expect-eq !>([%s 'budget-exhausted']) !>((field short 'status')))
+  ==
 ::  Failed admission must preserve every old snapshot and body reference.
 ++  test-snapshot-admission-and-bounded-expansion
   =/  first  published
