@@ -1599,6 +1599,65 @@
     (expect-eq !>(~) !>(last-review.reset-item))
   ==
 ::
+::  Copy again from the browser while our graded card is waiting for
+::  its timer. The publisher has that card due and our queued card off.
+::
+++  test-copy-stack-merges-local-progress
+  ^-  tang
+  =/  core  (do ag [%new-stack %shared 'Local' ~])
+  =/  add-card
+    |=  [c=agent:gall who=@p id=@tas text=@t]
+    (do c [%new-item who who %shared id 'Card' *perm-config text 'back'])
+  =.  core  (add-card core ~zod %mine 'only here')
+  =.  core  (add-card core ~zod %graded 'old')
+  =.  core  (add-card core ~zod %queued 'queued')
+  =^  cards  core  (run core [%answered-item ~zod %shared %graded %good])
+  =/  timers  (review-timers cards)
+  ?>  ?=([* ~] timers)
+  =/  before  (need (peek-stack core %shared))
+  =/  graded  (~(got by items.before) %graded)
+  =/  peer  ~(. seer-agent %*(. bol our ~nec, src ~nec))
+  =.  peer  (do peer [%new-stack %shared 'Remote' ~])
+  =.  peer  (add-card peer ~nec %graded 'updated')
+  =.  peer  (add-card peer ~nec %queued 'queued')
+  =.  peer  (do peer [%answered-item ~nec %shared %queued %good])
+  =.  peer  (add-card peer ~nec %new 'only there')
+  =/  source  (need (peek-stack peer %shared))
+  =.  core  +:(on-agent:core /import/~nec/shared [%fact %seer-stack !>(source)])
+  =.  core  (do core [%copy-stack ~nec %shared %.n])
+  =/  first  (need (peek-stack core %shared))
+  =/  body
+    (crip "owner=~nec&stack=shared&idempotency-epoch={(trip (peek-epoch core))}&operation-id=copy-again")
+  =/  sent  (exchange core owner %'POST' '/apps/seer/actions/copy-stack' ~ `[(met 3 body) body])
+  =.  core  (agent-via core.sent bol)
+  =/  cmd  (make-command (slav %da (peek-epoch core)) 'copy-again' [%copy-stack ~nec %shared %.n])
+  =/  again  (need (peek-stack core %shared))
+  =/  copied  (~(got by items.again) %graded)
+  =/  due  (need (peek-stack +:(arvo core wire.i.timers wake) %shared))
+  =/  kept  (need (peek-stack (do core [%copy-stack ~nec %shared %.y]) %shared))
+  =/  mine  (~(get by items.before) %mine)
+  ;:  weld
+    (expect-eq !>(mine) !>((~(get by items.first) %mine)))
+    (expect-eq !>('only there') !>((front-of first %new)))
+    (expect-eq !>('ok') !>((json-text (peek-receipt core cmd) 'status')))
+    (expect-eq !>('updated') !>((front-of again %graded)))
+    (expect-eq !>(learn.graded) !>(learn.copied))
+    (expect-eq !>(last-review.graded) !>(last-review.copied))
+    (expect-eq !>(items.first) !>(items.again))
+    (expect-eq !>(review-items.first) !>(review-items.again))
+    (expect-eq !>(mine) !>((~(get by review-items.again) %mine)))
+    (expect-eq !>(%.y) !>((~(has by review-items.again) %new)))
+    (expect-eq !>(%.n) !>((~(has by review-items.again) %graded)))
+    (expect-eq !>(%.y) !>((~(has by review-items.again) %queued)))
+    (expect-eq !>(%.y) !>((~(has by review-items.due) %graded)))
+    (expect-eq !>(mine) !>((~(get by items.kept) %mine)))
+    (expect-eq !>(mine) !>((~(get by review-items.kept) %mine)))
+    (expect-eq !>(%.n) !>((~(has by review-items.kept) %queued)))
+    (expect-eq !>(%.y) !>((~(has by review-items.kept) %graded)))
+    %+  expect-eq  !>(learn:(~(got by items.source) %queued))
+    !>(learn:(~(got by items.kept) %queued))
+  ==
+::
 ::  A catalog response replaces one provider's models; an empty response
 ::  withdraws nothing, and a signed-out provider cannot be refreshed.
 ::

@@ -7,6 +7,11 @@ The browser interface uses server-rendered Hoon and HTMX 2.0.2, vendored into th
 ## Browser workflows
 
 - **Review** is for studying due cards; **Library** is for managing stacks.
+- **Copy stack** merges a followed stack into the local stack of the same name.
+  Local-only cards stay. Matching cards get the publisher's content but keep
+  your progress and queue status. New cards start with no local grades.
+  The `%copy-stack` action with `keep-learned` set to true takes the
+  publisher's progress and queue status for copied cards instead.
 - **Inbox** is for card drafts and proposed changes. Review the actual card
   content before approving it. Preparing draft sources does not invoke AI:
   continue in an assistant connected to Seer using the message shown in the draft,
