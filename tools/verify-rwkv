@@ -17,7 +17,9 @@ unset RWKV_ARTIFACT_OPTIONAL
     "$dist/weights.bin" tests/fixtures/revlog.json >"$dist/native-r.json"
   RWKV_WEIGHTS=$dist/weights.bin cargo test --quiet --locked --release -- --nocapture
 )
-out=$(cd "$root" && RWKV_ARTIFACT_DIR=$dist node --test tools/*.test.mjs 2>&1) || {
+# The skip check below reads the plain spec reporter's summary.
+out=$(cd "$root" && FORCE_COLOR=0 RWKV_ARTIFACT_DIR=$dist \
+  node --test --test-reporter=spec tools/*.test.mjs 2>&1) || {
   echo "$out"
   exit 1
 }
