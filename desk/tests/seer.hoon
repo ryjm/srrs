@@ -3002,6 +3002,28 @@
     (expect-eq !>([%failed 'fetch-failed']) !>(empty))
   ==
 ::
+++  test-numbered-work-reads
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =/  id  (@tas '1web')
+  =^  ignored  core  (web-source core id 'https://example.com/a')
+  =/  job  (mole |.((need (peek-work core %context %root id))))
+  =/  version  (mole |.((need (peek-version core %context ~zod %root id))))
+  =/  op=state-operation  [%create-stack %other '' 'Another' '' '' '' '' '']
+  =/  fences=(list entity-precondition)  ~[[[%stack ~zod %root %other] ~ %.y %.n]]
+  =.  core  (do core [%propose-change (@tas '2plan') 'Create' 'Stack' ~[op] fences])
+  =/  preview
+    %-  mole
+    |.
+    =/  res  (on-peek:core /x/preview-change/2plan/[(scot %ud 32.768)])
+    ?>  ?=([~ ~ *] res)
+    (json-text (need ((soft json) q.q.u.u.res)) 'status')
+  ;:  weld
+    (expect-eq !>(`%running) !>((bind job |=(w=work-record execution.w))))
+    (expect-eq !>(`%.y) !>((bind version |=(v=entity-version present.v))))
+    (expect-eq !>(`'ok') !>(preview))
+  ==
+::
 ::  a work id need not parse as a symbol: the reply to a web source
 ::  named 1web settles it, and so does the deadline of one named 2web
 ::

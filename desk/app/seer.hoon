@@ -502,13 +502,13 @@
       =/  result  (operation-result:sc i.t.t.path)
       ``json+!>(result)
         [%x %preview-change @ @ ~]
-      =/  preview  (change-preview:sc (slav %tas i.t.t.path))
+      =/  preview  (change-preview:sc (@tas i.t.t.path))
       ``json+!>((preview-json:effects preview (slav %ud i.t.t.t.path)))
         [%x %preview-proposal @ @ @ ~]
-      =/  session  (~(get by captures.state) (slav %tas i.t.t.path))
+      =/  session  (~(get by captures.state) (@tas i.t.t.path))
       =/  draft=(unit proposal)
         ?~  session  ~
-        (~(get by proposals.u.session) (slav %tas i.t.t.t.path))
+        (~(get by proposals.u.session) (@tas i.t.t.t.path))
       =/  preview=plan-preview
         ?~  draft  [%invalid %not-found 0x0 stacks.state ~ ~]
         (proposal-preview:effects our.bol now.bol stacks.state versions.operating.state u.draft)
@@ -548,13 +548,13 @@
       =/  key=entity-key
         %-  need
         %-  (soft entity-key)
-        [(slav %tas i.t.t.path) (slav %p i.t.t.t.path) (slav %tas i.t.t.t.t.path) (slav %tas i.t.t.t.t.t.path)]
+        [(slav %tas i.t.t.path) (slav %p i.t.t.t.path) (@tas i.t.t.t.t.path) (@tas i.t.t.t.t.t.path)]
       ``noun+!>((~(get by versions.operating.state) key))
         [%x %work @ @ @ @ ~]
       =/  key=entity-key
         %-  need
         %-  (soft entity-key)
-        [(slav %tas i.t.t.path) (slav %p i.t.t.t.path) (slav %tas i.t.t.t.t.path) (slav %tas i.t.t.t.t.t.path)]
+        [(slav %tas i.t.t.path) (slav %p i.t.t.t.path) (@tas i.t.t.t.t.path) (@tas i.t.t.t.t.t.path)]
       ``noun+!>((~(get by jobs.operating.state) key))
         [%x %context-source @ ~]
       ``noun+!>((~(get by contexts.state) (@tas i.t.t.path)))
