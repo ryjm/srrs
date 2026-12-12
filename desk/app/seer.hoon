@@ -5995,7 +5995,7 @@
         =/  back  (crip i.t.a)
         =/  uid
           %-  string-to-symbol
-          "{<(sham %seer our.bol front eny.bol)>}"
+          "{<(sham %seer our.bol front back eny.bol)>}"
         :-  ~
         :-  uid
         %-  create-item
