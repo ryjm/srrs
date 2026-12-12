@@ -131,19 +131,29 @@
 ::  +rwkv-queue: due cards from fresh predictions, capped at max-daily:
 ::  cards with r below target, ascending r; then sm-2 due cards with no
 ::  prediction, in sm-2 order; then, while short of min-daily, the
-::  lowest-r cards left.
+::  lowest-r cards left. cards with equal r keep their .cards order.
 ::
 ++  rwkv-queue
   |=  [cfg=rwkv-config r=(map card-key @rd) cards=(list review) sm2=(list review)]
   ^-  (list review)
+  ::  +sort pivots on a list's first element, so a run of equal scores,
+  ::  as a collapsed model gives every card, costs it a pass per card.
+  ::  it sorts the distinct scores instead, each keeping its cards in
+  ::  .cards order, the order a stable sort gives. -0 and 0 are equal
+  ::  scores with different bits, so they share one run
+  ::
+  =/  runs=(map @rd (list review))
+    %+  roll  (flop cards)
+    |=  [rev=review runs=(map @rd (list review))]
+    =/  p  (~(get by r) `card-key`[who.rev stack.rev item.rev])
+    ?~  p  runs
+    =/  k=@rd  ?:(=(.~-0 u.p) .~0 u.p)
+    (~(put by runs) k [rev (~(gut by runs) k ~)])
   =/  scored=(list [rev=review p=@rd])
-    %+  sort
-      %+  murn  cards
-      |=  rev=review
-      =/  p  (~(get by r) `card-key`[who.rev stack.rev item.rev])
-      ?~  p  ~
-      `[rev u.p]
-    |=([a=[rev=review p=@rd] b=[rev=review p=@rd]] (lth:rd p.a p.b))
+    %-  zing
+    %+  turn  (sort ~(tap in ~(key by runs)) lth:rd)
+    |=  p=@rd
+    (turn (~(got by runs) p) |=(rev=review [rev p]))
   =/  low  |=([rev=review p=@rd] (lth:rd p target.cfg))
   =/  due=(list review)
     %+  weld  (turn (skim scored low) head)
