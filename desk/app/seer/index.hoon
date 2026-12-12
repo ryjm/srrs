@@ -5920,7 +5920,8 @@
         ;+  (work-panel [%context our %root context-id] 'inbox')
       ==
       ;div.context-source-actions
-        ;+  ?.  =(%failed status.source)  ;span.hidden;
+        ;+  ?.  ?&(=(%web kind.source) =(%failed status.source))
+              ;span.hidden;
             ;form.inline
               =method   "post"
               =action   "/apps/seer/actions/retry-context-source"
