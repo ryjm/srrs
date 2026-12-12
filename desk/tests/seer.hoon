@@ -911,6 +911,34 @@
     (expect-eq !>('Edited') !>(title.content:(~(got by items.copied) %c1)))
   ==
 ::
+++  test-queue-plan-stays-local
+  ^-  tang
+  =/  subs=bitt:gall  (my ~[[~[/remote] ~zod /stack/shared]])
+  =/  peer  (agent-via stack-feed-peer %*(. bol our ~nec, src ~nec, sup subs))
+  =.  peer  (do peer [%answered-item ~nec %shared %c1 %good])
+  =/  apply
+    |=  op=state-operation
+    =/  fences  (capture-preconditions:effects ~nec versions.operating:(saved peer) ~[op])
+    =/  staged  (do peer [%propose-change %plan 'Update' 'Update card' ~[op] fences])
+    =/  digest  (need plan:(~(got by changes:(peek-ai staged)) %plan))
+    (run staged [%apply-change %plan digest])
+  =/  [cards=(list card:agent:gall) queued=agent:gall]
+    (apply [%queue-card %shared %c1 '' '' '' 'A' 'one' 'back'])
+  =/  edits  -:(apply [%edit-card %shared %c1 'A' 'changed' 'back' 'A' 'one' 'back'])
+  =/  sent
+    |=  [moves=(list card:agent:gall) feed=path]
+    %+  lien  moves
+    |=  c=card:agent:gall
+    ?.  ?=([%give %fact * %seer-primary-delta *] c)  %.n
+    (lien paths.p.c |=(p=path =(p feed)))
+  =/  stack  (need (peek-stack queued %shared))
+  ;:  weld
+    (expect-eq !>(%.y) !>((~(has by review-items.stack) %c1)))
+    (expect-eq !>(%.y) !>((sent cards /seer-primary)))
+    (expect-eq !>(%.n) !>((sent cards /stack/shared)))
+    (expect-eq !>(%.y) !>((sent edits /stack/shared)))
+  ==
+::
 ::  all blobs together stay within +rwkv-store-cap: an upload past it is
 ::  refused and not stored; one that lands exactly on it is stored, and
 ::  bytes already stored do not count twice
