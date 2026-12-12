@@ -3225,6 +3225,34 @@
   ^-  @t
   (clean-body:effects front.content:(~(got by items.stack) name))
 ::
+++  test-imported-card-forms
+  ^-  tang
+  ::  The key format produced by +import-from-file, without a Clay read.
+  =/  id  (string-to-symbol "{<(sham %seer ~zod 'front' 0v1)>}")
+  =/  rev  (card-in id)
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 id 'Card' *perm-config 'front' 'back'])
+  =^  page  core  (show core)
+  =/  shown  (head-revision-of core)
+  =/  graded  (answer-form core 'grade' rev 'good' `shown)
+  =/  url  (crip "/seer/learn/s1/{(trip id)}.json")
+  =/  learned  -:(send core.graded owner %'GET' url ~ ~)
+  ::  Raising and deleting via the stack page would also need a Clay
+  ::  desk listing. Use the key the review form rendered.
+  =/  key  (@tas (snag 0 (form-values page "item")))
+  =/  raised  (do core.graded [%raise-item ~zod %s1 key])
+  =/  plain  (plain-answer raised 'plain' rev 'good')
+  =/  deleted  (do raised [%delete-item %s1 key])
+  ;:  weld
+    (expect-eq !>(id) !>(key))
+    (expect-eq !>(200) !>((status learned)))
+    (expect-eq !>(~) !>((peek-queue core.graded)))
+    (expect-eq !>(1) !>((lent (review-timers cards.graded))))
+    (expect-eq !>(`(list review)`~[rev]) !>((peek-queue raised)))
+    (expect-eq !>(~) !>((peek-queue core.plain)))
+    (expect-eq !>(~) !>(items:(need (peek-stack deleted %s1))))
+  ==
+::
 ::  the revision the page shows on all four grade forms is the one
 ::  stacks.json returns, and a form citing it grades the head as a plain
 ::  answer does: it logs the answer, consumes the shown stamp, moves the

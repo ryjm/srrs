@@ -1040,7 +1040,7 @@
     (stack-status-to-json (~(got by stacks) stack-name))
       [[[~ %json] [%seer %learn @t @t ~]] ~]
     =/  stack-name  (slav %tas i.t.t.site.request-line)
-    =/  item-name   (slav %tas i.t.t.t.site.request-line)
+    =/  item-name   (card-reference i.t.t.t.site.request-line)
     =/  =stack      (~(got by stacks) stack-name)
     =/  =item       (~(got by items.stack) item-name)
     %+  respond-payload  eyre-id
@@ -1372,7 +1372,7 @@
       [[~ [%apps %seer %actions %ask-card ~]] ~]
     =/  owner          (slav %p (form-got fields 'owner'))
     =/  stack-name     (slav %tas (form-got fields 'stack'))
-    =/  item-name      (slav %tas (form-got fields 'item'))
+    =/  item-name      (card-reference (form-got fields 'item'))
     =/  prompt         (form-got fields 'question')
     =/  mode-name      (slav %tas (form-got fields 'mode'))
     =/  mode=assistant-mode
@@ -1537,7 +1537,7 @@
   ::
       [[~ [%apps %seer %actions %raise-item ~]] ~]
     =/  stack-name  (slav %tas (form-got fields 'stack'))
-    =/  item-name   (slav %tas (form-got fields 'item'))
+    =/  item-name   (card-reference (form-got fields 'item'))
     %:  apply-web-action
       eyre-id
       [%raise-item our.bol stack-name item-name]
@@ -1547,7 +1547,7 @@
   ::
       [[~ [%apps %seer %actions %delete-item ~]] ~]
     =/  stack-name  (slav %tas (form-got fields 'stack'))
-    =/  item-name   (slav %tas (form-got fields 'item'))
+    =/  item-name   (card-reference (form-got fields 'item'))
     %:  apply-web-action
       eyre-id
       [%delete-item stack-name item-name]
@@ -1598,6 +1598,15 @@
   ?:  =('' value)  ~
   `value
 ::
+::  Imported card keys can start with a digit. Only a new name must
+::  parse as a Hoon symbol; references keep the stored slug verbatim.
+::
+++  card-reference
+  |=  id=@t
+  ^-  @tas
+  ?>  (valid-slug id)
+  (@tas id)
+::
 ++  form-scope
   |=  fields=(map @t @t)
   ^-  context-scope
@@ -1605,7 +1614,7 @@
   ?:  =('capture' kind)  [%capture (slav %tas (form-got fields 'scope-id'))]
   ?:  =('change' kind)  [%change (slav %tas (form-got fields 'scope-id'))]
   =/  card  (optional-form-text fields 'card')
-  [%stack (slav %p (form-got fields 'owner')) (slav %tas (form-got fields 'stack')) ?~(card ~ `(slav %tas u.card))]
+  [%stack (slav %p (form-got fields 'owner')) (slav %tas (form-got fields 'stack')) (bind card card-reference)]
 ::
 ++  form-return
   |=  fields=(map @t @t)
@@ -2759,7 +2768,7 @@
   :*  %answered-item
       (slav %p (form-got fields 'owner'))
       (slav %tas (form-got fields 'stack'))
-      (slav %tas (form-got fields 'item'))
+      (card-reference (form-got fields 'item'))
       (grade (form-got fields 'answer'))
   ==
 ::
