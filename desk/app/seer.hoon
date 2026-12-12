@@ -5099,6 +5099,8 @@
   =/  slot  (~(get by accounts.state) provider)
   ?~  slot  [~ state]
   ?.  ?&(?=(^ active.renewal.u.slot) =(serial serial.u.active.renewal.u.slot))  [~ state]
+  ::  Clearing the slot resets its serial, not outstanding Behn waits.
+  ?.  (gte now.bol deadline.u.active.renewal.u.slot)  [~ state]
   =^  moves  state  (system-command [%fail-renewal provider serial %renewal-timeout %.n])
   [[(cancel-card:net /seer-renew/(scot %tas provider)/(scot %ud serial)) moves] state]
 ::
