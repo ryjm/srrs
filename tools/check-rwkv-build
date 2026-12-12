@@ -76,9 +76,14 @@ no_host_paths "$work/ambient-flags/engine.wasm"
 pass "an empty CARGO_ENCODED_RUSTFLAGS and other RUSTFLAGS change nothing"
 
 mkdir -p "$work/cwd/target-rel/wasm32-unknown-unknown/release"
+ln -s "$(cd "${CARGO_HOME:-$HOME/.cargo}" && pwd)" "$work/cwd/cargo home"
 printf 'an older build\n' >"$work/cwd/target-rel/wasm32-unknown-unknown/release/rwkv_engine.wasm"
-(cd "$work/cwd" && CARGO_TARGET_DIR=target-rel "$root/tools/build-rwkv-artifact" "$work/relative") \
-  >"$work/relative.log" 2>&1 || fail "relative CARGO_TARGET_DIR build: $(tail -5 "$work/relative.log")"
+(cd "$work/cwd" && CARGO_HOME="cargo home" CARGO_TARGET_DIR=target-rel CARGO_NET_OFFLINE=true \
+  "$root/tools/build-rwkv-artifact" "$work/relative") \
+  >"$work/relative.log" 2>&1 || fail "relative Cargo directories: $(tail -5 "$work/relative.log")"
 cmp -s "$work/reference/engine.wasm" "$work/relative/engine.wasm" ||
   fail "relative CARGO_TARGET_DIR packaged a wasm other than the one it compiled"
 pass "relative CARGO_TARGET_DIR packages the wasm it compiled, not an older one"
+cmp -s "$work/reference/THIRD-PARTY-LICENSES" "$work/relative/THIRD-PARTY-LICENSES" ||
+  fail "relative CARGO_HOME packaged different dependency licenses"
+pass "relative CARGO_HOME uses the registry the build read"

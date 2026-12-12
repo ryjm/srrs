@@ -27,6 +27,8 @@ target=${CARGO_TARGET_DIR:-$engine/target}
 case $target in /*) ;; *) target=$PWD/$target ;; esac
 wasm=$target/wasm32-unknown-unknown/release/rwkv_engine.wasm
 cargo_home=${CARGO_HOME:-$HOME/.cargo}
+case $cargo_home in /*) ;; *) cargo_home=$PWD/$cargo_home ;; esac
+export CARGO_HOME=$cargo_home
 
 # Settings that change what rustc emits are refused rather than baked into
 # the pinned bytes. Rustflags are not on the list: the build sets
