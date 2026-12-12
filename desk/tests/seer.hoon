@@ -2749,6 +2749,29 @@
     (expect-eq !>(%working) !>(status:(~(got by changes:(peek-ai planned)) %plan)))
   ==
 ::
+++  test-finished-after-deadline
+  ^-  tang
+  =/  due  (add fixed-now ~m3)
+  =/  core  (when core:connected-question due)
+  =^  reply  core  (arvo core (request-wire %question %q1 1) (finished 200 ~ (codex-answer 'Late' 1 1)))
+  =/  question  (~(got by questions:(peek-ai core)) %q1)
+  =/  job  (need (peek-work core %question %root %q1))
+  =^  timer  core  (arvo core (deadline-wire %question %q1 1) wake)
+  =/  plan  (finish-card-plan (when pending-card-plan due) %c1)
+  =/  change  (~(got by changes:(peek-ai plan)) %plan)
+  =/  planned  (need (peek-work plan %change %root %plan))
+  =/  web  (web-source (do ag [%new-stack %s1 'Stack' ~]) %page 'https://example.com/a')
+  =/  page  (when core.web (add fixed-now ~s20))
+  =^  redirect  page  (arvo page (request-wire %context %page 1) (finished 302 ~[['Location' '/next']] ''))
+  =/  source  (~(got by contexts:(peek-ai page)) %page)
+  ;:  weld
+    (expect-eq !>([%failed 'timeout' %unknown]) !>([status.question response.question effect.job]))
+    (expect-eq !>([%failed 'timeout' %unknown]) !>([status.change response.change effect.planned]))
+    (expect-eq !>([%failed 'timeout']) !>([status.source error.source]))
+    (expect-eq !>(0) !>((lent (requests redirect))))
+    (expect-eq !>(~) !>((cancels :(weld reply timer redirect))))
+  ==
+::
 ::  A deadline on running work is an unknown outcome: the provider may
 ::  have executed, so the record says so and the request is cancelled.
 ::
