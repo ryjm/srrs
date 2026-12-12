@@ -151,6 +151,14 @@
   =/  device  (get-string:net u.jon 'device_auth_id')
   =/  code  (get-string:net u.jon 'user_code')
   ?:  |(?=(~ device) ?=(~ code))  ~
+  ::  Return a parse failure while the caller can still settle the
+  ::  login. Empty fields cannot be polled and oversized ones cannot
+  ::  be stored in a challenge.
+  ?:  ?|  =('' u.device)  =('' u.code)
+          (gth (met 3 u.device) 1.024)
+          (gth (met 3 u.code) 1.024)
+      ==
+    ~
   =/  interval  (fall (get-number:net u.jon 'interval') 5)
   `[u.device u.code (max 2 (min 60 interval))]
 ::

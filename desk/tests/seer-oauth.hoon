@@ -95,6 +95,22 @@
     (expect-eq !>(~) !>((parse-usercode:oa 'not json')))
   ==
 ::
+++  test-device-challenge-field-limits
+  ^-  tang
+  =/  accepted
+    |=  [device=@t code=@t]
+    =/  body  (en:json:html (json-object ~[['device_auth_id' s+device] ['user_code' s+code]]))
+    ?=(^ (parse-usercode:oa body))
+  =/  limit  (rep 3 (reap 1.024 'x'))
+  =/  over  (cat 3 limit 'x')
+  ;:  weld
+    (expect-eq !>(%.n) !>((accepted '' 'a')))
+    (expect-eq !>(%.n) !>((accepted 'a' '')))
+    (expect-eq !>(%.n) !>((accepted over 'a')))
+    (expect-eq !>(%.n) !>((accepted 'a' over)))
+    (expect-eq !>(%.y) !>((accepted limit limit)))
+  ==
+::
 ++  test-parse-poll
   ^-  tang
   ;:  weld
