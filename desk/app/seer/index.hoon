@@ -2017,6 +2017,7 @@
                       return;
                     }
                     if (key === "Enter") {
+                      if (actionable(t)) { return; }
                       var row = selectedItem();
                       var focused = document.activeElement;
                       var inside = row && focused && focused !== row

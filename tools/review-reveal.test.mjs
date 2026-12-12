@@ -73,7 +73,10 @@ function stackCards() {
   return `<div class="item-list">
     <details class="item" open>
       <summary class="item-summary">First</summary>
-      <form class="ai-form"><textarea id="first-prompt"></textarea></form>
+      <form class="ai-form">
+        <textarea id="first-prompt"></textarea>
+        <button type="submit">Send request</button>
+      </form>
     </details>
     <details class="item">
       <summary class="item-summary">Second</summary>
@@ -239,10 +242,11 @@ async function tab(t, exe) {
         true`);
     },
     async press(key) {
-      const code = key === " " ? "Space" : `Digit${key}`;
-      const keyCode = key.charCodeAt(0);
+      const code = key === "Enter" ? "Enter" : key === " " ? "Space" : `Digit${key}`;
+      const text = key === "Enter" ? "\r" : key;
+      const keyCode = text.charCodeAt(0);
       await send("Input.dispatchKeyEvent", {
-        type: "keyDown", key, code, text: key, windowsVirtualKeyCode: keyCode,
+        type: "keyDown", key, code, text, windowsVirtualKeyCode: keyCode,
       });
       await send("Input.dispatchKeyEvent", {
         type: "keyUp", key, code, windowsVirtualKeyCode: keyCode,
@@ -421,6 +425,24 @@ test("Back to the same card at the same revision keeps it revealed", async (t) =
   await browser.swap(() => browser.press("3"));
   assert.equal(await browser.grades(), 1);
   assert.deepEqual(server.posts, ["0v1"]);
+});
+
+test("Enter on a focused submit button submits instead of reentering the form", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  await browser.open(`${server.origin}${STACK}`);
+  await browser.run(`const button = document.querySelector(".ai-form button");
+    window.submits = 0;
+    button.form.addEventListener("submit", event => {
+      event.preventDefault();
+      if (event.submitter === button) window.submits += 1;
+    }, true);
+    button.focus()`);
+  await browser.press("Enter");
+  assert.equal(await browser.run("window.submits"), 1);
 });
 
 test("the assistant shortcut follows the selected card past an open card", async (t) => {
