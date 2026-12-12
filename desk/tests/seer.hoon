@@ -2954,6 +2954,7 @@
   =/  challenge  (~(got by (peek-logins core)) %login-codex)
   =^  polled  core  (arvo core (poll-wire %login-codex 1) wake)
   =/  poll  (need (request-on polled (login-wire %login-codex %poll 1)))
+  =^  duplicate  core  (arvo core (poll-wire %login-codex 1) wake)
   =^  pending  core  (arvo core (login-wire %login-codex %poll 1) (finished 202 ~ '{"status":"pending"}'))
   =^  polled-again  core  (arvo core (poll-wire %login-codex 1) wake)
   =^  coded  core
@@ -2985,6 +2986,7 @@
     (expect-eq !>(codex-poll-url:oa) !>(url.poll))
     (expect-eq !>(`'dev-1') !>((get-string:net (body-json poll) 'device_auth_id')))
     (expect-eq !>(`'ABCD-EFGH') !>((get-string:net (body-json poll) 'user_code')))
+    (expect-eq !>(0) !>((lent (requests duplicate))))
     (expect-eq !>(`(add fixed-now ~s5)) !>((wait-on pending (poll-wire %login-codex 1))))
     (expect-eq !>(%.y) !>(?=(^ (request-on polled-again (login-wire %login-codex %poll 1)))))
     (expect-eq !>(%working) !>(status.exchanging))

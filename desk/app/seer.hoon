@@ -5230,6 +5230,7 @@
     [~ state]
   ?:  ?&(?=(^ deadline.req) (gte now.bol u.deadline.req))
     (system-command [%fail-login id attempt %expired])
+  ?^  inflight.req  [~ state]
   =.  logins.state  (~(put by logins.state) id req(inflight `%poll))
   :_  state
   ~[(iris-card:net (login-wire id %poll attempt) (poll-request:oa device-id.req user-code.req))]
