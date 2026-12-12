@@ -238,6 +238,7 @@
       var res = await deps.fetch(POKE_URL, {
         method: "POST",
         credentials: "same-origin",
+        redirect: "error",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: body,
       });
