@@ -57,8 +57,12 @@ function review(revision) {
 
 function fileForm() {
   return `<form data-context-form>
-    <select data-context-type><option value="file">File</option></select>
+    <select name="kind" data-context-type>
+      <option value="note">Note</option>
+      <option value="file">File</option>
+    </select>
     <input name="label">
+    <div data-context-kind="note"><textarea name="content"></textarea></div>
     <div data-context-kind="file">
       <input type="file" data-context-file>
       <span data-context-file-status></span>
@@ -446,6 +450,9 @@ test("clearing a local file discards its bytes and any pending read", async (t) 
   await browser.open(`${server.origin}${STACK}`);
   const states = await browser.run(`(async () => {
     const form = document.querySelector("[data-context-form]");
+    const kind = form.querySelector("[data-context-type]");
+    kind.value = "file";
+    kind.dispatchEvent(new Event("change", { bubbles: true }));
     const input = form.querySelector("[data-context-file]");
     const select = file => {
       const transfer = new DataTransfer();
@@ -471,4 +478,40 @@ test("clearing a local file discards its bytes and any pending read", async (t) 
     return [ready, cleared, values()];
   })()`);
   assert.deepEqual(states, [["notes.txt", "first", false], ["", "", true], ["", "", true]]);
+});
+
+test("Back restores source fields without a stale local file", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  await browser.open(`${server.origin}${STACK}`);
+  const prepared = await browser.run(`(async () => {
+    const kind = document.querySelector("[data-context-type]");
+    kind.value = "file";
+    kind.dispatchEvent(new Event("change", { bubbles: true }));
+    const input = document.querySelector("[data-context-file]");
+    const transfer = new DataTransfer();
+    const file = new File(["draft"], "notes.txt");
+    let reading;
+    file.text = () => reading = File.prototype.text.call(file);
+    transfer.items.add(file);
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await reading;
+    return new FormData(input.form).get("locator");
+  })()`);
+  assert.equal(prepared, "notes.txt");
+  await browser.follow(INBOX);
+  await browser.back();
+  const restored = await browser.run(`(() => {
+    const form = document.querySelector("[data-context-form]");
+    const note = form.querySelector('[data-context-kind="note"] textarea');
+    note.value = "new note";
+    const data = new FormData(form);
+    return [data.get("kind"), data.get("content"), data.get("locator"),
+      form.querySelector("[data-context-file-status]").textContent];
+  })()`);
+  assert.deepEqual(restored, ["note", "new note", null, ""]);
 });
