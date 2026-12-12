@@ -1101,7 +1101,7 @@
     (respond-page eyre-id [%subscriptions ~] ~)
       [[~ [%apps %seer %stack @t @t ~]] *]
     =/  owner  (slav %p i.t.t.t.site.request-line)
-    =/  name   (slav %tas i.t.t.t.t.site.request-line)
+    =/  name   (slug-reference i.t.t.t.t.site.request-line)
     =/  dsk     (get-arg args.request-line 'desk')
     =/  qry     (get-arg args.request-line 'q')
     =/  pick    (get-arg args.request-line 'pick')
@@ -1128,12 +1128,12 @@
     %-  json-response:gen
     [%a (turn all-reviews review-to-json)]
       [[[~ %json] [%seer %learn @t ~]] ~]
-    =/  stack-name  (slav %tas i.t.t.site.request-line)
+    =/  stack-name  (slug-reference i.t.t.site.request-line)
     %+  respond-payload  eyre-id
     %-  json-response:gen
     (stack-status-to-json (~(got by stacks) stack-name))
       [[[~ %json] [%seer %learn @t @t ~]] ~]
-    =/  stack-name  (slav %tas i.t.t.site.request-line)
+    =/  stack-name  (slug-reference i.t.t.site.request-line)
     =/  item-name   (slug-reference i.t.t.t.site.request-line)
     =/  =stack      (~(got by stacks) stack-name)
     =/  =item       (~(got by items.stack) item-name)
@@ -1205,7 +1205,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %new-item ~]] ~]
-    =/  stack-name  (slav %tas (form-got fields 'stack'))
+    =/  stack-name  (slug-reference (form-got fields 'stack'))
     =/  item-name   (slav %tas (form-got fields 'name'))
     =/  title       (form-got fields 'title')
     =/  front       (form-got fields 'front')
@@ -1267,7 +1267,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %review-stack ~]] ~]
-    =/  stack-name  (slav %tas (form-got fields 'stack'))
+    =/  stack-name  (slug-reference (form-got fields 'stack'))
     %:  apply-web-action
       eyre-id
       [%review-stack our.bol stack-name]
@@ -1416,7 +1416,7 @@
   ::
       [[~ [%apps %seer %actions %browse-remote-manifest ~]] ~]
     =/  owner       (slav %p (form-got fields 'owner'))
-    =/  stack-name  (slav %tas (form-got fields 'stack'))
+    =/  stack-name  (slug-reference (form-got fields 'stack'))
     =/  ship-raw    (form-got fields 'ship')
     =/  who=(unit @p)  (slaw %p ship-raw)
     ?~  who
@@ -1438,7 +1438,7 @@
   ::
       [[~ [%apps %seer %actions %share-clay-context ~]] ~]
     =/  owner       (slav %p (form-got fields 'owner'))
-    =/  stack-name  (slav %tas (form-got fields 'stack'))
+    =/  stack-name  (slug-reference (form-got fields 'stack'))
     =/  maybe-pax   (parse-clay-path (form-got fields 'path'))
     ?~  maybe-pax
       %^    respond-page
@@ -1454,7 +1454,7 @@
   ::
       [[~ [%apps %seer %actions %unshare-clay-context ~]] ~]
     =/  owner       (slav %p (form-got fields 'owner'))
-    =/  stack-name  (slav %tas (form-got fields 'stack'))
+    =/  stack-name  (slug-reference (form-got fields 'stack'))
     =/  maybe-pax   (parse-clay-path (form-got fields 'path'))
     ?~  maybe-pax
       (respond-page eyre-id [%stack owner stack-name] ~)
@@ -1467,7 +1467,7 @@
   ::
       [[~ [%apps %seer %actions %ask-card ~]] ~]
     =/  owner          (slav %p (form-got fields 'owner'))
-    =/  stack-name     (slav %tas (form-got fields 'stack'))
+    =/  stack-name     (slug-reference (form-got fields 'stack'))
     =/  item-name      (slug-reference (form-got fields 'item'))
     =/  prompt         (form-got fields 'question')
     =/  mode-name      (slav %tas (form-got fields 'mode'))
@@ -1604,7 +1604,7 @@
       [[~ [%apps %seer %actions %retry-card-question ~]] ~]
     =/  question-id  (slug-reference (form-got fields 'question-id'))
     =/  owner        (slav %p (form-got fields 'owner'))
-    =/  stack-name   (slav %tas (form-got fields 'stack'))
+    =/  stack-name   (slug-reference (form-got fields 'stack'))
     =/  target-page=page:index
       ?:  =('review' (form-got fields 'return'))
         [%review ~]
@@ -1619,7 +1619,7 @@
       [[~ [%apps %seer %actions %delete-card-question ~]] ~]
     =/  question-id  (slug-reference (form-got fields 'question-id'))
     =/  owner        (slav %p (form-got fields 'owner'))
-    =/  stack-name   (slav %tas (form-got fields 'stack'))
+    =/  stack-name   (slug-reference (form-got fields 'stack'))
     =/  target-page=page:index
       ?:  =('review' (form-got fields 'return'))
         [%review ~]
@@ -1632,7 +1632,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %raise-item ~]] ~]
-    =/  stack-name  (slav %tas (form-got fields 'stack'))
+    =/  stack-name  (slug-reference (form-got fields 'stack'))
     =/  item-name   (slug-reference (form-got fields 'item'))
     %:  apply-web-action
       eyre-id
@@ -1642,7 +1642,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %delete-item ~]] ~]
-    =/  stack-name  (slav %tas (form-got fields 'stack'))
+    =/  stack-name  (slug-reference (form-got fields 'stack'))
     =/  item-name   (slug-reference (form-got fields 'item'))
     %:  apply-web-action
       eyre-id
@@ -1652,7 +1652,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %delete-stack ~]] ~]
-    =/  stack-name  (slav %tas (form-got fields 'stack'))
+    =/  stack-name  (slug-reference (form-got fields 'stack'))
     %:  apply-web-action
       eyre-id
       [%delete-stack our.bol stack-name]
@@ -1662,7 +1662,7 @@
   ::
       [[~ [%apps %seer %actions %import ~]] ~]
     =/  ship        (slav %p (form-got fields 'ship'))
-    =/  stack-name  (slav %tas (form-got fields 'stack'))
+    =/  stack-name  (slug-reference (form-got fields 'stack'))
     %:  apply-web-action
       eyre-id
       [%import ship stack-name]
@@ -1672,7 +1672,7 @@
   ::
       [[~ [%apps %seer %actions %copy-stack ~]] ~]
     =/  owner       (slav %p (form-got fields 'owner'))
-    =/  stack-name  (slav %tas (form-got fields 'stack'))
+    =/  stack-name  (slug-reference (form-got fields 'stack'))
     %:  apply-web-action
       eyre-id
       [%copy-stack owner stack-name %.n]
@@ -1694,7 +1694,7 @@
   ?:  =('' value)  ~
   `value
 ::
-::  Imported cards and planner work can have digit-leading IDs.
+::  Imported stacks, cards and planner work can have digit-leading IDs.
 ::  Only new browser names must parse as Hoon symbols.
 ::
 ++  slug-reference
@@ -1710,7 +1710,7 @@
   ?:  =('capture' kind)  [%capture (slug-reference (form-got fields 'scope-id'))]
   ?:  =('change' kind)  [%change (slug-reference (form-got fields 'scope-id'))]
   =/  card  (optional-form-text fields 'card')
-  [%stack (slav %p (form-got fields 'owner')) (slav %tas (form-got fields 'stack')) (bind card slug-reference)]
+  [%stack (slav %p (form-got fields 'owner')) (slug-reference (form-got fields 'stack')) (bind card slug-reference)]
 ::
 ++  form-return
   |=  fields=(map @t @t)
@@ -1720,10 +1720,10 @@
   ?:  =('review' target)  [%review ~]
   ?:  =('settings' target)  [%settings ~]
   =/  owner  (slaw %p (form-got fields 'owner'))
-  =/  stack  (slaw %tas (form-got fields 'stack'))
+  =/  stack  (form-got fields 'stack')
   ?~  owner  [%inbox ~]
-  ?~  stack  [%inbox ~]
-  [%stack u.owner u.stack]
+  ?.  (valid-slug stack)  [%inbox ~]
+  [%stack u.owner (@tas stack)]
 ::
 ++  form-selections
   |=  [fields=(map @t @t) scope=context-scope]
@@ -2981,7 +2981,7 @@
   ^-  action
   :*  %answered-item
       (slav %p (form-got fields 'owner'))
-      (slav %tas (form-got fields 'stack'))
+      (slug-reference (form-got fields 'stack'))
       (slug-reference (form-got fields 'item'))
       (grade (form-got fields 'answer'))
   ==
