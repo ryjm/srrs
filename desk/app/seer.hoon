@@ -2100,6 +2100,8 @@
   ?:  =(our.bol who.u.parsed)  ~
   parsed
 ::
+++  shared-fetch-window  ~m2
+::
 ::  +fetch-shared: watch the file a foreign clay locator names on its
 ::  publisher for .generation of source .id, fenced by a two-minute
 ::  timer on the same generation
@@ -2128,7 +2130,7 @@
           %arvo
           %b
           %wait
-          (add now.bol ~m2)
+          (add now.bol shared-fetch-window)
       ==
   ==
 ::
@@ -5574,6 +5576,8 @@
   =/  keen  (~(get by outstanding-keens.state) id)
   ?~  keen  [~ state]
   ?.  =(src.bol who.u.keen)  [~ state]
+  ?:  (gte now.bol (add at.u.keen shared-fetch-window))
+    (shared-fetch-timeout id generation.source)
   =/  payload
     ((soft ,[%1 label=@t mark=@tas acquired=acquired-context]) q.q.cage)
   ?~  payload

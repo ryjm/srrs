@@ -4217,6 +4217,25 @@
     (expect-eq !>(~) !>((passes reply)))
   ==
 ::
+++  test-shared-file-fact-at-deadline
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%add-context-source %file [%stack ~zod %s1 ~] %clay 'File' '/~nec/base/fixture/txt' ''])
+  =/  gen  (scot %ud generation:(~(got by contexts:(peek-ai core)) %file))
+  =/  acquired=acquired-context  ['Notes' %full ~]
+  =/  fact=sign:agent:gall  [%fact %noun !>([%1 'File' %txt acquired])]
+  =/  peer  ~(. core %*(. bol src ~nec, now (add fixed-now ~m2)))
+  =^  cards  peer  (on-agent:peer /shared-fetch/file/[gen] fact)
+  =.  core  ~(. peer bol)
+  =/  file  (~(got by contexts:(peek-ai core)) %file)
+  =^  later  core  (arvo (when core (add fixed-now ~m2)) /shared-timeout/file/[gen] wake)
+  ;:  weld
+    (expect-eq !>(%failed) !>(status.file))
+    (expect-eq !>(~) !>(snapshot.file))
+    (expect-eq !>(~[[%pass /shared-fetch/file/[gen] %agent [~nec %seer] %leave ~]]) !>((passes cards)))
+    (expect-eq !>(~) !>((passes later)))
+  ==
+::
 ::  each way a source on another ship is fetched watches the publisher's
 ::  file for the source's current generation, with a two-minute timer on
 ::  that generation, and records the fetch as outstanding: adding the
