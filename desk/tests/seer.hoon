@@ -2211,6 +2211,34 @@
     (expect-eq !>(%.n) !>(=((peek-epoch current) (peek-epoch fresh))))
   ==
 ::
+::  a ship we follow sends its whole stack again on the watch that
+::  follows a kick: that snapshot replaces our copy and goes out on
+::  /seer-primary, and the same stack sent again sends nothing
+::
+++  test-followed-snapshot-replaces-our-copy
+  ^-  tang
+  =/  peer  ~(. seer-agent %*(. bol our ~nec, src ~nec))
+  =.  peer  (do peer [%new-stack %shared 'Remote' ~])
+  =.  peer  (do peer [%new-item ~nec ~nec %shared %c1 'Card' *perm-config 'front' 'back'])
+  =/  snapshot
+    |=  [core=agent:gall peer=agent:gall]
+    ^-  (quip card:agent:gall agent:gall)
+    (on-agent:core /import/~nec/shared [%fact %seer-stack !>((need (peek-stack peer %shared)))])
+  =/  primary
+    |=  cards=(list card:agent:gall)
+    %+  skim  cards
+    |=(c=card:agent:gall ?=([%give %fact [[%seer-primary ~] ~] *] c))
+  =/  core  +:(snapshot ag peer)
+  =.  peer  (do peer [%edit-item ~nec %shared %c1 'Card' *perm-config 'new front' 'back'])
+  =.  core  +:(on-agent:core /import/~nec/shared [%kick ~])
+  =^  replaced  core  (snapshot core peer)
+  =/  again  -:(snapshot core peer)
+  ;:  weld
+    (expect-eq !>('new front') !>((front-of (followed core) %c1)))
+    (expect-eq !>(1) !>((lent (primary replaced))))
+    (expect-eq !>(~) !>((primary again)))
+  ==
+::
 ++  test-imported-content-revisions
   ^-  tang
   =/  peer-bowl  bol

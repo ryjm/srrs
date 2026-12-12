@@ -756,7 +756,16 @@
           stack-subs
         (~(put by stack-subs.state) [owner.info name.stack] stack)
       ==
-    this
+    ::  a snapshot of a stack we already follow, as the watch after a kick
+    ::  brings, is the publisher's stack now: it replaces our copy, as
+    ::  an %update-stack delta does
+    ::
+    ?:  =(`stack (~(get by stack-subs) [owner.info name.stack]))  this
+    %.  [%update-stack owner.info stack]
+    %=    emit-primary
+        stack-subs
+      (~(put by stack-subs.state) [owner.info name.stack] stack)
+    ==
   ::
   ++  delete-stack
     |=  owner=@p
