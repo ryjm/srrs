@@ -4178,6 +4178,22 @@
     (check '/~nec/base/image/png' [%refresh-context-source %clay])
   ==
 ::
+++  test-manifest-fact-at-deadline
+  ^-  tang
+  =/  core  (do ag [%fetch-remote-manifest ~nec])
+  =/  fact=sign:agent:gall
+    [%fact %noun !>([%0 `(list manifest-entry)`~[[/notes/txt 'Notes' %txt 10]]])]
+  =/  timely  +:(on-agent:(when core (add fixed-now ~s44)) /shared-manifest/~nec fact)
+  =^  expired  core  (on-agent:(when core (add fixed-now ~s45)) /shared-manifest/~nec fact)
+  =/  failed  (~(got by remote-manifests:(saved core)) ~nec)
+  =^  later  core  (arvo core /shared-manifest-timeout/~nec wake)
+  ;:  weld
+    (expect-eq !>(1) !>(rev:(~(got by remote-manifests:(saved timely)) ~nec)))
+    (expect-eq !>([0 *@da ~]) !>(failed))
+    (expect-eq !>(~[[%pass /shared-manifest/~nec %agent [~nec %seer] %leave ~]]) !>((passes expired)))
+    (expect-eq !>(~) !>((passes later)))
+  ==
+::
 ++  test-manifest-timeout-follows-current-browse
   ^-  tang
   =/  core  (do ag [%fetch-remote-manifest ~nec])
