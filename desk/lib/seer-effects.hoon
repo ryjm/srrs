@@ -116,9 +116,11 @@
   $(ops t.ops)
 ::
 ++  target-id-valid
-  |=  id=@tas
+  |=  [id=@tas create=?]
   ^-  ?
   ?.  ?&(!=(0 id) (lte (met 3 id) 128))  %.n
+  ::  Imported references can start with a digit; new IDs must be symbols.
+  ?.  create  (valid-slug id)
   =/  parsed  (slaw %tas id)
   ?~  parsed  %.n
   =(id u.parsed)
@@ -126,8 +128,7 @@
 ++  operation-shape-valid
   |=  op=state-operation
   ^-  ?
-  ?.  ?&((target-id-valid stack.op) (lte (met 3 card.op) 128))
-    %.n
+  ?.  (target-id-valid stack.op =(%create-stack kind.op))  %.n
   ?.  ?&  (utf8-valid:ev title.op)
           (utf8-valid:ev front.op)
           (utf8-valid:ev back.op)
@@ -154,26 +155,26 @@
         =(['' '' '' '' ''] [title.op front.op back.op original-front.op original-back.op])
     ==
       %create-card
-    ?&  (target-id-valid card.op)
+    ?&  (target-id-valid card.op %.y)
         !=(0 title.op)
         !=(0 front.op)
         !=(0 back.op)
         =(['' '' ''] [original-title.op original-front.op original-back.op])
     ==
       %edit-card
-    ?&  (target-id-valid card.op)
+    ?&  (target-id-valid card.op %.n)
         !=(0 title.op)
         !=(0 front.op)
         !=(0 back.op)
         !=(0 original-title.op)
     ==
       %delete-card
-    ?&  (target-id-valid card.op)
+    ?&  (target-id-valid card.op %.n)
         !=(0 original-title.op)
         =(['' '' ''] [title.op front.op back.op])
     ==
       %queue-card
-    ?&  (target-id-valid card.op)
+    ?&  (target-id-valid card.op %.n)
         !=(0 original-title.op)
         =(['' '' ''] [title.op front.op back.op])
     ==

@@ -3894,6 +3894,37 @@
     (expect-eq !>(%rejected) !>(status:(~(got by changes:(peek-ai after-start)) %unsent)))
   ==
 ::
+++  test-imported-plan-references
+  ^-  tang
+  =/  deck  (string-to-symbol "1Deck")
+  =/  id  (string-to-symbol "2Card")
+  =/  core  (do ag [%new-stack deck 'Deck' ~])
+  =.  core  (do core [%new-item ~zod ~zod deck id 'Card' *perm-config 'front' 'back'])
+  =.  core  (do core [%answered-item ~zod deck id %good])
+  =.  core  (connect core %codex)
+  =/  profile  (~(got by models:(peek-ai core)) %codex-test)
+  =.  core  (do core [%request-change %plan %library profile 'Queue the card' %.y])
+  =/  op
+    %-  json-object
+    :~  ['kind' s+'queue-card']  ['stack_id' s+deck]  ['card_id' s+id]
+        ['original_title' s+'Card']  ['original_front' s+'front']  ['original_back' s+'back']
+    ==
+  =/  text  (en:json:html (json-object ~[['summary' s+'Queue'] ['operations' a+~[op]] ['citations' a+~]]))
+  =/  body  (sse-body ~[(codex-message text) (codex-completed 10 5)])
+  =.  core  +:(arvo core (request-wire %change %plan 1) (finished 200 ~ body))
+  =/  plan  (~(got by changes:(peek-ai core)) %plan)
+  =.  core  (do core [%apply-change %plan (fall plan.plan 0x0)])
+  ::  A reference is not permission to create another non-symbol.
+  =/  create=state-operation  [%create-card deck (string-to-symbol "3New") 'New' 'front' 'back' '' '' '']
+  =/  fences  (capture-preconditions:effects ~zod versions.operating:(saved core) ~[create])
+  =/  cmd  (command-for core [%propose-change %new 'Create' 'New card' ~[create] fences])
+  =/  rejected  (do-command core cmd)
+  ;:  weld
+    (expect-eq !>(%ready) !>(status.plan))
+    (expect-eq !>(`(list review)`~[[~zod deck id]]) !>((peek-queue core)))
+    (expect-eq !>('operation-shape') !>((json-text (peek-receipt rejected cmd) 'reason')))
+  ==
+::
 ++  test-derive-card-id-from-numbered-title
   ^-  tang
   =/  core  (connect (do ag [%new-stack %s1 'Stack' ~]) %codex)

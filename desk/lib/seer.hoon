@@ -1322,6 +1322,15 @@
   ^-  @dr
   (abs:si (need (toi:rs time)))
 ::
+++  valid-slug
+  |=  text=@t
+  ^-  ?
+  =/  tap  (trip text)
+  ?~  tap  %.n
+  ?.  ?|(&((gte i.tap 'a') (lte i.tap 'z')) &((gte i.tap '0') (lte i.tap '9')))  %.n
+  %+  levy  t.tap
+  |=(ch=@ ?|(&((gte ch 'a') (lte ch 'z')) &((gte ch '0') (lte ch '9')) =(ch '-')))
+::
 ++  string-to-symbol
   |=  tap=tape
   ^-  @tas
