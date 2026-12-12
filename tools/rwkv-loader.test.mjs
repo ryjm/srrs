@@ -22,7 +22,11 @@ function config(artifactHash) {
     enabled: true, target_ppm: 900000, max_daily: 200, min_daily: 0,
     artifact_url: "https://cdn.example/rwkv/manifest.json", artifact_hash: artifactHash,
     head: 3, fresh: false, idempotency_epoch: "~2026.9.2", now_ms: 1000,
-    revlog: [{ id: 3, owner: "~zod", stack: "s1", item: "c1", grade: "good" }],
+    revlog: [
+      { id: 1, owner: "~zod", stack: "s1", item: "0v5-q3les-klmn1", grade: "easy" },
+      { id: 2, owner: "~zod", stack: "s1", item: "c1", grade: "again" },
+      { id: 3, owner: "~zod", stack: "s1", item: "c1", grade: "good" },
+    ],
   };
 }
 
@@ -66,17 +70,19 @@ async function files(artifactHash) {
   };
 }
 
+const scores = [
+  { owner: "~zod", stack: "s1", item: "c1", r: 0.25 },
+  { owner: "~zod", stack: "s1", item: "0v5-q3les-klmn1", r: 0.9123456 },
+];
+
 const stubEngine = async (engine, weights) => {
   assert.deepEqual(engine, engineBytes);
   assert.deepEqual(weights, weightBytes);
   return {
     predict: (input) => {
-      assert.equal(input.events.length, 1);
+      assert.equal(input.events.length, 3);
       assert.equal(input.now_ms, 1000, "the engine queries at the ship's time");
-      return [
-        { owner: "~zod", stack: "s1", item: "c1", r: 0.25 },
-        { owner: "~zod", stack: "s1", item: "0v5-q3les-klmn1", r: 0.9123456 },
-      ];
+      return scores;
     },
   };
 };
@@ -146,6 +152,20 @@ test("one invalid engine row rejects the whole batch", async () => {
     assert.equal(body, null, JSON.stringify(bad));
     assert.deepEqual(posts, [], JSON.stringify(bad));
     assert.match(warnings[0], /bad engine row 1/);
+  }
+});
+
+test("only scores covering exactly the replay cards can be posted", async () => {
+  const hash = await sha256Hex(await manifestBytes());
+  const [first, second] = scores;
+  for (const rows of [
+    [], [first], [first, { ...second, stack: "other" }],
+    [first, { ...second, owner: "~nec" }], [...scores, { ...first, item: "extra" }],
+  ]) {
+    const { fetch, posts } = stubFetch(await files(hash));
+    const [body] = await quiet(() => run({ fetch, engine: engineOf(rows), base: "http://ship/" }));
+    assert.equal(body, null, JSON.stringify(rows));
+    assert.deepEqual(posts, []);
   }
 });
 
@@ -505,8 +525,6 @@ test("requests during a run coalesce into one rerun at the latest head", async (
   assert.deepEqual(held.refreshes, [true]);
 });
 
-const card = [{ owner: "~zod", stack: "s1", item: "c1", r: 0.5 }];
-
 // An engine factory that records each engine it loads: the bytes it got,
 // the inputs it predicted, and how often it was closed. The first `fail`
 // predicts throw.
@@ -521,7 +539,7 @@ function engines(fail = 0) {
           fail--;
           throw new Error("rwkv: engine predict failed");
         }
-        return card;
+        return scores;
       },
       close: () => { made.closed++; },
     };
@@ -626,7 +644,7 @@ test("invalid rows end the worker before the next review", async () => {
   const kept = {};
   const engine = async (...args) => {
     const instance = await load(...args);
-    if (loaded.length === 1) instance.predict = () => [card[0], card[0]];
+    if (loaded.length === 1) instance.predict = () => [scores[0], scores[0]];
     return instance;
   };
   const review = () => run({ fetch, engine, base: "http://ship/" }, kept);
