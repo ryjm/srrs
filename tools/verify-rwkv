@@ -8,7 +8,9 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 dist=$root/rwkv-engine/dist
-unset RWKV_ARTIFACT_OPTIONAL
+# Verification always reads the committed fixtures. Regeneration and
+# comparison with an alternate reference are separate commands.
+unset RWKV_ARTIFACT_OPTIONAL RWKV_REFERENCE RWKV_GOLDEN
 
 "$root/tools/build-rwkv-artifact" "$dist"
 (
