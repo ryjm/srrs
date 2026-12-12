@@ -33,6 +33,8 @@ The result is cut to its first `max-daily` cards. Neither field counts cards ans
 
 Any new answer, and any change to which answers are live, changes `head`, so the stored predictions go stale until the browser sends new ones. They also go stale with age, because the engine predicts recall at the time it ran; without that bound, a card held back by a high score would stay out of the queue until the next answer. A `%rwkv-predictions` poke whose `head` is not the current one is rejected and stores nothing, so a batch computed before a card was deleted or recreated cannot be stored after it.
 
+When the current batch expires, Seer sends the fallback queue to `/seer-primary` and its count to `/seertile`. A newer batch supersedes the old timer even if the replay head is unchanged.
+
 ### Live revlog
 
 The ship keeps every answer in its revlog. The replay uses only the answers of live card incarnations, as the fork's history query uses only answers of cards that still exist and drops a card's answers from before a reset:
