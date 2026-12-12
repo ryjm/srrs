@@ -3681,6 +3681,29 @@
     (expect-eq !>(%.y) !>((lte (met 3 (en:json:html unchanged)) 1.024)))
   ==
 ::
+++  test-manifest-timeout-follows-current-browse
+  ^-  tang
+  =/  core  (do ag [%fetch-remote-manifest ~nec])
+  =.  core  +:(on-agent:core /shared-manifest/~nec [%kick ~])
+  =.  core  (at-time core (add fixed-now ~s10))
+  =.  core  (do core [%fetch-remote-manifest ~nec])
+  =/  pending  (~(got by remote-manifests:(saved core)) ~nec)
+  =.  core  (at-time core (add fixed-now ~s45))
+  =^  old  core  (arvo core /shared-manifest-timeout/~nec wake)
+  =/  kept  (~(got by remote-manifests:(saved core)) ~nec)
+  =.  core  (at-time core (add fixed-now ~s55))
+  =^  expired  core  (arvo core /shared-manifest-timeout/~nec wake)
+  =/  failed  (~(got by remote-manifests:(saved core)) ~nec)
+  =^  late  core  (arvo core /shared-manifest-timeout/~nec wake)
+  ;:  weld
+    (expect-eq !>((add fixed-now ~s10)) !>(at.pending))
+    (expect-eq !>(pending) !>(kept))
+    (expect-eq !>(~) !>((passes old)))
+    (expect-eq !>(*@da) !>(at.failed))
+    (expect-eq !>(~[[%pass /shared-manifest/~nec %agent [~nec %seer] %leave ~]]) !>((passes expired)))
+    (expect-eq !>(~) !>((passes late)))
+  ==
+::
 ::  each way a source on another ship is fetched watches the publisher's
 ::  file for the source's current generation, with a two-minute timer on
 ::  that generation, and records the fetch as outstanding: adding the

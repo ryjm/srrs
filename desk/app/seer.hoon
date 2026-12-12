@@ -5431,16 +5431,16 @@
 ++  fetch-remote-manifest
   |=  who=@p
   ^-  (quip card _state)
-  =/  existing  (~(get by remote-manifests.state) who)
-  ?:  ?&  ?=(^ existing)
-          =(0 rev.u.existing)
-          !=(*@da at.u.existing)
-          (lth now.bol (add at.u.existing ~s45))
-      ==
+  =/  deadline  (manifest-deadline who)
+  ?:  ?&(?=(^ deadline) (lth now.bol u.deadline))
     [~ state]
   =.  remote-manifests.state
     (~(put by remote-manifests.state) who [0 now.bol ~])
   :_  state
+  ::  The previous timer may not have arrived yet. Release its watch
+  ::  before opening the same wire again.
+  %+  weld  ?~(deadline ~ ~[(leave-manifest who)])
+  ^-  (list card)
   :~  :*  %pass  [%shared-manifest (scot %p who) ~]  %agent  [who %seer]
           %watch  /shared-context
       ==
@@ -5452,6 +5452,19 @@
           (add now.bol ~s45)
       ==
   ==
+::
+++  manifest-deadline
+  |=  who=@p
+  ^-  (unit @da)
+  =/  existing  (~(get by remote-manifests.state) who)
+  ?~  existing  ~
+  ?.  ?&(=(0 rev.u.existing) !=(*@da at.u.existing))  ~
+  `(add at.u.existing ~s45)
+::
+++  leave-manifest
+  |=  who=@p
+  ^-  card
+  [%pass [%shared-manifest (scot %p who) ~] %agent [who %seer] %leave ~]
 ::
 ++  fail-remote-manifest
   |=  who=@p
@@ -5491,7 +5504,10 @@
 ++  remote-manifest-timeout
   |=  who=@p
   ^-  (quip card _state)
-  (fail-remote-manifest who)
+  =/  deadline  (manifest-deadline who)
+  ?.  ?&(?=(^ deadline) (gte now.bol u.deadline))  [~ state]
+  =^  cards  state  (fail-remote-manifest who)
+  [[(leave-manifest who) cards] state]
 ::
 ++  peer-seertile
   |=  wir=wire
