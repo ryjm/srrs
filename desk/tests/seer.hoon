@@ -4293,6 +4293,31 @@
     !>((~(get by outstanding-keens:(saved core)) %clay))
   ==
 ::
+++  test-shared-file-watch-ends-once
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%add-context-source %file [%stack ~zod %s1 ~] %clay 'File' '/~nec/base/fixture/txt' ''])
+  =/  gen  generation:(~(got by contexts:(peek-ai core)) %file)
+  =/  wire  /shared-fetch/file/(scot %ud gen)
+  =/  leave=card:agent:gall  [%pass wire %agent [~nec %seer] %leave ~]
+  =/  moves  |=(act=action (passes -:(run core act)))
+  =/  peer  ~(. core %*(. bol src ~nec))
+  =/  invalid  -:(on-agent:peer wire [%fact %noun !>(~)])
+  =/  acquired=acquired-context  ['Notes' %full ~]
+  =/  fact=sign:agent:gall  [%fact %noun !>([%1 'File' %txt acquired])]
+  =^  first  peer  (on-agent:peer wire fact)
+  =/  repeated  -:(on-agent:peer wire fact)
+  ;:  weld
+    (expect-eq !>(~) !>((moves [%rename-context-source %file 'Renamed'])))
+    (expect-eq !>(~[leave]) !>((moves [%cancel-work [%context ~zod %root %file]])))
+    (expect-eq !>(~[leave]) !>((moves [%retire-operation-epoch ~])))
+    (expect-eq !>(~[leave]) !>((moves [%remove-context-source %file])))
+    (expect-eq !>(~[leave]) !>((moves [%delete-stack ~zod %s1])))
+    (expect-eq !>(~[leave]) !>((passes invalid)))
+    (expect-eq !>(~[leave]) !>((passes first)))
+    (expect-eq !>(~) !>((passes repeated)))
+  ==
+::
 ++  test-publisher-removal-stops-sources
   ^-  tang
   =/  peer  stack-feed-peer
