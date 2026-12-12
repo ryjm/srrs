@@ -3328,6 +3328,20 @@
     (expect-eq !>(~) !>((peek-accounts core)))
   ==
 ::
+++  test-live-login-id-is-reserved
+  ^-  tang
+  =/  core  (do ag [%request-login %signin %codex])
+  =/  collision  (command-for core [%request-login %signin %claude])
+  =.  core  (do-command core collision)
+  =/  login  (~(got by (peek-logins core)) %signin)
+  =/  other  (do core [%request-login %separate %claude])
+  =/  second  (~(get by (peek-logins other)) %separate)
+  ;:  weld
+    (expect-eq !>('blocked') !>((json-text (peek-receipt core collision) 'status')))
+    (expect-eq !>([%codex %working]) !>([provider status]:login))
+    (expect-eq !>(`%challenge) !>((bind second |=(req=login-request status.req))))
+  ==
+::
 ::  a sign-in under an id the last one used starts at attempt 1 again,
 ::  so the earlier sign-in's deadline timer names it too. that wake
 ::  leaves it working; its own deadline expires it

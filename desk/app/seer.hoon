@@ -4053,12 +4053,14 @@
     =.  state  (archive-context-scope [%change id.act])
     [~ state]
       %request-login
-    ::  one live request per provider; the ship runs the flow itself once
-    ::  the dispatcher picks the request up.
+    ::  Both the provider and the login ID must be free. The request
+    ::  map and response wires identify a login by ID, not provider.
     =/  active=?
       %+  lien  ~(tap by logins.state)
       |=  [id=@tas req=login-request]
-      ?&(=(provider.act provider.req) ?=(?(%pending %working %challenge) status.req))
+      ?&  ?|(=(id.act id) =(provider.act provider.req))
+          ?=(?(%pending %working %challenge) status.req)
+      ==
     ?:  active  [~ state]
     =.  logins.state
       %-  malt
