@@ -5013,7 +5013,8 @@
         %challenge
       (login-challenge-card label req return)
         %done
-      (login-done-card provider label account req return)
+      ?~  account  (login-idle-card provider label ~ return)
+      (login-done-card provider label u.account req return)
         %failed
       (login-failed-card label req return)
     ==
@@ -5171,19 +5172,16 @@
   ++  login-done-card
     |=  $:  provider=ai-provider
             label=tape
-            account=(unit account-view)
+            account=account-view
             req=login-request
             return=@t
         ==
     ^-  manx
     ;article.panel(data-key-item "login|{(trip provider)}", tabindex "-1")
       ;h3: {label}
-      ;p: Signed in on this ship.
-      ;+  (account-summary provider account)
-      ;+  ?~  account  ;span.hidden;
-          (logout-form provider)
-      ;+  ?~  account  ;span.hidden;
-          (refresh-catalog-form provider)
+      ;+  (account-summary provider `account)
+      ;+  (logout-form provider)
+      ;+  (refresh-catalog-form provider)
       ;+  (login-cancel-form req return "Dismiss")
     ==
   ::

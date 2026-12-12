@@ -3053,7 +3053,9 @@
   =/  catalog  (need (wire-headed granted %seer-catalog))
   =/  catalog-request  (need (request-on granted catalog))
   =/  context  (trip (en:json:html (peek-context core)))
+  =/  signed-in-page  -:(send core owner %'GET' '/apps/seer/settings' ~ ~)
   =/  signed-out  (do-noun core [%clear-account %codex])
+  =/  signed-out-page  -:(send signed-out owner %'GET' '/apps/seer/settings' ~ ~)
   =/  removed-peek  (mule |.((on-peek:core /x/login-code)))
   ;:  weld
     (expect-eq !>(%'POST') !>(method.usercode))
@@ -3083,6 +3085,7 @@
     (expect-eq !>('') !>(auth-url.done))
     (expect-eq !>('') !>(user-code.done))
     (expect-eq !>(~) !>(deadline.done))
+    (expect-eq !>(`(list @t)`~['login-codex']) !>((form-values signed-in-page "login-id")))
     (expect-eq !>(%oauth) !>(method.account))
     (expect-eq !>('acct-1') !>(account.account))
     (expect-eq !>(`in-one-hour) !>(expires.account))
@@ -3093,6 +3096,8 @@
     (expect-eq !>(~) !>((find (trip codex-access-token) context)))
     (expect-eq !>(~) !>((find "codex-refresh-1" context)))
     (expect-eq !>(~) !>((peek-accounts signed-out)))
+    (expect-eq !>(`(list @t)`~) !>((form-values signed-out-page "login-id")))
+    (expect-eq !>(%.y) !>((lien (form-values signed-out-page "provider") |=(p=@t =('codex' p)))))
     (expect-eq !>(%.y) !>(?=(%| -.removed-peek)))
   ==
 ::
