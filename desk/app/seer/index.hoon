@@ -324,12 +324,12 @@
       ;+  ?:  =('' front.value)  ;span.hidden;
           ;div
             ;p.diff-label: Front
-            ;p.readable-text: {(trip (body-text front.value))}
+            ;p.readable-text: {(trip front.value)}
           ==
       ;+  ?:  =('' back.value)  ;span.hidden;
           ;div
             ;p.diff-label: Back
-            ;p.readable-text: {(trip (body-text back.value))}
+            ;p.readable-text: {(trip back.value)}
           ==
     ==
   ::
@@ -4830,7 +4830,7 @@
           ==
           ;span.pill: box {<box.learn.current>}
         ==
-        ;div.review-prompt: {(trip (body-text front.content.current))}
+        ;div.review-prompt: {(trip (clean-body:effects front.content.current))}
         ;details.flip
           =data-persist  "reveal|{card-key}|{(trip revision)}"
           ;summary.flip-bar
@@ -4838,7 +4838,7 @@
             ;span.flip-hide: Hide answer
             ;kbd.key-hint: space
           ==
-          ;div.review-answer: {(trip (body-text back.content.current))}
+          ;div.review-answer: {(trip (clean-body:effects back.content.current))}
           ;div.grade-row
             ;+  (grade-form rev revision "again" "Again" "1")
             ;+  (grade-form rev revision "hard" "Hard" "2")
@@ -5764,11 +5764,11 @@
         ;div.card-content
           ;section.card-face
             ;p.diff-label: Front
-            ;div.prompt: {(trip (body-text front.content.item))}
+            ;div.prompt: {(trip (clean-body:effects front.content.item))}
           ==
           ;section.card-face
             ;p.diff-label: Back
-            ;div.answer: {(trip (body-text back.content.item))}
+            ;div.answer: {(trip (clean-body:effects back.content.item))}
           ==
         ==
         ;+  (context-panel owner stack-name `item-name)
@@ -6509,8 +6509,8 @@
                 ;div.ai-version
                   ;p.diff-label: Before
                   ;p: {(trip title.job)}
-                  ;p: {(trip (body-text front.job))}
-                  ;p: {(trip (body-text back.job))}
+                  ;p: {(trip (clean-body:effects front.job))}
+                  ;p: {(trip (clean-body:effects back.job))}
                 ==
                 ;div.ai-version
                   ;p.diff-label: After
@@ -6725,14 +6725,6 @@
     ?.  ?=(%.y -.info.stack)
       (tas-tape name.stack)
     (trip title.p.info.stack)
-  ::
-  ++  body-text
-    |=  raw=@t
-    ^-  @t
-    =/  marker  (find ";>" (trip raw))
-    ?~  marker  raw
-    =/  start  (add 3 u.marker)
-    (cut 3 [start (met 3 raw)] raw)
   ::
   ++  tas-tape
     |=  value=@tas

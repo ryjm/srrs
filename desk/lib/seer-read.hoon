@@ -1,5 +1,5 @@
 /-  *seer
-/+  *seer, mcp=seer-mcp, ev=seer-evidence
+/+  *seer, mcp=seer-mcp, ev=seer-evidence, effects=seer-effects
 |%
 +$  read-position
   [epoch=@da revision=@ud fingerprint=@ux after=entity-key]
@@ -463,8 +463,8 @@
       :-  ~
       %+  merge-json  base
       %-  pairs:enjs:format
-      :~  ['front' s+(clean-body:mcp front.content.itm)]
-          ['back' s+(clean-body:mcp back.content.itm)]
+      :~  ['front' s+(clean-body:effects front.content.itm)]
+          ['back' s+(clean-body:effects back.content.itm)]
           ['ease' s+(scot %rs ease.learn.itm)]
           ['interval' s+(scot %dr interval.learn.itm)]
           ['last_review' (maybe-date-json:mcp last-review.itm)]

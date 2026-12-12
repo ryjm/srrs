@@ -85,6 +85,21 @@
     (expect-eq !>((silt ~[stack-key card-key])) !>((silt affected.result)))
   ==
 ::
+++  test-literal-card-markers
+  ^-  tang
+  =/  create  %*(. new-card title 'A ;> B', front 'x;>y', back 'a ;> b')
+  =/  ops  ~[new-stack create]
+  =/  result  (validate-plan:effects ~zod fixed-now ~ ~ ops (capture-preconditions:effects ~zod ~ ops))
+  =/  card  (~(got by items:(~(got by candidate.result) %s1)) %c1)
+  =/  edited  (edit-item:effects ~zod fixed-now card 'New' 'alpha;>beta' 'tail;>')
+  =/  copied  (edit-item:effects ~zod fixed-now edited 'Copy' front.content.edited back.content.edited)
+  ;:  weld
+    (expect-eq !>(['A ;> B' 'x;>y' 'a ;> b']) !>((item-text:effects card)))
+    (expect-eq !>('x;>y') !>(snippet.content.card))
+    (expect-eq !>(['New' 'alpha;>beta' 'tail;>']) !>((item-text:effects edited)))
+    (expect-eq !>(['Copy' 'alpha;>beta' 'tail;>']) !>((item-text:effects copied)))
+  ==
+::
 ++  test-failed-intermediate-is-atomic
   ^-  tang
   =/  bad  %*(. new-card stack %missing)

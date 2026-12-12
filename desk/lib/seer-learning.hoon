@@ -25,14 +25,7 @@
 ++  card-body
   |=  raw=@t
   ^-  @t
-  =/  text  (normalize raw)
-  ::  The editorial helper strips at the first marker. Invoke it only at
-  ::  a serializer boundary, never at a literal ;> inside code or a title.
-  ?:  =(';>\0a' (cut 3 [0 3] text))  (clean-body:effects text)
-  ?.  =(':-  :~\0a' (cut 3 [0 7] text))  text
-  =/  marker  (find "\0a    ==\0a;>\0a" (trip text))
-  ?~  marker  text
-  (clean-body:effects (cut 3 [(add u.marker 8) (met 3 text)] text))
+  (clean-body:effects (normalize raw))
 ::
 ++  card-fingerprint
   |=  [owner=@p stack=@tas title=@t front=@t back=@t]
