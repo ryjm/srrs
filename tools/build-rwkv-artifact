@@ -123,5 +123,5 @@ tar --version 2>/dev/null | grep -q 'GNU tar' || { echo "needs GNU tar" >&2; exi
 printf '{\n  "engine": { "url": "engine.wasm", "sha256": "%s" },\n  "weights": { "url": "weights.bin", "sha256": "%s" }\n}\n' \
   "$(sha256 "$out/engine.wasm")" "$(sha256 "$out/weights.bin")" >"$out/manifest.json"
 
-wc -c "$out"/*
+wc -c "$out"/{engine.wasm,weights.bin,manifest.json,LICENSE,NOTICE,THIRD-PARTY-LICENSES,rwkv-engine-source.tar,WEIGHTS-NOTICE.md}
 echo "manifest sha256: $(sha256 "$out/manifest.json")"

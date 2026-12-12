@@ -17,6 +17,8 @@ fail() {
 }
 pass() { echo "ok: $*"; }
 
+# The default parity run leaves a work directory inside the artifact.
+mkdir -p "$work/reference/parity"
 "$root/tools/build-rwkv-artifact" "$work/reference" >"$work/reference.log" 2>&1 ||
   fail "reference build: $(tail -5 "$work/reference.log")"
 pass "reference build, manifest $(sha256sum "$work/reference/manifest.json" | cut -d' ' -f1)"
