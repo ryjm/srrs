@@ -27,10 +27,6 @@ weights=${RWKV_WEIGHTS:-$engine/dist/weights.bin}
 case $weights in /*) ;; *) weights=$PWD/$weights ;; esac
 fixtures=$engine/tests/fixtures
 golden=$fixtures/reference-r.json
-if [[ $work -ef $fixtures ]]; then
-  echo "PARITY_DIR must not be the golden fixtures directory" >&2
-  exit 2
-fi
 
 sha256() {
   if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1
@@ -43,12 +39,20 @@ if [ "$got" != "$want" ]; then
 fi
 
 mkdir -p "$work"
+# A path containing a new directory followed by .. can alias the fixtures
+# only once mkdir has created that directory.
+if [[ $work -ef $fixtures ]]; then
+  echo "PARITY_DIR must not be the golden fixtures directory" >&2
+  exit 2
+fi
 if [ ! -d "$fork/.git" ]; then
   git clone --quiet --filter=blob:none --no-checkout "$UPSTREAM" "$fork"
 fi
 git -C "$fork" checkout --quiet "$UPSTREAM_COMMIT"
 git -C "$fork" submodule update --quiet --init --depth 1 ftl/core-repo ftl/qt-repo
 
+# Replace stale output links rather than truncating their targets.
+rm -f "$work/plan.json" "$work/reference-r.json.part"
 (cd "$engine" && cargo run --quiet --locked --release --example plan -- "$fixtures/revlog.json") \
   >"$work/plan.json"
 
