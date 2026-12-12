@@ -736,7 +736,8 @@
   ?:  =(0 length)  citation
   ?:  ?&  (lth start.citation end.citation)
           (lte end.citation (met 3 u.text))
-          =(quote.citation (cut 3 [start.citation (sub end.citation start.citation)] u.text))
+          =(length (sub end.citation start.citation))
+          =(quote.citation (cut 3 [start.citation length] u.text))
       ==
     citation
   =/  haystack  (trip u.text)
@@ -785,7 +786,11 @@
           (exact-range u.text start.citation end.citation)
       ==
     `%invalid-citation-range
-  ?.  =(quote.citation (cut 3 [start.citation (sub end.citation start.citation)] u.text))
+  ::  An atom slice alone loses any trailing zero octets.
+  =/  length  (sub end.citation start.citation)
+  ?.  ?&  =(length (met 3 quote.citation))
+          =(quote.citation (cut 3 [start.citation length] u.text))
+      ==
     `%citation-mismatch
   $(citations t.citations)
 ::
