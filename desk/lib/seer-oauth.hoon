@@ -365,6 +365,13 @@
   ?.  ?=([%o *] u.jon)  (parse-bare provider trimmed)
   =/  tokens  (fall (get:net u.jon 'tokens') ~)
   =/  claude  (fall (get:net u.jon 'claudeAiOauth') ~)
+  ::  Catalog discovery immediately uses the imported account. Never
+  ::  read a provider-specific file into the other provider's slot.
+  ?:  ?&(=(%codex provider) ?=([%o *] claude))  ~
+  ?:  ?&  =(%claude provider)
+          ?|(?=([%o *] tokens) ?=(^ (get-string:net u.jon 'OPENAI_API_KEY')))
+      ==
+    ~
   =/  access
     ;:  fall-string
       (get-string:net tokens 'access_token')
@@ -402,6 +409,7 @@
     ==
   =/  id-token  (fall (get-string:net tokens 'id_token') '')
   =/  from-jwt  (jwt-account ?:(=('' id-token) u.access id-token))
+  ?:  (wrong-provider provider u.access account.from-jwt)  ~
   =/  scopes
     =/  arr  (get-array:net claude 'scopes')
     ?~  arr  (fall (get-string:net u.jon 'scope') '')
@@ -439,7 +447,16 @@
     ?:  (is-setup-token token)  %setup-token
     %oauth
   =/  from-jwt  (jwt-account token)
+  ?:  (wrong-provider provider token account.from-jwt)  ~
   `[method token '' ?:(=(%oauth method) (jwt-expiry token) ~) account.from-jwt label.from-jwt '']
+::
+++  wrong-provider
+  |=  [provider=ai-provider token=@t chatgpt-account=@t]
+  ^-  ?
+  ?-  provider
+    %codex   =('sk-ant-' (end [3 7] token))
+    %claude  ?|(!=('' chatgpt-account) (is-api-key %codex token))
+  ==
 ::
 ++  is-setup-token
   |=  token=@t
