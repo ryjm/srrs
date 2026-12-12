@@ -702,7 +702,12 @@
         :~  ['source_id' s+source.entry]
             ['basis' s+'current local locator generation, not remote truth']
             :-  'status'
-            [%s ?~(source 'unknown' ?~(snapshot.entry 'unknown' ?:(=(snapshot.entry snapshot.u.source) 'current' 'stale')))]
+            ?~  source  s+'unknown'
+            ?~  snapshot.entry  s+'unknown'
+            ?.  =(snapshot.entry snapshot.u.source)  s+'stale'
+            =/  snap  (~(get by snapshots.store) u.snapshot.entry)
+            ?~  snap  s+'unknown'
+            s+?:(=(generation.u.snap generation.u.source) 'current' 'stale')
         ==
     ==
   =/  extra  (pairs:enjs:format fields)
