@@ -3656,6 +3656,32 @@
     (expect-eq !>(%.y) !>((offers after 'seer/lookup-learning')))
   ==
 ::
+++  test-numbered-work-forms
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =/  web  (@tas '1web')
+  =/  cap  (@tas '2cap')
+  =/  plan  (@tas '3plan')
+  =^  ignored  core  (web-source core web 'https://example.com/a')
+  =.  core  (do core [%begin-capture cap 'Capture' 'Goal' '' 'Owner'])
+  =/  op=state-operation  [%create-stack %other '' 'Another' '' '' '' '' '']
+  =/  fences=(list entity-precondition)  ~[[[%stack ~zod %root %other] ~ %.y %.n]]
+  =.  core  (do core [%propose-change plan 'Create' 'Stack' ~[op] fences])
+  =/  post
+    |=  [act=action fields=@t]
+    =/  url  (cat 3 '/apps/seer/actions/' -.act)
+    =/  epoch  (peek-epoch core)
+    =/  body  (rap 3 fields '&return=inbox&idempotency-epoch=' epoch '&operation-id=submit' ~)
+    =/  sent  (exchange core owner %'POST' url ~ `[(met 3 body) body])
+    =/  cmd  (make-command (slav %da epoch) 'submit' act)
+    (json-text (peek-receipt core.sent cmd) 'status')
+  ;:  weld
+    (expect-eq !>('ok') !>((post [%rename-context-source web 'New'] 'context-id=1web&label=New')))
+    (expect-eq !>('ok') !>((post [%cancel-work [%context ~zod %root web]] 'work-kind=context&work-owner=~zod&work-scope=root&work-id=1web')))
+    (expect-eq !>('ok') !>((post [%discard-capture cap] 'capture=2cap')))
+    (expect-eq !>('ok') !>((post [%reject-change plan] 'change-id=3plan')))
+  ==
+::
 ++  test-browser-source-preparation-accepts-decimal-budgets
   ^-  tang
   =/  core  (connect ag %codex)
