@@ -2629,6 +2629,21 @@
       ==
     =.  state  original
     (retain-receipt receipt(status %budget-exhausted, reason %affected-limit) ~)
+  ::  A command can archive a source directly or by deleting its
+  ::  parent. Cancel its fetch before +flush reuses the slot.
+  =?  moves  !=(contexts.original contexts.state)
+    %+  weld
+      %+  murn  keys
+      |=  key=entity-key
+      ^-  (unit card)
+      ?.  =(%context kind.key)  ~
+      =/  old  (~(get by contexts.original) id.key)
+      ?~  old  ~
+      ?.  ?&(active.u.old =(%web kind.u.old) =(%working status.u.old))  ~
+      =/  next  (~(get by contexts.state) id.key)
+      ?:  ?&(?=(^ next) active.u.next)  ~
+      `(cancel-card:net (request-wire key attempt.u.old))
+    moves
   =/  failure  failure.operating.state
   =/  no-change
     ?&  ?=(~ keys)
@@ -4962,7 +4977,7 @@
       %context
     =/  found  (~(get by contexts.state) id)
     ?~  found  [~ state]
-    ?.  ?&(=(%working status.u.found) =(attempt attempt.u.found))  [~ state]
+    ?.  ?&(active.u.found =(%working status.u.found) =(attempt attempt.u.found))  [~ state]
     =/  key=entity-key  [%context our.bol %root id]
     =^  moves  state  (system-command [%fail-context-source id attempt %timeout])
     [(weld (cancel-cards key attempt) moves) state]
