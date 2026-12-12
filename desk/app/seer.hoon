@@ -379,8 +379,14 @@
         [%import @ @ ~]  `[%import (slav %p i.t.wire) i.t.t.wire]
       ==
     ?~  act  [moves this]
+    =^  moves  state
+      ?.  ?&(?=(%import -.u.act) !=(subscribed.before stack-subs.state))
+        [moves state]
+      (archive-removed-sources:sc who.u.act stack.u.act subscribed.before moves)
     =.  operating.state
       (track-agent-state our.bol now.bol u.act before observation-view:sc operating.state)
+    =?  pending-show.state  ?&(?=(%import -.u.act) !=(~ pending-show.state))
+      (retain-shows:sc ~(tap in changed.operating.state))
     =.  operating.state  operating.state(changed ~, failure ~)
     [moves this]
   ::
@@ -401,6 +407,9 @@
         (wake:sc wire)
           [%review-schedule @ @ @ ~]
         (wake:sc wire)
+          [%rwkv-expiry @ ~]
+        ?.  ?=([%behn %wake ~] sign-arvo)  [~ state]
+        (expire-predictions:sc i.t.wire)
           [%import @ @ ~]
         (peer-stack:sc i.t.t.wire)
           [%read %paths ~]
@@ -409,7 +418,7 @@
         =/  source  (~(get by contexts.state) i.t.wire)
         ?~  source  [~ state]
         ?.  =(generation.u.source (slav %ud i.t.t.wire))  [~ state]
-        (shared-fetch-timeout:sc i.t.wire)
+        (shared-fetch-timeout:sc i.t.wire generation.u.source)
           [%shared-manifest-timeout @ ~]
         (remote-manifest-timeout:sc (slav %p i.t.wire))
         ::  a wire carries a work or sign-in id as the action named it,
@@ -484,9 +493,16 @@
       ~|  'seer-state: unrecognized saved state; nuke %seer only as last resort'
       !!
     =.  state  u.new
+    =^  expiry  state
+      =/  pred  predictions.state
+      ?~  pred  [~ state]
+      =/  at  computed-at.u.pred
+      ?:  (lth now.bol (add at rwkv-max-age))
+        [~[(prediction-wait:sc at)] state]
+      (expire-predictions:sc (scot %da at))
     =^  overdue  state  settle-overdue:sc
     =^  cards  state  flush:sc
-    [:(weld -:on-init overdue cards) this]
+    [:(weld -:on-init expiry overdue cards) this]
   ++  on-leave  on-leave:def
   ++  on-peek
     |=  =path
@@ -502,13 +518,13 @@
       =/  result  (operation-result:sc i.t.t.path)
       ``json+!>(result)
         [%x %preview-change @ @ ~]
-      =/  preview  (change-preview:sc (slav %tas i.t.t.path))
+      =/  preview  (change-preview:sc (@tas i.t.t.path))
       ``json+!>((preview-json:effects preview (slav %ud i.t.t.t.path)))
         [%x %preview-proposal @ @ @ ~]
-      =/  session  (~(get by captures.state) (slav %tas i.t.t.path))
+      =/  session  (~(get by captures.state) (@tas i.t.t.path))
       =/  draft=(unit proposal)
         ?~  session  ~
-        (~(get by proposals.u.session) (slav %tas i.t.t.t.path))
+        (~(get by proposals.u.session) (@tas i.t.t.t.path))
       =/  preview=plan-preview
         ?~  draft  [%invalid %not-found 0x0 stacks.state ~ ~]
         (proposal-preview:effects our.bol now.bol stacks.state versions.operating.state u.draft)
@@ -548,13 +564,13 @@
       =/  key=entity-key
         %-  need
         %-  (soft entity-key)
-        [(slav %tas i.t.t.path) (slav %p i.t.t.t.path) (slav %tas i.t.t.t.t.path) (slav %tas i.t.t.t.t.t.path)]
+        [(slav %tas i.t.t.path) (slav %p i.t.t.t.path) (@tas i.t.t.t.t.path) (@tas i.t.t.t.t.t.path)]
       ``noun+!>((~(get by versions.operating.state) key))
         [%x %work @ @ @ @ ~]
       =/  key=entity-key
         %-  need
         %-  (soft entity-key)
-        [(slav %tas i.t.t.path) (slav %p i.t.t.t.path) (slav %tas i.t.t.t.t.path) (slav %tas i.t.t.t.t.t.path)]
+        [(slav %tas i.t.t.path) (slav %p i.t.t.t.path) (@tas i.t.t.t.t.path) (@tas i.t.t.t.t.t.path)]
       ``noun+!>((~(get by jobs.operating.state) key))
         [%x %context-source @ ~]
       ``noun+!>((~(get by contexts.state) (@tas i.t.t.path)))
@@ -927,7 +943,13 @@
       =/  fresh  ?~(local review-items.stack (~(dif by review-items.stack) items.u.local))
       =/  due=items  (~(run by fresh) reset)
       ?~  local  due
-      (~(uni by due) review-items.u.local)
+      ::  Keep local queue membership, not the pre-copy card text.
+      =/  queued=items
+        %-  ~(urn by review-items.u.local)
+        |=  [id=@tas =item]
+        ?.  =(our.bol author.content.item)  item
+        (fall (~(get by copied) id) item)
+      (~(uni by due) queued)
     %~  add-stack  stack-emit
     %=  stack
       items         copied
@@ -1365,7 +1387,9 @@
       ?:  =(%web kind)  (form-got fields 'web-locator')
       (form-got fields 'locator')
     =/  label  (form-got fields 'label')
-    =.  label  ?:(=('' label) ?:(=(%note kind) 'Context note' locator) label)
+    =?  label  =('' label)
+      ?:  =(%note kind)  'Context note'
+      (end [3 (floor-boundary:ev locator 240)] locator)
     %:  apply-web-action  eyre-id
       [%add-context-source (form-id 'ctx') scope kind label locator (form-got fields 'content')]
       (form-return fields)
@@ -1839,6 +1863,20 @@
   ?:  (~(has by pending-show.state) key)  state
   state(pending-show (~(put by pending-show.state) key now.bol))
 ::
+::  A reused card key must not inherit the previous card's first show.
+::
+++  retain-shows
+  |=  keys=(list entity-key)
+  ^+  pending-show.state
+  =/  pending  pending-show.state
+  |-
+  ?:  =(~ pending)  ~
+  ?~  keys  pending
+  =/  key  i.keys
+  ?.  =(%card kind.key)  $(keys t.keys)
+  ?:  present:(~(got by versions.operating.state) key)  $(keys t.keys)
+  $(keys t.keys, pending (~(del by pending) [owner.key scope.key id.key]))
+::
 ::  +answer-refusal: why a conditional answer may not grade .rev: it is
 ::  not the review head now, the head's revision is not the one the
 ::  answer cites, or grading it would change another card: write over
@@ -1926,12 +1964,6 @@
   :~  %txt  %md  %markdown  %org  %json  %csv  %tsv  %html  %htm  %xml
       %hoon  %js  %mjs  %ts  %tsx  %jsx  %py  %rs  %go  %toml  %yaml  %yml
   ==
-::
-++  parse-clay-path
-  |=  raw=@t
-  ^-  (unit path)
-  %+  rush  raw
-  ;~(pfix fas (more fas (cook crip (star ;~(less fas prn)))))
 ::
 ++  shared-manifest
   ^-  (list manifest-entry)
@@ -2084,6 +2116,12 @@
 ++  fetch-shared
   |=  [id=@tas generation=@ud foreign=[who=@p dek=@tas rest=path]]
   ^-  (quip card _state)
+  ?.  ?&  ?=(^ rest.foreign)
+          (~(has in clay-text-marks) (rear rest.foreign))
+      ==
+    =/  source  (~(got by contexts.state) id)
+    =.  contexts.state  (~(put by contexts.state) id source(status %failed, error 'remote-file-required'))
+    (fail-action %blocked %remote-file-required)
   =.  outstanding-keens.state
     (~(put by outstanding-keens.state) id [who.foreign [dek.foreign rest.foreign] now.bol])
   :_  state
@@ -2265,12 +2303,51 @@
   =/  [id=@tas source=context-source]  i.rows
   ?.  ?&(active.source (scope-applies:ev scope scope.source))
     $(rows t.rows)
+  =.  state  (archive-source id source)
+  $(rows t.rows)
+::
+++  archive-source
+  |=  [id=@tas source=context-source]
+  ^-  _state
   =/  before  observation-view
   =.  contexts.state
     (~(put by contexts.state) id source(active %.n, generation +(generation.source), updated-at now.bol))
   =.  outstanding-keens.state  (~(del by outstanding-keens.state) id)
   =/  tracker  (agent-tracker our.bol now.bol before observation-view operating.state)
   =.  operating.state  (one:tracker [%context our.bol %root id])
+  state
+::
+::  Publisher facts bypass the command path. A replacement can remove
+::  a card without removing its stack or any of the sibling sources.
+::
+++  archive-removed-sources
+  |=  [who=@p name=@tas before=(map [@p @tas] stack) moves=(list card)]
+  ^-  (quip card _state)
+  =/  old  (~(get by before) [who name])
+  ?~  old  [moves state]
+  =/  next  (~(get by stack-subs.state) [who name])
+  =/  rows  ~(tap by contexts.state)
+  |-
+  ?~  rows  [moves state]
+  =/  [id=@tas source=context-source]  i.rows
+  ?.  ?&(active.source (scope-applies:ev [%stack who name ~] scope.source))
+    $(rows t.rows)
+  ?>  ?=(%stack -.scope.source)
+  =/  removed
+    ?~  next  %.y
+    ?~  card.scope.source  %.n
+    ?&  (~(has by items.u.old) u.card.scope.source)
+        !(~(has by items.u.next) u.card.scope.source)
+    ==
+  ?.  removed  $(rows t.rows)
+  =/  keen  (~(get by outstanding-keens.state) id)
+  =.  state  (archive-source id source)
+  =?  moves  ?&(=(%web kind.source) =(%working status.source))
+    =/  key=entity-key  [%context our.bol %root id]
+    [(cancel-card:net (request-wire key attempt.source)) moves]
+  =?  moves  ?&(?=(^ keen) =(%pending status.source))
+    =/  wire  [%shared-fetch id (scot %ud generation.source) ~]
+    [[%pass wire %agent [who.u.keen %seer] %leave ~] moves]
   $(rows t.rows)
 ::
 ++  scope-source-count
@@ -2753,6 +2830,7 @@
       ==
     =.  state  original
     (retain-receipt receipt(status %budget-exhausted, reason %affected-limit) ~)
+  =.  pending-show.state  (retain-shows keys)
   ::  A command can archive a source directly or by deleting its
   ::  parent. Cancel its fetch before +flush reuses the slot.
   =?  moves  !=(contexts.original contexts.state)
@@ -2768,6 +2846,9 @@
       ?:  ?&(?=(^ next) active.u.next)  ~
       `(cancel-card:net (request-wire key attempt.u.old))
     moves
+  =^  moves  state
+    ?.  ?=(%purge-evidence -.semantic)  [moves state]
+    (cancel-purged original keys moves)
   =/  failure  failure.operating.state
   =/  no-change
     ?&  ?=(~ keys)
@@ -2803,6 +2884,9 @@
 ++  retain-receipt
   |=  [receipt=operation-receipt moves=(list card)]
   ^-  (quip card _state)
+  ::  Only retirement can enter a full epoch. Success resets the count
+  ::  before this point; a refused retirement has no slot to record it.
+  ?:  (gte receipt-count.operating.state 4.096)  [~ state]
   =.  operating.state
     %=  operating.state
       receipts       (~(put by receipts.operating.state) [epoch.receipt id.receipt] receipt)
@@ -3131,6 +3215,7 @@
     ?.  =(`artifact.act artifact-hash.rwkv.state)
       (fail-action %conflict %stale-artifact)
     =.  predictions.state  `[head.act artifact.act now.bol r.act]
+    =.  ..emit  (emit (prediction-wait now.bol))
     =<  abet  update-review:stack-emit
       %import
     ?:  =(who.act our.bol)  (fail-action %invalid %invalid-stack)
@@ -3459,11 +3544,6 @@
       =.  context-revs.state
         (~(put by context-revs.state) id.act (clay-desk-rev dek.parsed))
       (accept-context source content.p.loaded coverage.p.loaded locator.act origin-revision.p.loaded %clay-text)
-    ?.  ?&  ?=(^ rest.u.foreign)
-            (~(has in clay-text-marks) (rear rest.u.foreign))
-        ==
-      =.  contexts.state  (~(put by contexts.state) id.act source(status %failed, error 'remote-file-required'))
-      (fail-action %blocked %remote-file-required)
     (fetch-shared id.act generation.source u.foreign)
       %set-context-egress
     =/  found  (~(get by contexts.state) id.act)
@@ -3569,17 +3649,13 @@
             =(%failed status.source)
         ==
       [~ state]
-    ?.  ?|  =(%web kind.source)
-            ?=(^ (foreign-clay-locator kind.source locator.source))
-        ==
-      [~ state]
+    =/  foreign  (foreign-clay-locator kind.source locator.source)
+    ?.  ?|(=(%web kind.source) ?=(^ foreign))  [~ state]
     =.  generation.source  +(generation.source)
     =.  status.source  %pending
     =.  error.source  ''
     =.  updated-at.source  now.bol
     =.  contexts.state  (~(put by contexts.state) id.act source)
-    =/  foreign
-      (foreign-clay-locator kind.source locator.source)
     ?~  foreign  [~ state]
     (fetch-shared id.act generation.source u.foreign)
       %fetch-remote-manifest
@@ -4034,8 +4110,11 @@
         ==
       (fail-action %invalid %invalid-login-code)
     ?.  =(%claude provider.req)  (fail-action %blocked %action-not-applicable)
+    ?:  ?&(?=(^ deadline.req) (gte now.bol u.deadline.req))
+      $(act [%fail-login id.act attempt.req %expired])
     =/  parts  (split-pasted-code:oa (crip (trim-tape:oa (trip code.act))))
-    ?.  ?|(=('' state.parts) =(nonce.req state.parts))
+    ?:  =('' code.parts)  (fail-action %invalid %invalid-login-code)
+    ?.  ?&(!=('' state.parts) =(nonce.req state.parts))
       (fail-action %invalid %invalid-login-state)
     =/  next=login-request
       %=  req
@@ -4224,6 +4303,32 @@
     source(status %failed, error 'evidence-purged', generation +(generation.source), updated-at now.bol)
   [~ state]
 ::
+::  Purge has already redacted the rows and reindexed the failed jobs.
+::  Cancel only transports that were active before that transition.
+::
+++  cancel-purged
+  |=  [before=seer-state keys=(list entity-key) moves=(list card)]
+  ^-  (quip card _state)
+  |-
+  ?~  keys  [moves state]
+  =/  key  i.keys
+  ?.  ?=(?(%question %change %context) kind.key)  $(keys t.keys)
+  =/  keen  ?:(=(%context kind.key) (~(get by outstanding-keens.before) id.key) ~)
+  ?^  keen
+    =/  source  (~(got by contexts.before) id.key)
+    =.  outstanding-keens.state  (~(del by outstanding-keens.state) id.key)
+    ?.  ?&(active.source =(%pending status.source))  $(keys t.keys)
+    =/  wire  [%shared-fetch id.key (scot %ud generation.source) ~]
+    =/  leave=card  [%pass wire %agent [who.u.keen %seer] %leave ~]
+    $(keys t.keys, moves [leave moves])
+  =/  job  (~(get by jobs.operating.before) key)
+  ?~  job  $(keys t.keys)
+  =/  running  =(%running execution.u.job)
+  =?  state  ?&(!=(%context kind.key) ?|(running =(%unknown effect.u.job)))
+    (mark-unknown key %evidence-purged)
+  ?.  running  $(keys t.keys)
+  $(keys t.keys, moves [(cancel-card:net (request-wire key attempt.u.job)) moves])
+::
 ++  collect-retained
   ^-  (quip card _state)
   =/  keep-packets=(set @ux)  ~
@@ -4330,6 +4435,8 @@
 ++  whole-body
   |=  [cap=@ud file=(unit mime-data:iris)]
   ^-  (unit @t)
+  ::  The octet count includes trailing zero bytes absent from the atom.
+  ?:  ?&(?=(^ file) (gth p.data.u.file cap))  ~
   =/  body  (body-text:net file)
   ?:  (gth (met 3 body) cap)  ~
   `body
@@ -4398,6 +4505,8 @@
   =/  tracker  (agent-tracker our.bol now.bol observation-view observation-view operating.state)
   =/  version  (~(get by versions.operating.state) key)
   =.  operating.state  (stamp:tracker key %.y %.n ?~(version %.n present.u.version))
+  ::  A redirect changes the work row without changing the source.
+  =?  operating.state  =(%context kind.key)  (context-index:tracker key operating.state)
   state
 ::
 ++  stop-work
@@ -4421,6 +4530,7 @@
       %context
         =/  req  (~(get by contexts.state) id.key)
         ?~  req  state
+        =.  outstanding-keens.state  (~(del by outstanding-keens.state) id.key)
         state(contexts (~(put by contexts.state) id.key u.req(status ?:(requeue %pending %failed), error (scot %tas reason), generation +(generation.u.req), updated-at now.bol)))
       %login
         =/  req  (~(get by logins.state) id.key)
@@ -4975,6 +5085,7 @@
       %cancel
     (system-command [%fail-card-question id attempt %unreachable])
       %finished
+    ?:  (provider-deadline-due key)  (expire-provider key attempt)
     =/  status  status-code.response-header.res
     =/  whole  (whole-body (response-cap %question) full-file.res)
     ?~  whole  (system-command [%fail-card-question id attempt %output-limit])
@@ -5014,6 +5125,7 @@
       %cancel
     (system-command [%fail-change id attempt %unreachable])
       %finished
+    ?:  (provider-deadline-due key)  (expire-provider key attempt)
     =/  status  status-code.response-header.res
     =/  whole  (whole-body (response-cap %change) full-file.res)
     ?~  whole  (system-command [%fail-change id attempt %output-limit])
@@ -5054,8 +5166,12 @@
       %cancel
     (system-command [%fail-context-source id attempt %unreachable])
       %finished
+    ?:  ?&(?=(^ job) ?=(^ deadline.u.job) (gte now.bol u.deadline.u.job))
+      (system-command [%fail-context-source id attempt %timeout])
     =/  status  status-code.response-header.res
     =/  headers  headers.response-header.res
+    =/  whole  (whole-body (response-cap %context) full-file.res)
+    ?~  whole  (system-command [%fail-context-source id attempt %output-limit])
     ?:  ?&((gte status 300) (lth status 400))
       =/  location  (header:net headers 'location')
       =/  next-url  ?~(location ~ (resolve-redirect:net current-url u.location))
@@ -5069,8 +5185,6 @@
       ~[(iris-card:net (request-wire key attempt) (fetch-request u.next-url))]
     ?.  =(200 status)
       (system-command [%fail-context-source id attempt ?:((gte status 500) %provider-unavailable %fetch-failed)])
-    =/  whole  (whole-body (response-cap %context) full-file.res)
-    ?~  whole  (system-command [%fail-context-source id attempt %output-limit])
     =/  raw  u.whole
     =/  text  ?:((is-html:net headers) (html-text:net raw) raw)
     ?:  =('' text)  (system-command [%fail-context-source id attempt %fetch-failed])
@@ -5128,6 +5242,20 @@
   ?~  job  %.n
   ?&(?=(^ deadline.u.job) (gte now.bol u.deadline.u.job))
 ::
+::  Expiry has the same outcome whichever event arrives first. Only
+::  a timer may cancel the outstanding request, not a finished reply.
+::
+++  expire-provider
+  |=  [key=entity-key attempt=@ud]
+  ^-  (quip card _state)
+  =/  failure=action
+    ?+  kind.key  !!
+      %question  [%fail-card-question id.key attempt %timeout]
+      %change    [%fail-change id.key attempt %timeout]
+    ==
+  =^  moves  state  (system-command failure)
+  [moves (mark-unknown key %timeout)]
+::
 ++  take-deadline
   |=  [kind=@tas id=@tas attempt=@ud]
   ^-  (quip card _state)
@@ -5138,8 +5266,7 @@
     ?.  ?&(=(%working status.u.found) =(attempt attempt.u.found))  [~ state]
     =/  key=entity-key  [%question our.bol %root id]
     ?.  (provider-deadline-due key)  [~ state]
-    =^  moves  state  (system-command [%fail-card-question id attempt %timeout])
-    =.  state  (mark-unknown key %timeout)
+    =^  moves  state  (expire-provider key attempt)
     [(weld (cancel-cards key attempt) moves) state]
       %change
     =/  found  (~(get by changes.state) id)
@@ -5147,8 +5274,7 @@
     ?.  ?&(=(%working status.u.found) =(attempt attempt.u.found))  [~ state]
     =/  key=entity-key  [%change our.bol %root id]
     ?.  (provider-deadline-due key)  [~ state]
-    =^  moves  state  (system-command [%fail-change id attempt %timeout])
-    =.  state  (mark-unknown key %timeout)
+    =^  moves  state  (expire-provider key attempt)
     [(weld (cancel-cards key attempt) moves) state]
       %context
     =/  found  (~(get by contexts.state) id)
@@ -5196,6 +5322,10 @@
     (system-command [%fail-login id attempt %unreachable])
       %finished
     =.  logins.state  (~(put by logins.state) id req(inflight ~))
+    ::  The exchange can finish before the overdue timer is delivered.
+    ::  Clear inflight first: a finished request cannot be cancelled.
+    ?:  ?&(?=(^ deadline.req) (gte now.bol u.deadline.req))
+      (system-command [%fail-login id attempt %expired])
     =/  status  status-code.response-header.res
     =/  whole  (whole-body (response-cap %login) full-file.res)
     ?~  whole  (system-command [%fail-login id attempt %denied])
@@ -5223,8 +5353,11 @@
           %failed
         (system-command [%fail-login id attempt reason.outcome])
           %code
+        =/  before  observation-view
         =.  logins.state
           (~(put by logins.state) id req(status %working, verifier verifier.outcome, inflight `%exchange, updated-at now.bol))
+        =/  tracker  (agent-tracker our.bol now.bol before observation-view operating.state)
+        =.  operating.state  (one:tracker [%login our.bol %root id])
         :_  state
         ~[(iris-card:net (login-wire id %exchange attempt) (codex-exchange-request:oa code.outcome verifier.outcome))]
       ==
@@ -5281,6 +5414,8 @@
       %cancel
     (system-command [%fail-renewal provider serial %renewal-failed %.n])
       %finished
+    ?:  (gte now.bol deadline.u.active.renewal.u.slot)
+      (system-command [%fail-renewal provider serial %renewal-timeout %.n])
     =/  status  status-code.response-header.res
     ?.  =(200 status)
       =/  terminal  ?|(=(400 status) =(401 status) =(403 status))
@@ -5354,6 +5489,7 @@
     [~ state(catalog-active (~(del by catalog-active.state) provider))]
       %finished
     =.  catalog-active.state  (~(del by catalog-active.state) provider)
+    ?:  (gte now.bol deadline.u.active)  [~ state]
     ?.  =(200 status-code.response-header.res)  [~ state]
     =/  whole  (whole-body 1.048.576 full-file.res)
     ?~  whole  [~ state]
@@ -5459,11 +5595,15 @@
   (accept-context source content.acquired.u.payload %full locator.source origin-revision.acquired.u.payload %shared-clay)
 ::
 ++  shared-fetch-timeout
-  |=  id=@tas
+  |=  [id=@tas generation=@ud]
   ^-  (quip card _state)
-  ?.  (~(has by outstanding-keens.state) id)  [~ state]
-  %+  fail-shared-fetch  id
-  'Timed out waiting for that ship to reply.'
+  =/  keen  (~(get by outstanding-keens.state) id)
+  ?~  keen  [~ state]
+  =^  cards  state
+    (fail-shared-fetch id 'Timed out waiting for that ship to reply.')
+  :_  state
+  :-  [%pass [%shared-fetch id (scot %ud generation) ~] %agent [who.u.keen %seer] %leave ~]
+  cards
 ::
 ++  fetch-remote-manifest
   |=  who=@p
@@ -5506,12 +5646,7 @@
 ++  fail-remote-manifest
   |=  who=@p
   ^-  (quip card _state)
-  =/  existing  (~(get by remote-manifests.state) who)
-  ?.  ?&  ?=(^ existing)
-          =(0 rev.u.existing)
-          !=(*@da at.u.existing)
-      ==
-    [~ state]
+  ?~  (manifest-deadline who)  [~ state]
   =.  remote-manifests.state
     (~(put by remote-manifests.state) who [0 *@da ~])
   [~ state]
@@ -5524,10 +5659,8 @@
 ++  take-remote-manifest
   |=  [who=@p =cage]
   ^-  (quip card _state)
-  =/  existing  (~(get by remote-manifests.state) who)
-  ?.  ?&(?=(^ existing) =(0 rev.u.existing))  [~ state]
-  =/  leave=card
-    [%pass [%shared-manifest (scot %p who) ~] %agent [who %seer] %leave ~]
+  ?~  (manifest-deadline who)  [~ state]
+  =/  leave  (leave-manifest who)
   =/  payload
     ((soft ,[%0 entries=(list manifest-entry)]) q.q.cage)
   ?~  payload
@@ -5568,14 +5701,18 @@
   ?.  (~(has by stack-subs.state) key)  [~ state]
   ?+  del  [~ state]
       [%update-stack * *]
-    ?.  &(=(who who.del) =(name name.data.del))  [~ state]
+    ?.  ?&  =(who who.del)
+            =(name name.data.del)
+            ?=(%.y -.info.data.del)
+            =(who owner.p.info.data.del)
+        ==
+      [~ state]
     =.  stack-subs.state
       (~(put by stack-subs.state) key data.del)
     [~ state]
   ::
       [%delete-stack * *]
     ?.  &(=(who who.del) =(name stack.del))  [~ state]
-    =.  state  (archive-context-scope [%stack who name ~])
     =.  stack-subs.state  (~(del by stack-subs.state) key)
     :_  state
     [%pass /import/(scot %p who)/[name] %agent [who %seer] %leave ~]~
@@ -5748,6 +5885,27 @@
       (bind found stack-title)
       next-review-id.state
   ==
+::
+++  prediction-wait
+  |=  at=@da
+  ^-  card
+  (wait-card:net /rwkv-expiry/(scot %da at) (add at rwkv-max-age))
+::
+::  A replacement batch can have the same head and artifact. Only
+::  expire the batch that scheduled this wake, once.
+::
+++  expire-predictions
+  |=  stamp=@ta
+  ^-  (quip card _state)
+  =/  pred  predictions.state
+  ?~  pred  [~ state]
+  ?.  ?&  =(stamp (scot %da computed-at.u.pred))
+          (gte now.bol (add computed-at.u.pred rwkv-max-age))
+      ==
+    [~ state]
+  =.  predictions.state  ~
+  ?.  ?&(enabled.rwkv.state =(`head.u.pred (live-head live-revlog)))  [~ state]
+  =<  abet  update-review:stack-emit
 ::
 ::  +live-predictions: the stored scores while rwkv is on and they are
 ::  fresh: made by the configured artifact less than +rwkv-max-age ago,
@@ -5974,7 +6132,7 @@
         =/  back  (crip i.t.a)
         =/  uid
           %-  string-to-symbol
-          "{<(sham %seer our.bol front eny.bol)>}"
+          "{<(sham %seer our.bol front back eny.bol)>}"
         :-  ~
         :-  uid
         %-  create-item

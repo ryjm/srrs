@@ -511,7 +511,13 @@
             ;input(type "hidden", name "work-owner", value (scow %p owner.key));
             ;input(type "hidden", name "work-scope", value (trip scope.key));
             ;input(type "hidden", name "work-id", value (trip id.key));
-            ;input(type "hidden", name "return", value (trip return));
+            ;*  ?:  ?=(%stack -.page)
+                  (context-return-fields [%stack owner.page name.page ~])
+                ?:  ?=(%stack-browse -.page)
+                  (context-return-fields [%stack owner.page name.page ~])
+                :~
+                  ;input(type "hidden", name "return", value (trip return));
+                ==
             ;button.danger(type "submit"): Cancel request
           ==
     ==
@@ -1421,8 +1427,9 @@
                   function openAssistant() {
                     var assistant = q("[data-review] details.assistant");
                     if (assistant) { assistant.open = true; }
-                    var scope = assistant || q(".item[open]")
-                      || (activeTarget() && activeTarget().closest(".item"));
+                    var target = activeTarget();
+                    var scope = assistant || (target && target.closest(".item"))
+                      || q(".item[open]");
                     if (scope && scope.matches && scope.matches(".item")) {
                       scope.open = true;
                     }
@@ -5013,7 +5020,8 @@
         %challenge
       (login-challenge-card label req return)
         %done
-      (login-done-card provider label account req return)
+      ?~  account  (login-idle-card provider label ~ return)
+      (login-done-card provider label u.account req return)
         %failed
       (login-failed-card label req return)
     ==
@@ -5171,19 +5179,16 @@
   ++  login-done-card
     |=  $:  provider=ai-provider
             label=tape
-            account=(unit account-view)
+            account=account-view
             req=login-request
             return=@t
         ==
     ^-  manx
     ;article.panel(data-key-item "login|{(trip provider)}", tabindex "-1")
       ;h3: {label}
-      ;p: Signed in on this ship.
-      ;+  (account-summary provider account)
-      ;+  ?~  account  ;span.hidden;
-          (logout-form provider)
-      ;+  ?~  account  ;span.hidden;
-          (refresh-catalog-form provider)
+      ;+  (account-summary provider `account)
+      ;+  (logout-form provider)
+      ;+  (refresh-catalog-form provider)
       ;+  (login-cancel-form req return "Dismiss")
     ==
   ::
@@ -5868,9 +5873,13 @@
   ++  context-source-row
     |=  [context-id=@tas source=context-source attached=(set @t)]
     ^-  manx
-    =/  body  (context-body:seer source evidence)
     =/  members=(list @t)
-      ?.  ?=(%stack -.scope.source)  ~
+      ?.  ?&(?=(%stack -.scope.source) =(%clay kind.source))  ~
+      ?~  snapshot.source  ~
+      =/  snap  (~(get by snapshots.evidence) u.snapshot.source)
+      ?~  snap  ~
+      ?.  =(%listing coverage.u.snap)  ~
+      =/  body  (context-body:seer source evidence)
       ?~(body ~ (manifest-members u.body))
     =/  context-tape=tape  (tas-tape context-id)
     =/  gone-copy=tape  "Original file removed. Saved copy available."
@@ -5960,6 +5969,12 @@
   ++  member-list
     |=  [source=context-source attached=(set @t) members=(list @t)]
     ^-  manx
+    ::  Listing rows already include the directory, relative to the desk.
+    =/  root=@t
+      =/  pax  (parse-clay-path:seer locator.source)
+      ?.  ?=([~ @ @ *] pax)  ''
+      ?.  =('~' (end 3 i.u.pax))  ''
+      (crip (spud [i.u.pax i.t.u.pax ~]))
     =/  total=@ud  (lent members)
     =/  shown=(list @t)  (scag 200 `(list @t)`members)
     =/  summary-copy=tape
@@ -5973,15 +5988,14 @@
       ;div.context-member-list
         ;*  %+  turn  shown
             |=  member=@t
-            (member-row source attached member)
+            (member-row source attached member (cat 3 root member))
       ==
     ==
   ::
   ++  member-row
-    |=  [source=context-source attached=(set @t) member=@t]
+    |=  [source=context-source attached=(set @t) member=@t loc=@t]
     ^-  manx
     ?>  ?=(%stack -.scope.source)
-    =/  loc=@t  (cat 3 locator.source member)
     =/  card-value=tape  ?~(card.scope.source "" (tas-tape u.card.scope.source))
     ;div.context-member
       ;span.context-member-path: {(trip member)}
