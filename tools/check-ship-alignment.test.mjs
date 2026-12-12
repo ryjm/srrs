@@ -183,6 +183,9 @@ test("unchanged envelopes cannot hide action-specific schema drift", async (t) =
     ["seer/ask-card", "missing evidence selections", (schema) => {
       delete schema.properties.selections;
     }],
+    ["seer/stage-card", "optional packet reference", (schema) => {
+      schema.required = schema.required.filter((field) => field !== "packet_ref");
+    }],
     ["seer/request-change", "obsolete stack target", (schema) => {
       schema.properties.stack_id = { type: "string" };
     }],
