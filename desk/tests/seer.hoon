@@ -2140,6 +2140,24 @@
     (expect-eq !>(%.y) !>((cancel-on cards (request-wire %question %q1 1))))
     (expect-eq !>(~) !>((cancels late)))
   ==
+::
+++  test-delete-question-cancels-only-running-request
+  ^-  tang
+  =/  core  core:connected-question
+  =/  wire  (request-wire %question %q1 1)
+  =/  answer  (finished 200 ~ (codex-answer 'Late' 1 1))
+  =/  done  +:(arvo core wire answer)
+  =/  settled  (run done [%delete-card-question %q1])
+  =^  deleted  core  (run core [%delete-card-question %q1])
+  =.  core  +:(arvo core wire answer)
+  =/  job  (need (peek-work core %question %root %q1))
+  ;:  weld
+    (expect-eq !>(~) !>((cancels -.settled)))
+    (expect-eq !>(~[wire]) !>((cancels deleted)))
+    (expect-eq !>(%.n) !>((~(has by questions:(peek-ai core)) %q1)))
+    (expect-eq !>([%cancelled %unknown]) !>([execution.job effect.job]))
+  ==
+::
 ::  Cancelling running provider work cancels its request, records that the
 ::  provider may already have run, and fences the late answer.
 ::
