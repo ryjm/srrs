@@ -3160,6 +3160,28 @@
     (expect-eq !>([%failed 'expired']) !>([status message]:expired))
   ==
 ::
+++  test-late-login-completion
+  ^-  tang
+  =/  core  (do ag [%request-login %login-claude %claude])
+  =/  deadline  (add fixed-now login-window:oa)
+  =/  keys  (pkce:oa eny:bol)
+  =/  submit=action  [%submit-login-code %login-claude (rap 3 'code-1#' state.keys ~)]
+  =/  [sent=(list card:agent:gall) rejected=agent:gall]  (run (when core deadline) submit)
+  =/  working  (do core submit)
+  =/  [moves=(list card:agent:gall) late=agent:gall]
+    (arvo (when working deadline) (login-wire %login-claude %exchange 1) (finished 200 ~ claude-token-body))
+  =/  result
+    |=  c=agent:gall
+    =/  login  (~(got by (peek-logins c)) %login-claude)
+    [status.login message.login (~(has by (peek-accounts c)) %claude)]
+  ;:  weld
+    (expect-eq !>([%failed 'expired' %.n]) !>((result rejected)))
+    (expect-eq !>(0) !>((lent (requests sent))))
+    (expect-eq !>([%failed 'expired' %.n]) !>((result late)))
+    (expect-eq !>(0) !>((lent (requests moves))))
+    (expect-eq !>(~) !>((cancels moves)))
+  ==
+::
 ::  Claude sign-in is the paste-back flow: the ship holds the verifier and
 ::  state, rejects a code pasted with the wrong state, and exchanges the
 ::  right one itself.

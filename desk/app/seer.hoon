@@ -4032,6 +4032,8 @@
         ==
       (fail-action %invalid %invalid-login-code)
     ?.  =(%claude provider.req)  (fail-action %blocked %action-not-applicable)
+    ?:  ?&(?=(^ deadline.req) (gte now.bol u.deadline.req))
+      $(act [%fail-login id.act attempt.req %expired])
     =/  parts  (split-pasted-code:oa (crip (trim-tape:oa (trip code.act))))
     ?.  ?|(=('' state.parts) =(nonce.req state.parts))
       (fail-action %invalid %invalid-login-state)
@@ -5194,6 +5196,10 @@
     (system-command [%fail-login id attempt %unreachable])
       %finished
     =.  logins.state  (~(put by logins.state) id req(inflight ~))
+    ::  The exchange can finish before the overdue timer is delivered.
+    ::  Clear inflight first: a finished request cannot be cancelled.
+    ?:  ?&(?=(^ deadline.req) (gte now.bol u.deadline.req))
+      (system-command [%fail-login id attempt %expired])
     =/  status  status-code.response-header.res
     =/  whole  (whole-body (response-cap %login) full-file.res)
     ?~  whole  (system-command [%fail-login id attempt %denied])
