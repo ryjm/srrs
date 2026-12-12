@@ -4994,6 +4994,7 @@
       %cancel
     (system-command [%fail-card-question id attempt %unreachable])
       %finished
+    ?:  (provider-deadline-due key)  (expire-provider key attempt)
     =/  status  status-code.response-header.res
     =/  whole  (whole-body (response-cap %question) full-file.res)
     ?~  whole  (system-command [%fail-card-question id attempt %output-limit])
@@ -5033,6 +5034,7 @@
       %cancel
     (system-command [%fail-change id attempt %unreachable])
       %finished
+    ?:  (provider-deadline-due key)  (expire-provider key attempt)
     =/  status  status-code.response-header.res
     =/  whole  (whole-body (response-cap %change) full-file.res)
     ?~  whole  (system-command [%fail-change id attempt %output-limit])
@@ -5073,6 +5075,8 @@
       %cancel
     (system-command [%fail-context-source id attempt %unreachable])
       %finished
+    ?:  ?&(?=(^ job) ?=(^ deadline.u.job) (gte now.bol u.deadline.u.job))
+      (system-command [%fail-context-source id attempt %timeout])
     =/  status  status-code.response-header.res
     =/  headers  headers.response-header.res
     =/  whole  (whole-body (response-cap %context) full-file.res)
@@ -5147,6 +5151,20 @@
   ?~  job  %.n
   ?&(?=(^ deadline.u.job) (gte now.bol u.deadline.u.job))
 ::
+::  Expiry has the same outcome whichever event arrives first. Only
+::  a timer may cancel the outstanding request, not a finished reply.
+::
+++  expire-provider
+  |=  [key=entity-key attempt=@ud]
+  ^-  (quip card _state)
+  =/  failure=action
+    ?+  kind.key  !!
+      %question  [%fail-card-question id.key attempt %timeout]
+      %change    [%fail-change id.key attempt %timeout]
+    ==
+  =^  moves  state  (system-command failure)
+  [moves (mark-unknown key %timeout)]
+::
 ++  take-deadline
   |=  [kind=@tas id=@tas attempt=@ud]
   ^-  (quip card _state)
@@ -5157,8 +5175,7 @@
     ?.  ?&(=(%working status.u.found) =(attempt attempt.u.found))  [~ state]
     =/  key=entity-key  [%question our.bol %root id]
     ?.  (provider-deadline-due key)  [~ state]
-    =^  moves  state  (system-command [%fail-card-question id attempt %timeout])
-    =.  state  (mark-unknown key %timeout)
+    =^  moves  state  (expire-provider key attempt)
     [(weld (cancel-cards key attempt) moves) state]
       %change
     =/  found  (~(get by changes.state) id)
@@ -5166,8 +5183,7 @@
     ?.  ?&(=(%working status.u.found) =(attempt attempt.u.found))  [~ state]
     =/  key=entity-key  [%change our.bol %root id]
     ?.  (provider-deadline-due key)  [~ state]
-    =^  moves  state  (system-command [%fail-change id attempt %timeout])
-    =.  state  (mark-unknown key %timeout)
+    =^  moves  state  (expire-provider key attempt)
     [(weld (cancel-cards key attempt) moves) state]
       %context
     =/  found  (~(get by contexts.state) id)
