@@ -4396,6 +4396,8 @@
   =/  tracker  (agent-tracker our.bol now.bol observation-view observation-view operating.state)
   =/  version  (~(get by versions.operating.state) key)
   =.  operating.state  (stamp:tracker key %.y %.n ?~(version %.n present.u.version))
+  ::  A redirect changes the work row without changing the source.
+  =?  operating.state  =(%context kind.key)  (context-index:tracker key operating.state)
   state
 ::
 ++  stop-work
