@@ -522,7 +522,8 @@ is not proof that no relevant card exists.
 Plans are limited to 64 operations, 131,072 operation-text bytes, and 256
 affected entities. A `create-card` operation without a `card_id` receives one
 derived from its title (lowercase letters and digits, runs of anything else
-become one dash, at most 48 characters); an existing card with that id is a
+become one dash, `card-` before a leading digit, at most 48 characters
+including the prefix); an existing card with that id is a
 validation conflict, not an overwrite. Preview discloses before/after text
 and review effects. Approval compares exact content/incarnation fences and
 the plan digest; a conflict changes no library entities and requires a newly

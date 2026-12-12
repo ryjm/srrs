@@ -2674,6 +2674,30 @@
     (expect-eq !>(%rejected) !>(status:(~(got by changes:(peek-ai after-start)) %unsent)))
   ==
 ::
+++  test-derive-card-id-from-numbered-title
+  ^-  tang
+  =/  core  (connect (do ag [%new-stack %s1 'Stack' ~]) %codex)
+  =/  profile  (~(got by models:(peek-ai core)) %codex-test)
+  =.  core  (do core [%request-change %plan %library profile 'Add two cards' %.y])
+  =/  create
+    |=  title=@t
+    %-  json-object
+    :~  ['kind' s+'create-card']  ['stack_id' s+'s1']  ['title' s+title]
+        ['front' s+'front']  ['back' s+'back']
+    ==
+  =/  ops  ~[(create '2026 Review') (create 'Next Year')]
+  =/  text  (en:json:html (json-object ~[['summary' s+'Cards'] ['operations' a+ops] ['citations' a+~]]))
+  =/  body  (sse-body ~[(codex-message text) (codex-completed 10 5)])
+  =.  core  +:(arvo core (request-wire %change %plan 1) (finished 200 ~ body))
+  =/  plan  (~(got by changes:(peek-ai core)) %plan)
+  =.  core  (do core [%apply-change %plan (fall plan.plan 0x0)])
+  =/  items  items:(need (peek-stack core %s1))
+  ;:  weld
+    (expect-eq !>(%ready) !>(status.plan))
+    (expect-eq !>(%.y) !>((~(has by items) %card-2026-review)))
+    (expect-eq !>(%.y) !>((~(has by items) %next-year)))
+  ==
+::
 ++  test-activity-keeps-important-outcomes-visible
   ^-  tang
   =/  receipt
