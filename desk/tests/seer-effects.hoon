@@ -1,5 +1,5 @@
 /-  *seer
-/+  *test, effects=seer-effects
+/+  *test, effects=seer-effects, codec=seer-json
 |%
 ++  fixed-now  ~2026.9.2
 ++  stack-key  ^-  entity-key  [%stack ~zod %root %s1]
@@ -346,6 +346,26 @@
     (expect-eq !>(%missing-stack) !>(reason.absent))
     (expect-eq !>(*(map @tas stack)) !>(candidate.absent))
     (expect-eq !>(~) !>(diffs.absent))
+  ==
+::
+++  test-json-command-schema
+  ^-  tang
+  =/  decode
+    |=  version=json
+    ^-  (unit command)
+    =/  envelope
+      %-  pairs:enjs:format
+      :~  ['schema_version' version]
+          ['idempotency_epoch' s+(scot %da fixed-now)]
+          ['operation_id' s+'remove']
+          ['payload' (need (de:json:html '{"delete-item":{"stak":"s1","item":"c1"}}'))]
+      ==
+    (mole |.((json-to-command:codec envelope)))
+  =/  current  (decode n+'3')
+  ;:  weld
+    (expect-eq !>(~) !>((decode n+'2')))
+    (expect-eq !>(~) !>((decode s+'3')))
+    (expect-eq !>(`[%delete-item %s1 %c1]) !>((bind current |=(cmd=command payload.cmd))))
   ==
 ::
 ++  test-receipt-replay-and-conflicting-digest
