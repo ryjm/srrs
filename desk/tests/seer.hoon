@@ -1745,6 +1745,24 @@
     (expect-eq !>('replay-expired') !>((json-text (peek-receipt core late) 'status')))
   ==
 ::
+++  test-retirement-distinguishes-issued-provider-work
+  ^-  tang
+  =/  core  core:connected-question
+  =/  profile  (~(got by models:(peek-ai core)) %codex-test)
+  =.  core  (do core [%request-change %waiting %library profile 'Add a card' %.y])
+  =.  core  +:(web-source core %web 'https://example.invalid/note')
+  =^  cards  core  (run core [%retire-operation-epoch ~])
+  =/  issued  (need (peek-work core %question %root %q1))
+  =/  waiting  (need (peek-work core %change %root %waiting))
+  =/  source  (need (peek-work core %context %root %web))
+  ;:  weld
+    (expect-eq !>(2) !>((lent (cancels cards))))
+    (expect-eq !>(%unknown) !>(effect.issued))
+    (expect-eq !>(`%outcome-unknown) !>(stop-reason.issued))
+    (expect-eq !>(%none) !>(effect.waiting))
+    (expect-eq !>(%none) !>(effect.source))
+  ==
+::
 ::  once the epoch holds 4,096 receipts a new operation is refused
 ::  before it runs and leaves no receipt; retiring the epoch is still
 ::  accepted, and the next epoch takes operations again
