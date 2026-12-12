@@ -4328,6 +4328,8 @@
 ++  whole-body
   |=  [cap=@ud file=(unit mime-data:iris)]
   ^-  (unit @t)
+  ::  The octet count includes trailing zero bytes absent from the atom.
+  ?:  ?&(?=(^ file) (gth p.data.u.file cap))  ~
   =/  body  (body-text:net file)
   ?:  (gth (met 3 body) cap)  ~
   `body
@@ -5054,6 +5056,8 @@
       %finished
     =/  status  status-code.response-header.res
     =/  headers  headers.response-header.res
+    =/  whole  (whole-body (response-cap %context) full-file.res)
+    ?~  whole  (system-command [%fail-context-source id attempt %output-limit])
     ?:  ?&((gte status 300) (lth status 400))
       =/  location  (header:net headers 'location')
       =/  next-url  ?~(location ~ (resolve-redirect:net current-url u.location))
@@ -5067,8 +5071,6 @@
       ~[(iris-card:net (request-wire key attempt) (fetch-request u.next-url))]
     ?.  =(200 status)
       (system-command [%fail-context-source id attempt ?:((gte status 500) %provider-unavailable %fetch-failed)])
-    =/  whole  (whole-body (response-cap %context) full-file.res)
-    ?~  whole  (system-command [%fail-context-source id attempt %output-limit])
     =/  raw  u.whole
     =/  text  ?:((is-html:net headers) (html-text:net raw) raw)
     ?:  =('' text)  (system-command [%fail-context-source id attempt %fetch-failed])
