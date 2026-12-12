@@ -1421,8 +1421,9 @@
                   function openAssistant() {
                     var assistant = q("[data-review] details.assistant");
                     if (assistant) { assistant.open = true; }
-                    var scope = assistant || q(".item[open]")
-                      || (activeTarget() && activeTarget().closest(".item"));
+                    var target = activeTarget();
+                    var scope = assistant || (target && target.closest(".item"))
+                      || q(".item[open]");
                     if (scope && scope.matches && scope.matches(".item")) {
                       scope.open = true;
                     }
