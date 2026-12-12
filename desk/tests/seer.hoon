@@ -2670,6 +2670,27 @@
     (expect-eq !>(%answered) !>(status.after-deadline))
   ==
 ::
+++  test-recreated-provider-work-ignores-old-wakes
+  ^-  tang
+  =/  core  core:connected-question
+  =/  profile  (~(got by models:(peek-ai core)) %codex-test)
+  =.  core  (do core [%delete-card-question %q1])
+  =.  core  (do core [%request-change %plan %library profile 'First' %.y])
+  =.  core  (do core [%cancel-work [%change ~zod %root %plan]])
+  =.  core  (do core [%delete-change %plan])
+  =.  core  (at-time core (add fixed-now ~m1))
+  =/  asked  (do core [%ask-card %q1 ~zod %s1 %c1 %ask profile 'Second' ~ 65.536 32.768])
+  =/  planned  (do core [%request-change %plan %library profile 'Second' %.y])
+  =/  at  (add fixed-now ~m3)
+  =^  old-question  asked  (arvo ~(. asked %*(. bol now at)) (deadline-wire %question %q1 1) wake)
+  =^  old-plan  planned  (arvo ~(. planned %*(. bol now at)) (deadline-wire %change %plan 1) wake)
+  ;:  weld
+    (expect-eq !>(~) !>((cancels old-question)))
+    (expect-eq !>(~) !>((cancels old-plan)))
+    (expect-eq !>(%working) !>(status:(~(got by questions:(peek-ai asked)) %q1)))
+    (expect-eq !>(%working) !>(status:(~(got by changes:(peek-ai planned)) %plan)))
+  ==
+::
 ::  A deadline on running work is an unknown outcome: the provider may
 ::  have executed, so the record says so and the request is cancelled.
 ::
@@ -2677,6 +2698,7 @@
   ^-  tang
   =/  started  connected-question
   =/  core  core.started
+  =.  core  ~(. core %*(. bol now (add fixed-now ~m3)))
   =^  cards  core  (arvo core (deadline-wire %question %q1 1) wake)
   =/  question  (~(got by questions:(peek-ai core)) %q1)
   =/  job  (need (peek-work core %question %root %q1))
