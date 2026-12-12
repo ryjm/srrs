@@ -3838,6 +3838,8 @@
   =^  expired  core  (arvo core /shared-manifest-timeout/~nec wake)
   =/  failed  (~(got by remote-manifests:(saved core)) ~nec)
   =^  late  core  (arvo core /shared-manifest-timeout/~nec wake)
+  =^  reply  core
+    (on-agent:core /shared-manifest/~nec [%fact %noun !>([%0 `(list manifest-entry)`~[[/notes/txt 'Late' %txt 10]]])])
   ;:  weld
     (expect-eq !>((add fixed-now ~s10)) !>(at.pending))
     (expect-eq !>(pending) !>(kept))
@@ -3845,6 +3847,8 @@
     (expect-eq !>(*@da) !>(at.failed))
     (expect-eq !>(~[[%pass /shared-manifest/~nec %agent [~nec %seer] %leave ~]]) !>((passes expired)))
     (expect-eq !>(~) !>((passes late)))
+    (expect-eq !>(failed) !>((~(got by remote-manifests:(saved core)) ~nec)))
+    (expect-eq !>(~) !>((passes reply)))
   ==
 ::
 ::  each way a source on another ship is fetched watches the publisher's

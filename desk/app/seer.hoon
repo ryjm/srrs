@@ -5505,12 +5505,7 @@
 ++  fail-remote-manifest
   |=  who=@p
   ^-  (quip card _state)
-  =/  existing  (~(get by remote-manifests.state) who)
-  ?.  ?&  ?=(^ existing)
-          =(0 rev.u.existing)
-          !=(*@da at.u.existing)
-      ==
-    [~ state]
+  ?~  (manifest-deadline who)  [~ state]
   =.  remote-manifests.state
     (~(put by remote-manifests.state) who [0 *@da ~])
   [~ state]
@@ -5523,10 +5518,8 @@
 ++  take-remote-manifest
   |=  [who=@p =cage]
   ^-  (quip card _state)
-  =/  existing  (~(get by remote-manifests.state) who)
-  ?.  ?&(?=(^ existing) =(0 rev.u.existing))  [~ state]
-  =/  leave=card
-    [%pass [%shared-manifest (scot %p who) ~] %agent [who %seer] %leave ~]
+  ?~  (manifest-deadline who)  [~ state]
+  =/  leave  (leave-manifest who)
   =/  payload
     ((soft ,[%0 entries=(list manifest-entry)]) q.q.cage)
   ?~  payload
