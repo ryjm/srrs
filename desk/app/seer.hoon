@@ -3228,6 +3228,9 @@
     ?.  =(our.bol owner.work.act)  (fail-action %unauthorized %wrong-owner)
     =/  job  (~(get by jobs.operating.state) work.act)
     ?~  job  (fail-action %blocked %work-not-found)
+    ::  Captures and proposals await a decision, not a transport.
+    ?.  ?=(?(%question %change %context %login) kind.work.act)
+      (fail-action %blocked %action-not-applicable)
     ?.  ?=(?(%queued %running %blocked) execution.u.job)
       (fail-action %blocked %work-already-settled)
     =/  running  =(%running execution.u.job)
