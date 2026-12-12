@@ -44,27 +44,30 @@
     return bytes;
   }
 
-  // rows: the engine output, [{owner, stack, item, r}]. One row without a
-  // card key, with r outside [0, 1], or repeating a card rejects the batch.
+  function cardKey(row) {
+    return JSON.stringify([row.owner, row.stack, row.item]);
+  }
+
+  // One score per distinct card, regardless of answer count or row order.
   function pokeBody(config, rows, operationId) {
     if (!Array.isArray(rows)) throw new Error("rwkv: engine output is not a list");
-    var seen = new Set();
+    var missing = new Set();
+    config.revlog.forEach(function (event) { missing.add(cardKey(event)); });
     var predictions = rows.map(function (row, i) {
       var ok = row !== null && typeof row === "object" &&
         typeof row.owner === "string" && row.owner.charAt(0) === "~" &&
         typeof row.stack === "string" && row.stack !== "" &&
         typeof row.item === "string" && row.item !== "" &&
         typeof row.r === "number" && row.r >= 0 && row.r <= 1;
-      var key = ok && JSON.stringify([row.owner, row.stack, row.item]);
-      if (!ok || seen.has(key)) {
+      if (!ok || !missing.delete(cardKey(row))) {
         throw new Error("rwkv: bad engine row " + i + ": " + JSON.stringify(row));
       }
-      seen.add(key);
       return {
         owner: row.owner, stack: row.stack, item: row.item,
         ppm: Math.round(row.r * 1e6),
       };
     });
+    if (missing.size) throw new Error("rwkv: engine omitted " + missing.size + " cards");
     return new URLSearchParams({
       "idempotency-epoch": config.idempotency_epoch,
       "operation-id": operationId,
