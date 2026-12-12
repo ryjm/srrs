@@ -5645,7 +5645,7 @@
     =/  name-attrs=mart
       :~  [%name "name"]
           [%required ""]
-          [%pattern "[a-z0-9][a-z0-9-]*"]
+          [%pattern "[a-z][a-z0-9\\-]*"]
           [%placeholder "urbit-basics"]
           [%autocomplete "off"]
           [%autocapitalize "none"]
@@ -5673,7 +5673,7 @@
     =/  ship-attrs=mart
       :~  [%name "ship"]
           [%required ""]
-          [%pattern "~[a-z-]+"]
+          [%pattern "~[a-z\\-]+"]
           [%placeholder "~sampel-palnet"]
           [%autocomplete "off"]
           [%autocapitalize "none"]
@@ -5682,7 +5682,7 @@
     =/  stack-attrs=mart
       :~  [%name "stack"]
           [%required ""]
-          [%pattern "[a-z0-9][a-z0-9-]*"]
+          [%pattern "[a-z][a-z0-9\\-]*"]
           [%placeholder "urbit-basics"]
           [%autocomplete "off"]
           [%autocapitalize "none"]
@@ -5711,7 +5711,7 @@
     =/  card-attrs=mart
       :~  [%name "name"]
           [%required ""]
-          [%pattern "[a-z0-9][a-z0-9-]*"]
+          [%pattern "[a-z][a-z0-9\\-]*"]
           [%placeholder "what-is-nock"]
           [%autocomplete "off"]
           [%autocapitalize "none"]
