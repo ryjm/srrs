@@ -3824,6 +3824,26 @@
     (expect-eq !>(%.y) !>((lte (met 3 (en:json:html unchanged)) 1.024)))
   ==
 ::
+++  test-foreign-retries-need-files
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =/  check
+    |=  [locator=@t act=action]
+    =.  core  (do core [%add-context-source %clay [%stack ~zod %s1 ~] %clay 'File' locator ''])
+    =^  moves  core  (run core act)
+    =/  source  (~(got by contexts:(peek-ai core)) %clay)
+    ;:  weld
+      (expect-eq !>([%failed 'remote-file-required']) !>([status error]:source))
+      (expect-eq !>(~) !>((passes moves)))
+      (expect-eq !>(~) !>(outstanding-keens:(saved core)))
+    ==
+  ;:  weld
+    (check '/~nec/base' [%retry-context-source %clay])
+    (check '/~nec/base' [%refresh-context-source %clay])
+    (check '/~nec/base/image/png' [%retry-context-source %clay])
+    (check '/~nec/base/image/png' [%refresh-context-source %clay])
+  ==
+::
 ++  test-manifest-timeout-follows-current-browse
   ^-  tang
   =/  core  (do ag [%fetch-remote-manifest ~nec])
