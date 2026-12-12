@@ -253,6 +253,15 @@
   ::
   --
 ::
+::  The unsigned Unix millisecond encoder cannot represent earlier
+::  dates. Return null for that field, as bounded reads do.
+::
+++  date-json
+  |=  date=@da
+  ^-  json
+  ?:  (lth date ~1970.1.1)  ~
+  (time:enjs:format date)
+::
 ++  stack-info-to-json
   |=  con=stack-info
   ^-  json
@@ -260,8 +269,8 @@
   :~  :-  %owner          [%s (scot %p owner.con)]
       :-  %title          [%s title.con]
       :-  %allow-edit     [%s allow-edit.con]
-      :-  %date-created   (time:enjs:format date-created.con)
-      :-  %last-modified  (time:enjs:format last-modified.con)
+      :-  %date-created   (date-json date-created.con)
+      :-  %last-modified  (date-json last-modified.con)
       :-  %filename       [%s filename.con]
   ==
 ::
@@ -293,7 +302,7 @@
   %-  pairs:enjs:format
   :~  content+(content-full-json name.item content.item)
       learn+(status-to-json learn.item)
-      last-review+(maybe last-review.item time:enjs:format)
+      last-review+(maybe last-review.item date-json)
       name+s+name.item
   ==
 ::
@@ -358,7 +367,7 @@
       ^-  json
       (ship:enjs:format who)
       ::
-      [%last-update (time:enjs:format last-update.stack)]
+      [%last-update (date-json last-update.stack)]
   ==
 ::
 ++  review-to-json
@@ -378,7 +387,7 @@
   :~  note-id+s+content-name
       author+s+(scot %p author.content)
       title+s+title.content
-      date-created+(time date-created.content)
+      date-created+(date-json date-created.content)
       snippet+s+snippet.content
       front+s+front.content
       back+s+back.content
@@ -413,7 +422,7 @@
     (scot %da date)
   %-  pairs
   :~  author+s+(scot %p author.com)
-      date-created+(time date-created.com)
+      date-created+(date-json date-created.com)
       content+s+content.com
       pending+b+pending.com
   ==
