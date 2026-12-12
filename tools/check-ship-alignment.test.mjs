@@ -219,9 +219,13 @@ test("a current catalog cannot certify schema-incompatible live orientation", as
   for (const [field, value] of [
     ["schema_version", 2], ["capabilities_revision", 2],
     ["authority", "scoped"], ["scoped_delegation", true], ["mutation_receipts", false],
-    ["execution", undefined], ["execution", ""],
+    ["execution", undefined], ["execution", ""], ["execution", "paired worker"],
     ["operations", undefined], ["operations", { planner: [] }], ["operations", { operator: ["/apps/seer/inbox"] }],
     ["operations", { planner: ["seer/claim-change"] }],
+    ["operations", { planner: ["seer/list-stacks"] }],
+    ["operations", { planner: plannerTools.slice(1) }],
+    ["operations", { planner: [...plannerTools, plannerTools[0]] }],
+    ["operations", { planner: [...plannerTools.slice(1), "seer/get-operation-result"] }],
   ]) {
     await t.test(`${field}=${JSON.stringify(value)}`, async (t) => {
       const ship = await localShip(t, { orientation: { [field]: value } });
