@@ -3567,6 +3567,24 @@
   =/  prepared  +:(on-poke:browser %handle-http-request !>(['web-check' request]))
   (expect-eq !>('ok') !>((json-text (peek-receipt prepared cmd) 'status')))
 ::
+++  test-model-resume-after-catalog-refresh
+  ^-  tang
+  =/  core  (connect ag %codex)
+  =/  query  %*(. read-query kind %model)
+  =/  models  (peek-read core query)
+  =/  overview  (peek-context core)
+  =.  core  (at-time core in-one-hour)
+  =^  refresh  core  (run core [%refresh-catalog %codex])
+  =.  core  +:(arvo core (need (wire-headed refresh %seer-catalog)) (finished 200 ~ (catalog-body 'test' 'Test')))
+  =/  resumed  (peek-read core query(since `(json-text models 'watermark')))
+  =/  next  (peek-context core)
+  =/  provider  (snag 0 (json-rows next 'providers'))
+  ;:  weld
+    (expect-eq !>('ok') !>((json-text resumed 'status')))
+    (expect-eq !>((scot %da in-one-hour)) !>((json-text provider 'catalog_observed_at')))
+    (expect-eq !>(%.n) !>(=((json-text overview 'watermark') (json-text next 'watermark'))))
+  ==
+::
 ++  test-aero-manifest-is-served-as-json
   ^-  tang
   =/  request=inbound-request:eyre

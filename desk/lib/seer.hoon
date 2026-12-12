@@ -662,10 +662,8 @@
     ::  Provider success is the ship's own exchange result, never a library edit.
     [`job ~ `[execution %none attempt.job]]
       %model
-    =/  found  (~(get by models.data.view) id.key)
-    ?~  found  [~ ~ ~]
-    =/  profile  u.found
-    [`[id.profile provider.profile role.profile selector.profile model.profile label.profile description.profile] ~ ~]
+    ::  Read clients see the catalog origin and observation time too.
+    [(~(get by models.data.view) id.key) ~ ~]
   ==
 ::::
 ::  Read indexes contain identities and counters, never body copies. Changes
