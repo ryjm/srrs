@@ -74,12 +74,24 @@ trap 'rm -rf "$snap"' EXIT
 for entry in "${files[@]}"; do
   cp "$dir/${entry%%|*}" "$snap/${entry%%|*}"
 done
-for name in engine.wasm weights.bin; do
-  grep -qF "\"$(sha256 "$snap/$name")\"" "$snap/manifest.json" || {
-    echo "$dir/manifest.json does not name this $name: upload one completed build" >&2
-    exit 1
+# Read the same named fields as the loader. A digest elsewhere in the
+# document does not identify the file the loader will fetch.
+SEER_COOKIE= node - "$snap" "$dir" "$(sha256 "$snap/engine.wasm")" "$(sha256 "$snap/weights.bin")" <<'NODE'
+const [snap, dir, engine, weights] = process.argv.slice(2);
+let manifest;
+try {
+  manifest = JSON.parse(require("node:fs").readFileSync(`${snap}/manifest.json`, "utf8"));
+} catch {
+  console.error(`${dir}/manifest.json is not valid JSON`);
+  process.exit(1);
+}
+for (const [field, file, hash] of [["engine", "engine.wasm", engine], ["weights", "weights.bin", weights]]) {
+  if (manifest?.[field]?.sha256 !== hash) {
+    console.error(`${dir}/manifest.json does not name this ${file}: upload one completed build`);
+    process.exit(1);
   }
-done
+}
+NODE
 
 # the error codes the ship's store answers a refused PUT with
 known='"code": *"(invalid-sha256|hash-mismatch|unsupported-type|store-full)"'
