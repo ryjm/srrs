@@ -4205,6 +4205,31 @@
     (expect-eq !>(~) !>((passes reply)))
   ==
 ::
+++  test-shared-file-reply-deadline
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'One' ~])
+  =.  core  (do core [%add-context-source %file [%stack ~zod %s1 ~] %clay 'File' '/~nec/base/notes/txt' ''])
+  =/  gen  (scot %ud generation:(~(got by contexts:(saved core)) %file))
+  =/  wire  /shared-fetch/file/[gen]
+  =/  deadline  (add fixed-now ~m2)
+  =/  reply
+    |=  now=@da
+    =/  remote  ~(. core %*(. bol src ~nec, now now))
+    =/  acquired=acquired-context  ['Notes' %full ~]
+    (on-agent:remote wire [%fact %noun !>([%1 'File' %txt acquired])])
+  =/  early  +:(reply (sub deadline ~s1))
+  =^  moves  core  (reply deadline)
+  =/  source  (~(got by contexts:(saved core)) %file)
+  =/  delayed  -:(arvo core /shared-timeout/file/[gen] wake)
+  ;:  weld
+    (expect-eq !>(%ready) !>(status:(~(got by contexts:(saved early)) %file)))
+    (expect-eq !>(%failed) !>(status.source))
+    (expect-eq !>(~) !>(snapshot.source))
+    (expect-eq !>(~) !>(outstanding-keens:(saved core)))
+    (expect-eq !>(~[[%pass wire %agent [~nec %seer] %leave ~]]) !>((passes moves)))
+    (expect-eq !>(~) !>((passes delayed)))
+  ==
+::
 ::  each way a source on another ship is fetched watches the publisher's
 ::  file for the source's current generation, with a two-minute timer on
 ::  that generation, and records the fetch as outstanding: adding the
