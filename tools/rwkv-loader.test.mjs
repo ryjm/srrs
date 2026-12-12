@@ -620,6 +620,24 @@ test("a failed predict ends the engine; the next run loads one from checked file
   assert.deepEqual(postedHeads(p.posts), ["3"]);
 });
 
+test("invalid rows end the worker before the next review", async () => {
+  const { fetch, posts } = stubFetch(await files(await sha256Hex(await manifestBytes())));
+  const { load, loaded } = engines();
+  const kept = {};
+  const engine = async (...args) => {
+    const instance = await load(...args);
+    if (loaded.length === 1) instance.predict = () => [card[0], card[0]];
+    return instance;
+  };
+  const review = () => run({ fetch, engine, base: "http://ship/" }, kept);
+  const [body] = await quiet(review);
+  assert.equal(body, null);
+  assert.equal(posts.length, 0);
+  assert.equal(loaded[0].closed, 1);
+  await review();
+  assert.deepEqual(postedHeads(posts), ["3"]);
+});
+
 test("a config with RWKV off ends the kept engine", async () => {
   const p = await page();
   await p.run();
