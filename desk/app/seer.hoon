@@ -2821,13 +2821,11 @@
 ++  grade
   |=  value=@t
   ^-  recall-grade
-  =/  name  (slav %tas value)
-  ?+  name  %good
-      %again  %again
-      %hard   %hard
-      %good   %good
-      %easy   %easy
-  ==
+  ::  the four grades the review forms send; any other value fails the
+  ::  form rather than grade the card as one it does not name
+  ::
+  ~|  [%unknown-grade value]
+  (need ((soft recall-grade) (slav %tas value)))
 ::
 ::  +form-answer: the answer a review grade form names
 ::
