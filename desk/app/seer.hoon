@@ -927,7 +927,13 @@
       =/  fresh  ?~(local review-items.stack (~(dif by review-items.stack) items.u.local))
       =/  due=items  (~(run by fresh) reset)
       ?~  local  due
-      (~(uni by due) review-items.u.local)
+      ::  Keep local queue membership, not the pre-copy card text.
+      =/  queued=items
+        %-  ~(urn by review-items.u.local)
+        |=  [id=@tas =item]
+        ?.  =(our.bol author.content.item)  item
+        (fall (~(get by copied) id) item)
+      (~(uni by due) queued)
     %~  add-stack  stack-emit
     %=  stack
       items         copied
