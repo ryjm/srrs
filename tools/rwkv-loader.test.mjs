@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import test from "node:test";
 
@@ -189,7 +190,7 @@ test("artifacts off the ship's store are fetched without cookies", async () => {
     ["https://cdn.example/rwkv/manifest.json", "omit"],
     ["https://cdn.example/rwkv/engine.wasm", "omit"],
     ["https://cdn.example/rwkv/weights.bin", "omit"],
-    ["/apps/seer/actions/rwkv-predictions", "same-origin"],
+    ["/apps/seer/actions/rwkv-predictions", "same-origin", "error"],
   ]);
   // same-origin paths that are not the manifest's own store entry
   for (const artifactUrl of [
@@ -241,7 +242,7 @@ test("a manifest in the ship's store loads each file from the store by sha-256, 
     [`http://ship/apps/seer/rwkv/${ship.hash}`, "same-origin", "error"],
     [`http://ship/apps/seer/rwkv/${await sha256Hex(engineBytes)}`, "same-origin", "error"],
     [`http://ship/apps/seer/rwkv/${await sha256Hex(weightBytes)}`, "same-origin", "error"],
-    ["/apps/seer/actions/rwkv-predictions", "same-origin"],
+    ["/apps/seer/actions/rwkv-predictions", "same-origin", "error"],
   ]);
 });
 
@@ -299,6 +300,31 @@ async function scheduled({ status = 200, fields = {}, failLoads = 0 } = {}) {
   });
   return { request, did, requests: stub.requests };
 }
+
+test("a login redirect is not an accepted prediction batch", async () => {
+  const stub = stubFetch(await files(await sha256Hex(await manifestBytes())));
+  const paths = [];
+  const server = createServer((req, res) => {
+    paths.push(req.url);
+    req.resume();
+    if (req.url === "/login") return res.end("Sign in");
+    res.writeHead(307, { Location: "/login" }).end();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}/`;
+    const [body] = await quiet(() => run({
+      base, engine: stubEngine,
+      fetch: (url, init) => init?.method === "POST"
+        ? fetch(new URL(url, base), init)
+        : stub.fetch(url, init),
+    }));
+    assert.deepEqual(paths, ["/apps/seer/actions/rwkv-predictions"]);
+    assert.equal(body, null);
+  } finally {
+    server.close();
+  }
+});
 
 test("a run the ship refuses refreshes nothing", async () => {
   for (const status of [400, 409]) {
@@ -526,7 +552,7 @@ async function page({ fail } = {}) {
 }
 
 const CONFIG = ["/~/scry/seer/rwkv.json", "same-origin"];
-const POST = ["/apps/seer/actions/rwkv-predictions", "same-origin"];
+const POST = ["/apps/seer/actions/rwkv-predictions", "same-origin", "error"];
 const CDN = (path) => [`https://cdn.example/rwkv/${path}`, "omit"];
 
 test("a page loads the engine once; later runs fetch only the config", async () => {

@@ -118,7 +118,8 @@ State is kept in f32; the fork's desktop default quantizes it to save memory acr
 
 Form-encoded fields: `idempotency-epoch`, `operation-id`, `head`, `artifact` (the `artifact_hash` the loader verified the manifest against), and `predictions`, a JSON array of `{"owner": "~zod", "stack": "s1", "item": "c1", "ppm": 830000}`, where `ppm` is R in integer parts per million. `stack` and `item` are the strings from the scry, so any card key round-trips, including imported IDs that start with a digit. A batch that names the same card twice does not parse.
 
-The response is JSON, never a page:
+The loader does not follow redirects on this POST. A login page is not an
+acceptance receipt. For an authenticated request the response is JSON:
 
 | status | body | meaning |
 | --- | --- | --- |
