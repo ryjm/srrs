@@ -52,6 +52,8 @@ The ship keeps every answer in its revlog. The replay uses only the answers of l
 5. Run the engine in a Web Worker: the first run on a page starts `/apps/seer/rwkv-loader.js` itself as a worker and hands it the bytes checked in steps 3 and 4; each run hands it the revlog. The page keeps that worker, and in it the engine and its last replay (see [Replay](#replay)), for later runs. It ends the worker, and the next run loads a new one, when the manifest names other files, when RWKV is disabled or unconfigured, or when a predict fails. The replay never runs on the page thread. If any output row lacks a string `owner` starting with `~`, a non-empty `stack` or `item`, or an `r` in `[0, 1]`, or repeats an earlier row's card, drop the whole output.
 6. POST the result to `/apps/seer/actions/rwkv-predictions`, with the `head` and `artifact_hash` of step 1. The ship rejects the batch if either is no longer current.
 
+When `fresh` is true the scry sends `revlog` as the empty list: the run stops at step 2 and never reads it.
+
 Any failure is logged with `console.warn` and nothing is sent.
 
 The config read and the POST use `credentials: "same-origin"`. An artifact fetch carries the session cookie only when its URL is the page origin's store entry for the SHA-256 it is checked against, `/apps/seer/rwkv/<sha256>`; that fetch uses `credentials: "same-origin"` and `redirect: "error"`, so a redirect fails the run. Every other manifest, engine, or weights fetch, on the ship's origin or another, uses `credentials: "omit"`, so a host that answers `Access-Control-Allow-Origin: *` can serve it. `artifact_hash` and each `sha256` in the manifest must be 64 hex digits; the loader stops before building a URL from any other value.

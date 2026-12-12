@@ -1407,10 +1407,10 @@
   =.  core  (make (make (make core %a) %b) %c)
   =.  core  (ans (ans core %a %good) %b %easy)
   =.  core  (do core [%set-rwkv-config (rwkv-on 200)])
+  =/  both  (rwkv-ids core)
   =/  old-batch  (predict (head-of core) ~[[%a .~0.98] [%b .~0.98]])
   =.  core  (do core old-batch)
   =/  held  (peek-queue core)
-  =/  both  (rwkv-ids core)
   =.  core  (do core [%delete-item %s1 %a])
   =/  deleted  (rwkv-ids core)
   =.  core  (make core %a)
@@ -1606,6 +1606,27 @@
   =/  core  (at-time rwkv-deck in-one-hour)
   %+  expect-eq  !>((time:enjs:format in-one-hour))
   !>((json-field (peek-rwkv core) 'now_ms'))
+::
+::  the loader stops at fresh scores before it reads the revlog, so a
+::  fresh read carries an empty one; a stale read, as after an answer,
+::  carries the live revlog
+::
+++  test-rwkv-fresh-read-carries-no-revlog
+  ^-  tang
+  =/  core  rwkv-deck
+  =.  core  (do core [%set-rwkv-config (rwkv-on 200)])
+  =/  unscored  (rwkv-ids core)
+  =.  core  (do core (predict (head-of core) ~[[%c1 .~0.5]]))
+  =/  fresh  (peek-rwkv core)
+  =.  core  (do core [%answered-item ~zod %s1 %c2 %good])
+  ;:  weld
+    (expect-eq !>(~[0]) !>(unscored))
+    (expect-eq !>(b+%.y) !>((json-field fresh 'fresh')))
+    (expect-eq !>(a+~) !>((json-field fresh 'revlog')))
+    (expect-eq !>(%n) !>(-:(json-field fresh 'head')))
+    (expect-eq !>(b+%.n) !>((json-field (peek-rwkv core) 'fresh')))
+    (expect-eq !>(~[0 1]) !>((rwkv-ids core)))
+  ==
 ::
 ::  sm-2: box walks the fixed intervals on %good and resets on %again.
 ::

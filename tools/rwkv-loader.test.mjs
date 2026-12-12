@@ -161,6 +161,21 @@ test("a failed config fetch stops before any artifact fetch", async () => {
   assert.match(warnings[0], /config 503/);
 });
 
+test("a fresh config stops at the config read, needing no revlog", async () => {
+  const hash = await sha256Hex(await manifestBytes());
+  const stub = stubFetch(await files(hash));
+  const fetch = async (url, init) => url === "/~/scry/seer/rwkv.json"
+    ? { ok: true, json: async () => ({ ...config(hash), fresh: true, revlog: [] }) }
+    : stub.fetch(url, init);
+  let engineCalls = 0;
+  const engine = async () => { engineCalls++; return { predict: () => [] }; };
+  const [body, warnings] = await quiet(() => run({ fetch, engine, base: "http://ship/" }));
+  assert.equal(body, null);
+  assert.deepEqual(stub.requests, []);
+  assert.equal(engineCalls, 0);
+  assert.deepEqual(warnings, []);
+});
+
 // the request init of each fetch, POST bodies left out
 const inits = (requests) => requests.map(({ url, init }) =>
   [url, init?.credentials, ...(init?.redirect ? [init.redirect] : [])]);
