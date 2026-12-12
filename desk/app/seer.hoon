@@ -4826,7 +4826,13 @@
   =/  dash=?  %.n
   |-
   ?~  tap
-    =/  cut=tape  (scag 48 (flop out))
+    =/  slug  (flop out)
+    ?~  slug  ''
+    =/  cut=tape
+      %+  scag  48
+      ^-  tape
+      ?:  &((gte i.slug '0') (lte i.slug '9'))  (weld "card-" slug)
+      slug
     ?~  cut  ''
     %-  crip
     ?.  =('-' (rear cut))  cut
