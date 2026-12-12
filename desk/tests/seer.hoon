@@ -2220,6 +2220,39 @@
   ?>  ?=(%0 -.result)
   ;;([@tas @tas @ud @ud] product.result)
 ::
+++  test-shared-path-must-be-a-file
+  ^-  tang
+  =/  check
+    |=  [initial=? later=?]
+    ^-  [listed=? served=?]
+    =/  attempt
+      |.
+      =/  core  (do ag [%share-clay-context /base/notes/txt])
+      =/  listed  (~(has by shared-context:(saved core)) /base/notes/txt)
+      =.  core  (at-time core in-one-hour)
+      =/  reply  (mole |.(-:(on-watch:core /shared-context/file/base/notes/txt)))
+      [listed ?=([~ [%give %fact *] *] reply)]
+    =/  result
+      %+  mink  [attempt %9 2 %0 1]
+      |=  [ref=* pax=*]
+      ^-  (unit (unit))
+      ?+  pax  ~
+        [%cy *]
+          =/  first  =(pax /cy/~zod/base/(scot %da fixed-now)/notes/txt)
+          ?:  ?:(first initial later)  ``[`0 ~]
+          ``[~ ~]
+        [%cw *]  ``[1 fixed-now]
+        [%ct *]  ``~[/notes/txt/child/txt]
+        [%cx *]  ``~['Text']
+      ==
+    ?>  ?=(%0 -.result)
+    ;;([? ?] product.result)
+  ;:  weld
+    (expect-eq !>([%.y %.y]) !>((check %.y %.y)))
+    (expect-eq !>([%.n %.n]) !>((check %.n %.n)))
+    (expect-eq !>([%.y %.n]) !>((check %.y %.n)))
+  ==
+::
 ++  test-stack-budget-file
   ^-  tang
   ;:  weld
