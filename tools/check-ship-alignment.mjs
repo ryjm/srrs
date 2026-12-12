@@ -169,6 +169,10 @@ export async function readBoundedPage(config, cookie, tool, scope = {}) {
     || page.limits?.limit !== query.limit || page.limits?.max_bytes !== query.max_bytes
     || !(page.next_cursor === null || (typeof page.next_cursor === "string" && page.next_cursor))
     || (page.complete && page.next_cursor !== null)
+    || (page.status === "ok" && !page.complete && page.next_cursor === null)
+    || (tool === "seer/state-context" && query.stack_id == null
+      && (page.status === "ok" || page.status === "unchanged")
+      && (!Array.isArray(page.stacks) || page.stacks.length > (page.status === "unchanged" ? 0 : query.limit)))
     || (page.status === "unchanged"
       && (page.watermark !== query.since || !page.complete || page.omissions.length))
     || bytes(page) > query.max_bytes) {
@@ -185,7 +189,7 @@ export async function checkAlignment(config, cookie) {
     config, cookie, "seer/agent-context", { ...bounds, max_bytes: 32_768 },
   ));
   const library = await readBoundedPage(config, cookie, "seer/state-context", bounds);
-  if (library.status !== "ok" || !Array.isArray(library.stacks)) {
+  if (library.status !== "ok") {
     throw new Error("bounded library metadata unavailable");
   }
   const resumed = await readBoundedPage(config, cookie, "seer/state-context", {
@@ -201,8 +205,9 @@ export async function checkAlignment(config, cookie) {
   });
   if (receipt?.schema_version !== SEER_SCHEMA_VERSION
     || receipt.idempotency_epoch !== context.idempotency_epoch || receipt.operation_id !== operation
-    || receipt.status !== "outcome-unknown" || receipt.effect !== "unknown" || bytes(receipt) > 4096) {
-    throw new Error("unknown operation reconciliation fabricated an effect or lost its identity");
+    || receipt.status !== "outcome-unknown" || receipt.effect !== "unknown"
+    || receipt.retry_authorized !== false || bytes(receipt) > 4096) {
+    throw new Error("unknown operation reconciliation lost its identity, effect or retry policy");
   }
   return {
     schema_version: SEER_SCHEMA_VERSION, seer_tools: Object.keys(TOOL_CONTRACT).length,

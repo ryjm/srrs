@@ -487,6 +487,12 @@
       ['quote' s+quote.citation]
   ==
 ::
+++  parse-clay-path
+  |=  raw=@t
+  ^-  (unit path)
+  %+  rush  raw
+  ;~(pfix fas (more fas (cook crip (star ;~(less fas prn)))))
+::
 ++  context-body
   |=  [source=context-source store=evidence-state]
   ^-  (unit @t)
