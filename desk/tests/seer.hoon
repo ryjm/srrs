@@ -3171,6 +3171,11 @@
   =/  challenge  (~(got by (peek-logins core)) %login-claude)
   =/  keys  (pkce:oa eny:bol)
   =/  link  (trip auth-url.challenge)
+  =/  rejected
+    |=  pasted=@t
+    =^  sent  core  (run core [%submit-login-code %login-claude pasted])
+    =/  login  (~(got by (peek-logins core)) %login-claude)
+    [status.login (lent (requests sent))]
   =/  wrong  (command-for core [%submit-login-code %login-claude 'code-1#not-the-state'])
   =.  core  (do-command core wrong)
   =/  still  (~(got by (peek-logins core)) %login-claude)
@@ -3193,6 +3198,10 @@
     (expect-eq !>('') !>(verifier.challenge))
     (expect-eq !>('') !>(nonce.challenge))
     (expect-eq !>(`(add fixed-now login-window:oa)) !>(deadline.challenge))
+    (expect-eq !>([%challenge 0]) !>((rejected 'without-state')))
+    (expect-eq !>([%challenge 0]) !>((rejected 'empty-state#')))
+    (expect-eq !>([%challenge 0]) !>((rejected (cat 3 '#' state.keys))))
+    (expect-eq !>([%challenge 0]) !>((rejected '   ')))
     (expect-eq !>('invalid') !>((json-text (peek-receipt core wrong) 'status')))
     (expect-eq !>('invalid-login-state') !>((json-text (peek-receipt core wrong) 'reason')))
     (expect-eq !>(%challenge) !>(status.still))
