@@ -152,6 +152,29 @@
     (expect-eq !>(~) !>((parse-token-response:oa %claude fixed-now 'garbage')))
   ==
 ::
+++  test-grant-must-fit-account
+  ^-  tang
+  =/  accepted
+    |=  [access=@t refresh=@t label=@t scopes=@t]
+    =/  body
+      %-  en:json:html
+      %-  json-object
+      :~  ['access_token' s+access]
+          ['refresh_token' s+refresh]
+          ['account' (json-object ~[['email_address' s+label]])]
+          ['scope' s+scopes]
+      ==
+    ?=(^ (parse-token-response:oa %claude fixed-now body))
+  =/  limit  (rep 3 (reap 16.384 'x'))
+  =/  over  (cat 3 limit 'x')
+  ;:  weld
+    (expect-eq !>(%.y) !>((accepted limit '' '' '')))
+    (expect-eq !>(%.n) !>((accepted over '' '' '')))
+    (expect-eq !>(%.n) !>((accepted 'x' over '' '')))
+    (expect-eq !>(%.n) !>((accepted 'x' '' (rep 3 (reap 513 'a')) '')))
+    (expect-eq !>(%.n) !>((accepted 'x' '' '' (rep 3 (reap 1.025 'a')))))
+  ==
+::
 ++  test-parse-pasted
   ^-  tang
   =/  auth-json
