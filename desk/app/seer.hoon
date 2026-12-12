@@ -4419,6 +4419,7 @@
       %context
         =/  req  (~(get by contexts.state) id.key)
         ?~  req  state
+        =.  outstanding-keens.state  (~(del by outstanding-keens.state) id.key)
         state(contexts (~(put by contexts.state) id.key u.req(status ?:(requeue %pending %failed), error (scot %tas reason), generation +(generation.u.req), updated-at now.bol)))
       %login
         =/  req  (~(get by logins.state) id.key)
