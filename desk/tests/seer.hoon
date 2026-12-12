@@ -3835,6 +3835,28 @@
     !>((~(get by outstanding-keens:(saved core)) %clay))
   ==
 ::
+++  test-remote-delete-archives-exact-scope
+  ^-  tang
+  =/  core  (do ag [%new-stack %shared 'Here' ~])
+  =/  peer  ~(. seer-agent %*(. bol our ~nec, src ~nec))
+  =.  peer  (do peer [%new-stack %shared 'There' ~])
+  =.  peer  (do peer [%new-item ~nec ~nec %shared %c1 'Card' *perm-config 'front' 'back'])
+  =/  source  (need (peek-stack peer %shared))
+  =.  core  +:(on-agent:core /import/~nec/shared [%fact %seer-stack !>(source)])
+  =.  core  (do core [%add-context-source %here [%stack ~zod %shared ~] %note 'Local' '' 'Here'])
+  =.  core  (do core [%add-context-source %there [%stack ~nec %shared ~] %note 'Remote' '' 'There'])
+  =.  core  (do core [%add-context-source %card [%stack ~nec %shared `%c1] %note 'Card' '' 'Card text'])
+  =/  before  contexts:(peek-ai core)
+  =.  core  +:(on-agent:core /import/~nec/shared [%fact %seer-primary-delta !>([%delete-stack ~nec %shared])])
+  =/  after  contexts:(peek-ai core)
+  ;:  weld
+    (expect-eq !>(%.n) !>((~(has by stack-subs:(saved core)) [~nec %shared])))
+    (expect-eq !>(%.n) !>(active:(~(got by after) %there)))
+    (expect-eq !>(%.n) !>(active:(~(got by after) %card)))
+    (expect-eq !>((~(got by before) %here)) !>((~(got by after) %here)))
+    (expect-eq !>(snapshot:(~(got by before) %card)) !>(snapshot:(~(got by after) %card)))
+  ==
+::
 ::  Unlink exact owner/card scopes, retaining the immutable queued input.
 ::  A late response for an unlinked fetch changes nothing.
 ::
