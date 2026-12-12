@@ -3264,6 +3264,30 @@
     (expect-eq !>((json-rows detail 'cards')) !>((json-rows reloaded 'cards')))
   ==
 ::
+++  test-page-keeps-prefix-before-oversized-row
+  ^-  tang
+  =/  title  (rep 3 (reap 1.024 'a'))
+  =/  core  (do ag [%new-stack %s1 title ~])
+  =.  core  (do core [%new-stack %s2 title ~])
+  =/  query  %*(. read-query kind %stack, projection %detail, limit 1)
+  =/  first  (snag 0 (json-rows (peek-read core query) 'stacks'))
+  =/  second  ?:(=('s1' (json-text first 'stack_id')) %s2 %s1)
+  =.  core  (do core [%edit-stack second (rep 3 (reap 8.192 'b'))])
+  ::  Room for the first row and cursor, not the omission as well.
+  =/  one  (peek-read core query)
+  =.  query  query(limit 2, max-bytes (add 32 (met 3 (en:json:html one))))
+  =/  page  (peek-read core query)
+  ?.  =('ok' (json-text page 'status'))
+    (expect-eq !>('ok') !>((json-text page 'status')))
+  =/  next  (peek-read core query(cursor `(json-text page 'next_cursor')))
+  =/  gap  (snag 0 (json-rows next 'omissions'))
+  ;:  weld
+    (expect-eq !>((json-rows one 'stacks')) !>((json-rows page 'stacks')))
+    (expect-eq !>(%.y) !>((lte (met 3 (en:json:html page)) max-bytes.query)))
+    (expect-eq !>('row-too-large') !>((json-text gap 'reason')))
+    (expect-eq !>(b+%.y) !>((json-field next 'complete')))
+  ==
+::
 ++  test-scoped-cursor-and-watermark
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'One' ~])
