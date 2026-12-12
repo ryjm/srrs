@@ -343,6 +343,15 @@
             [cards this]
               %seer-stack
             =/  =stack  !<(stack q.cage.sign)
+            ::  the ship we follow sends the stack this wire names, as
+            ::  +apply-remote-delta requires of its deltas; one filed under
+            ::  another owner or name, ours included, is not stored
+            ::
+            ?.  ?&  ?=(%.y -.info.stack)
+                    =((slav %p i.t.wire) owner.p.info.stack)
+                    =(name name.stack)
+                ==
+              [~ this]
             =^  cards  state
               (handle-import-stack:sc stack)
             [cards this]

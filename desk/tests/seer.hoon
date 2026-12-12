@@ -2133,6 +2133,38 @@
     (expect-eq !>(incarnation.first) !>(incarnation.restored))
   ==
 ::
+::  a ship we follow files only the stack the subscription names: one it
+::  sends under another owner or name, ours included, is not stored and
+::  leaves our own stack of that name alone
+::
+++  test-followed-ship-files-only-the-followed-stack
+  ^-  tang
+  =/  peer  ~(. seer-agent %*(. bol our ~nec, src ~nec))
+  =.  peer  (do peer [%new-stack %shared 'Remote' ~])
+  =/  source  (need (peek-stack peer %shared))
+  ?>  ?=(%.y -.info.source)
+  =/  filed
+    |=  [who=@p name=@tas]
+    ^-  stack
+    source(name name, info [%.y p.info.source(owner who, filename name)])
+  =/  deliver
+    |=  [core=agent:gall =stack]
+    ^-  agent:gall
+    +:(on-agent:core /import/~nec/shared [%fact %seer-stack !>(stack)])
+  =/  core  (do ag [%new-stack %mine 'Mine' ~])
+  =.  core  (deliver core (filed ~bud %other))
+  =.  core  (deliver core (filed ~zod %mine))
+  =/  spoofed  stack-subs:(saved core)
+  =.  core  (deliver core source)
+  =/  deleted  (do core [%delete-stack ~nec %shared])
+  ;:  weld
+    (expect-eq !>(~) !>(spoofed))
+    %+  expect-eq  !>(`(list [@p @tas])`~[[~nec %shared]])
+    !>(~(tap in ~(key by stack-subs:(saved core))))
+    (expect-eq !>(~) !>(stack-subs:(saved deleted)))
+    (expect-eq !>(%.y) !>(?=(^ (peek-stack deleted %mine))))
+  ==
+::
 ++  test-content-review-and-incarnation
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'Stack' ~])
