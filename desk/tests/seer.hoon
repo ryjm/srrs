@@ -4146,6 +4146,9 @@
   =/  loaded  status:(~(got by contexts:(peek-ai core)) %clay)
   =^  refreshed  core  (run core [%refresh-context-source %clay])
   =/  third  (generation core)
+  =/  stopped  (do core [%cancel-work [%context ~zod %root %clay]])
+  =/  late  (take-clay stopped %clay third 'Too late')
+  =/  retired  (do core [%retire-operation-epoch ~])
   ;:  weld
     (expect-eq !>((fetch first)) !>((shared added)))
     (expect-eq !>(%failed) !>(failed))
@@ -4156,6 +4159,9 @@
     (expect-eq !>(%ready) !>(loaded))
     (expect-eq !>((fetch third)) !>((shared refreshed)))
     (expect-eq !>(%.y) !>(&((lth first second) (lth second third))))
+    (expect-eq !>(~) !>((~(get by outstanding-keens:(saved stopped)) %clay)))
+    (expect-eq !>(~) !>((~(get by outstanding-keens:(saved retired)) %clay)))
+    (expect-eq !>(contexts:(peek-ai stopped)) !>(contexts:(peek-ai late)))
     %+  expect-eq  !>(`(unit keen-track)``[~nec /base/fixture/txt fixed-now])
     !>((~(get by outstanding-keens:(saved core)) %clay))
   ==
