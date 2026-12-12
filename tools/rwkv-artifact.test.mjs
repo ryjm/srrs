@@ -88,17 +88,29 @@ test("parity refuses a work directory that aliases its golden fixtures", { skip 
   const golden = join(work, "reference-r.json");
   writeFileSync(golden, "original");
   // Run through the reference deletion, then fail the fork build offline.
-  const result = spawnSync("bash", ["-c", `
+  const run = (output) => spawnSync("bash", ["-c", `
     git() { mkdir -p "$PARITY_DIR/anki/rslib/src/bin"; }
     cargo() { [[ "$*" == *"--example plan"* ]]; }
     export -f git cargo
     bash "$1"
   `, "parity", script], { env: {
-    PATH: process.env.PATH, PROTOC: "protoc", PARITY_DIR: join(root, "output"),
+    PATH: process.env.PATH, PROTOC: "protoc", PARITY_DIR: output,
     RWKV_WEIGHTS: resolve(dir, "weights.bin"),
   } });
+  for (const path of [join(root, "output"), `${work}/new/..`]) {
+    const result = run(path);
+    assert.equal(readFileSync(golden, "utf8"), "original");
+    assert.equal(result.status, 2, result.stderr.toString());
+  }
+
+  const scratch = join(root, "scratch");
+  mkdirSync(scratch);
+  for (const file of ["plan.json", "reference-r.json.part"]) {
+    symlinkSync(golden, join(scratch, file));
+  }
+  const failed = run(scratch);
+  assert.equal(failed.status, 1, failed.stderr.toString());
   assert.equal(readFileSync(golden, "utf8"), "original");
-  assert.equal(result.status, 2, result.stderr.toString());
 });
 
 async function quiet(fn) {
