@@ -1746,6 +1746,26 @@
   ?.  ?=([%give %fact [[%seertile ~] ~] %json *] card)  ~
   `!<(json q.cage.p.card)
 ::
+++  test-review-count-is-decimal
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %sample 'Card' *perm-config 'front' 'back'])
+  =/  st  (saved core)
+  =/  parent  (~(got by stacks.st) %s1)
+  =/  sample  (~(got by items.parent) %sample)
+  =/  due=(map @tas item)
+    %-  malt
+    %+  turn  (gulf 0 999)
+    |=  n=@ud
+    =/  id  (@tas (cat 3 'c' (scot %ud n)))
+    [id sample(name id)]
+  =.  stacks.st  (~(put by stacks.st) %s1 parent(items due, review-items due))
+  =/  page  -:(show (load-state st))
+  =/  html  (trip q:(need data.page))
+  =/  tag  "data-remaining=\""
+  =/  rest  (slag (add (need (find tag html)) (lent tag)) html)
+  (expect-eq !>('1000') !>((crip (scag (need (find "\"" rest)) rest))))
+::
 ::  an answer tells /seer-primary the queue it leaves, as a set, and
 ::  /seertile its length, as /x/review reports it; a new /seertile
 ::  watcher is told the same length
