@@ -21,6 +21,9 @@ SIMD kernels, state quantization, curves, intervals and forecasts; added
 the %seer revlog mapping (src/seer.rs) and the WebAssembly ABI
 (src/abi.rs).
 
+Modified 2026-12-12: clear unused SM98 features in the caller's buffer
+instead of copying each answer and query.
+
 Corresponding Source. tools/build-rwkv-artifact builds engine.wasm and
 writes, beside it, this NOTICE, LICENSE, THIRD-PARTY-LICENSES (the licenses
 of the crates compiled into engine.wasm, from Cargo.lock) and
