@@ -389,7 +389,10 @@
       %stack     ~['seer/get-stack']
       %card      ~['seer/learning-context' '/apps/seer/review']
       %proposal  ~['seer/preview-proposal' '/apps/seer/inbox']
-      %capture   ~['seer/prepare-capture' 'seer/stage-card' 'seer/lookup-learning' '/apps/seer/inbox']
+      %capture
+        =/  cap  (~(got by captures.data.view) id.key)
+        ?:  =(%complete status.cap)  ~['seer/lookup-learning' page]
+        ~['seer/prepare-capture' 'seer/stage-card' 'seer/lookup-learning' page]
       %context
         =/  job  (~(got by contexts.data.view) id.key)
         ?.  active.job  ~

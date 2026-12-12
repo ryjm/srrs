@@ -3456,6 +3456,26 @@
     |=(record=operation-receipt id.record)
   (expect-eq !>(~['create' 'cleanup' 'blocked-review' 'unknown-work' 'failed-dispatch']) !>(visible))
 ::
+++  test-complete-capture-actions
+  ^-  tang
+  =/  core  (do ag [%begin-capture %cap 'Capture' 'Goal' 'Source' 'Owner'])
+  =/  closed  (do core [%discard-capture %cap])
+  =/  actions
+    |=  agent=agent:gall
+    =/  query  read-query
+    =/  page  (peek-read agent query(kind %capture, id `%cap))
+    (json-rows (snag 0 (json-rows page 'captures')) 'legal_next_actions')
+  =/  offers
+    |=  [rows=(list json) name=@t]
+    (lien rows |=(row=json =(row [%s name])))
+  =/  after  (actions closed)
+  ;:  weld
+    (expect-eq !>(%.y) !>((offers (actions core) 'seer/prepare-capture')))
+    (expect-eq !>(%.n) !>((offers after 'seer/prepare-capture')))
+    (expect-eq !>(%.n) !>((offers after 'seer/stage-card')))
+    (expect-eq !>(%.y) !>((offers after 'seer/lookup-learning')))
+  ==
+::
 ++  test-browser-source-preparation-accepts-decimal-budgets
   ^-  tang
   =/  core  (connect ag %codex)
