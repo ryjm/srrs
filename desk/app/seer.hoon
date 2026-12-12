@@ -4382,8 +4382,9 @@
   ?~  rows  [moves state]
   =/  [key=entity-key job=work-record]  i.rows
   ?.  ?=(?(%running %queued) execution.job)  $(rows t.rows)
-  =/  stop  ?:(?=(?(%provider-started %output-received) checkpoint.job) %outcome-unknown reason)
-  =/  cancels  ?:(=(%running execution.job) (cancel-cards key attempt.job) ~)
+  =/  running  =(%running execution.job)
+  =/  stop  ?:(?&(running ?=(?(%question %change) kind.key)) %outcome-unknown reason)
+  =/  cancels  ?:(running (cancel-cards key attempt.job) ~)
   =^  ignored  state  (stop-work key stop %.n)
   =.  failure.operating.state  ~
   $(rows t.rows, moves (weld moves cancels))
