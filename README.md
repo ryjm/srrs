@@ -249,17 +249,26 @@ Caller-supplied actor/role fields grant nothing. MCP remains
 
 ### Bounded reads
 
-List, stack, learning, and state reads use source-side identity indexes rather
-than serializing the full library or assistant history. Observations describe
-local state and cached imports, not the current contents of another ship.
+Indexed reads such as `seer/list-stacks`, `seer/learning-context`, and
+`seer/state-context` page through local state and cached imports. They do
+not query another ship for its current contents.
 
 MCP `limit` and `max_bytes` are **decimal strings**, for example `"20"` and
 `"32768"`; the MCP server's numeric decoder cannot accept undotted thousands.
-Defaults are 20 rows and 32,768 UTF-8 bytes; maxima are 100 rows and 262,144
-bytes, with a 1,024-byte minimum. The byte bound covers the structured Seer
-envelope; MCP framing and its repeated text representation add transport bytes.
-Metadata is the default. Detail is explicit and never silently clipped.
+The minimum is one row and 1,024 UTF-8 bytes. The byte bound covers the
+structured Seer response, not MCP framing or its repeated text representation.
 
+| Read parameter | Default | Maximum |
+| --- | ---: | ---: |
+| Indexed pages: `limit` | 20 | 100 |
+| `seer/lookup-learning`: `limit` | 20 | 32 |
+| Both: `max_bytes` | 32,768 | 262,144 |
+
+`seer/lookup-learning` returns a bounded selection, not a page. Check
+`matched`, `returned`, `omitted`, `body_omissions`, `complete`, and
+`blocked_reason`. There is no continuation cursor for this lookup.
+
+Indexed pages default to metadata. Request detail explicitly.
 Follow `next_cursor` with the same filters, projection, and limits. A relevant
 change yields `snapshot-expired`: discard the cursor and explicitly refresh.
 Send the returned opaque `watermark` as `since` to get `unchanged` without
@@ -328,17 +337,24 @@ without JavaScript through its Load files control and server-side filter.
 
 **Remove** beside a source excludes it from future prompts.
 
-Notes, local files, and Clay files are stored immediately. Web sources are
-fetched by this ship as soon as they are attached, at most two at a time,
-under a public-host policy: `http` or `https` only, no userinfo, no IP
-literals, no `localhost`, `.local`, `.internal`, `.onion`, or single-label
-hosts, ports 80 and 443 only, URLs of at most 4,096 bytes, at most five
-redirects (each re-checked against the same policy), a 20-second deadline,
-and a 131,072-byte cap. The ship does not resolve names itself, so a public
-hostname that resolves to a private address is not rejected; this DNS-level
-check is an accepted residual risk of ship-native fetching. Failures are
-recorded as named reasons such as `private-host`, `redirect-limit`,
-`source-too-large`, or `timeout`, and Inbox offers a retry.
+Notes, local files, and local Clay files are stored immediately. The ship
+fetches up to two web sources at a time. An attempt has a 20-second deadline
+across at most five redirects.
+
+| Web source | Maximum bytes |
+| --- | ---: |
+| Initial URL (`locator`) | 2,048 |
+| Redirect target | 4,096 |
+| Response body | 131,072 |
+
+The ship checks the destination on every hop. It accepts HTTP or HTTPS on
+ports 80 and 443, without userinfo. It rejects IP literals, single-label
+names, and the private names and suffixes listed in
+[`+destination-error`](desk/lib/seer-net.hoon). The ship does not check DNS
+results, so a public name can still resolve to a private address.
+An oversized response fails with `output-limit`. Other failures include
+`private-host`, `redirect-limit`, and `timeout`. Retry failed web fetches in Inbox.
+
 Removing a source archives it from future prompts without breaking the
 context snapshot selected by an already-queued request. A late response for
 a cancelled or superseded attempt is dropped. Deleting a stack archives
