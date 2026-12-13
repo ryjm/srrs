@@ -914,8 +914,6 @@ impl Linear {
     }
 
     fn apply_into(&self, input: &[f32], out: &mut [f32]) {
-        let weight_by_input = &self.weight_by_input;
-
         debug_assert_eq!(input.len(), self.input);
         debug_assert_eq!(out.len(), self.output);
         if let Some(bias) = &self.bias {
@@ -924,21 +922,30 @@ impl Linear {
             out.fill(0.0);
         }
 
-        for (column, scale) in input.iter().copied().enumerate() {
+        // Specialize once per projection. Even the rank-2 and rank-4 columns
+        // have a fixed width, and every output still sums in input order.
+        match self.output {
+            2 => self.accumulate::<2>(input, out),
+            4 => self.accumulate::<4>(input, out),
+            D_MODEL => self.accumulate::<D_MODEL>(input, out),
+            HEAD_DIM => self.accumulate::<HEAD_DIM>(input, out),
+            _ => unreachable!("unsupported SM98 projection width"),
+        }
+    }
+
+    fn accumulate<const N: usize>(&self, input: &[f32], out: &mut [f32]) {
+        let (columns, tail) = self.weight_by_input.as_chunks::<N>();
+        debug_assert!(tail.is_empty());
+        debug_assert_eq!(columns.len(), input.len());
+        let out = &mut out[..N];
+        for (&scale, column) in input.iter().zip(columns) {
             if scale == 0.0 {
                 continue;
             }
-            let weight_column = &weight_by_input[column * self.output..(column + 1) * self.output];
-            add_scaled_in_place(out, weight_column, scale);
+            for (output, weight) in out.iter_mut().zip(column) {
+                *output += weight * scale;
+            }
         }
-    }
-}
-
-#[inline(always)]
-fn add_scaled_in_place(out: &mut [f32], weights: &[f32], scale: f32) {
-    debug_assert_eq!(out.len(), weights.len());
-    for (output, weight) in out.iter_mut().zip(weights) {
-        *output += weight * scale;
     }
 }
 
