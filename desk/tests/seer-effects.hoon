@@ -230,6 +230,31 @@
     (expect-eq !>(initial-stacks) !>(candidate.result))
   ==
 ::
+++  test-plan-refuses-taken-review-slots
+  ^-  tang
+  =/  parent  (~(got by initial-stacks) %s1)
+  =/  card  (~(got by items.parent) %c1)
+  ::  The first slot holds a publisher's card, the second a different local card.
+  =/  slots=items  (my ~[[%c1 card(author.content ~nec)] [%c2 card]])
+  =/  stacks  (~(put by initial-stacks) %s1 parent(review-items slots))
+  =/  check
+    |=  op=state-operation
+    =/  ops=(list state-operation)
+      ~[[%rename-stack %s1 '' 'Renamed' '' '' 'Stack' '' ''] op]
+    =/  fences  (capture-preconditions:effects ~zod initial-versions ops)
+    =/  result  (validate-plan:effects ~zod fixed-now stacks initial-versions ops fences)
+    ;:  weld
+      (expect-eq !>([%conflict %review-slot-taken]) !>([status.result reason.result]))
+      (expect-eq !>(%.y) !>(=(stacks candidate.result)))
+      (expect-eq !>(%.y) !>(=(~ diffs.result)))
+    ==
+  ;:  weld
+    (check %*(. new-card card %c2))
+    (check edit-card)
+    (check [%queue-card %s1 %c1 '' '' '' 'A' 'front' 'back'])
+    (check [%delete-card %s1 %c1 '' '' '' 'A' 'front' 'back'])
+  ==
+::
 ++  test-duplicate-target-and-missing-fence
   ^-  tang
   =/  ops  ~[edit-card edit-card]
