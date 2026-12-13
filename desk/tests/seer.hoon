@@ -797,6 +797,24 @@
     (expect-eq !>(`(unit octs)``engine-octs) !>(data.served))
   ==
 ::
+++  test-malformed-store-requests
+  ^-  tang
+  =/  core  ag
+  =/  path  -:(get-blob core guest '/apps/seer/rwkv/%')
+  =/  query  -:(get-blob core stranger '/apps/seer/rwkv/00?bad=%zz')
+  =/  put  -:(put-blob core forged '/apps/seer/%72wkv/%zz' 'application/wasm' engine-octs)
+  =/  page  -:(get-blob core guest '/apps/seer/rwkv-loader.js?bad=%')
+  =/  other  -:(get-blob core guest '/apps/seer/rwkvx/%')
+  =/  partial  -:(get-blob core guest '/apps/seer/rwkv%zz/00')
+  ;:  weld
+    (expect-eq !>([[403 ~] ~]) !>(path))
+    (expect-eq !>([[403 ~] ~]) !>(query))
+    (expect-eq !>([[403 ~] ~]) !>(put))
+    (expect-eq !>(307) !>((status page)))
+    (expect-eq !>(307) !>((status other)))
+    (expect-eq !>(307) !>((status partial)))
+  ==
+::
 ::  only eyre carries http, for a guest as for the owner. a local agent
 ::  poking a request or watching a response is refused, also on the id of
 ::  a live request eyre is watching. so is another ship over ames, whose

@@ -109,6 +109,19 @@
       rwkv-blobs=~
       operating.old
   ==
+::  A bad escape in the blob name or query must not turn a store
+::  request into a login redirect. Parse just the path, allowing a tail.
+::
+++  rwkv-store-request
+  |=  url=@t
+  ^-  ?
+  =/  parsed  (apat:de-purl:html [[1 1] (trip url)])
+  ?~  q.parsed  %.n
+  =/  site  q.p.u.q.parsed
+  ?.  ?=([%apps %seer %rwkv *] site)  %.n
+  ::  Without a fourth segment, check that +apat finished the third.
+  ?|(?=(^ t.t.t.site) ?=(?(~ [%'?' *]) q.q.u.q.parsed))
+::
 ::  +rwkv-blob-sha: the sha-256 a store path names, 64 hex digits
 ::
 ++  rwkv-blob-sha
@@ -261,8 +274,7 @@
           inbound-request
         :_  state
         %+  give-simple-payload:app  eyre-id
-        =/  line  (parse-request-line url.request.inbound-request)
-        ?:  ?=([%apps %seer %rwkv *] site.line)
+        ?:  (rwkv-store-request url.request.inbound-request)
           [[403 ~] ~]
         (login-redirect:gen request.inbound-request)
       ==
