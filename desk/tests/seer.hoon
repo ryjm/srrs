@@ -4127,6 +4127,35 @@
     (expect-eq !>(`expected) !>((de:json:html q:(need data))))
   ==
 ::
+++  test-failed-source-recovery
+  ^-  tang
+  =/  stacks  (~(put by *(map @tas stack)) %s1 (create-stack:effects [~zod 'Notes' %s1 %none fixed-now fixed-now] ~))
+  =/  controls
+    |=  [kind=context-kind locator=@t]
+    =/  source=context-source
+      %*  .  *context-source
+        id       %source
+        scope    [%stack ~zod %s1 ~]
+        kind     kind
+        locator  locator
+        status   %failed
+        active   %.y
+      ==
+    =/  contexts  (~(put by *(map @tas context-source)) %source source)
+    =/  html
+      %-  en-xml:html
+      %:  render:index
+        ~zod  stacks  ~  ~  ~  contexts  *evidence-state  ~  ~  ~  ~  ~
+        [%stack ~zod %s1]  ~  ~  ~  ~  ~  ~  ~  *agent-state  *learning-state  ~  %.n
+      ==
+    :-  ?=(^ (find "action=\"/apps/seer/actions/retry-context-source\"" html))
+    ?=(^ (find "action=\"/apps/seer/actions/refresh-context-source\"" html))
+  ;:  weld
+    (expect-eq !>([%.n %.y]) !>((controls %clay '/~zod/base/file/txt')))
+    (expect-eq !>([%.n %.y]) !>((controls %clay '/~nec/base/file/txt')))
+    (expect-eq !>([%.y %.n]) !>((controls %web 'https://example.com')))
+  ==
+::
 ++  test-clay-member-attachment
   ^-  tang
   =/  stacks  (~(put by *(map @tas stack)) %s1 (create-stack:effects [~zod 'Notes' %s1 %none fixed-now fixed-now] ~))
