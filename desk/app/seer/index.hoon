@@ -4852,12 +4852,12 @@
         =aria-label        (trip title.content.current)
         ;header.review-top
           ;div.review-origin
-            ;strong.review-title: {(trip title.content.current)}
+            ;strong.review-title(dir "auto"): {(trip title.content.current)}
             ;span.review-stack: {origin}
           ==
           ;span.pill: box {<box.learn.current>}
         ==
-        ;div.review-prompt: {(trip (clean-body:effects front.content.current))}
+        ;div.review-prompt(dir "auto"): {(trip (clean-body:effects front.content.current))}
         ;details.flip
           =data-persist  "reveal|{card-key}|{(trip revision)}"
           ;summary.flip-bar
@@ -4865,7 +4865,7 @@
             ;span.flip-hide: Hide answer
             ;kbd.key-hint: space
           ==
-          ;div.review-answer: {(trip (clean-body:effects back.content.current))}
+          ;div.review-answer(dir "auto"): {(trip (clean-body:effects back.content.current))}
           ;div.grade-row
             ;+  (grade-form rev revision "again" "Again" "1")
             ;+  (grade-form rev revision "hard" "Hard" "2")
@@ -5781,7 +5781,7 @@
       ;summary.item-summary
         ;span.item-copy
           ;span.item-id: /{(tas-tape item-name)}
-          ;span.item-title: {(trip title.content.item)}
+          ;span.item-title(dir "auto"): {(trip title.content.item)}
         ==
         ;span.item-toggle(aria-hidden "true");
       ==
@@ -5789,11 +5789,11 @@
         ;div.card-content
           ;section.card-face
             ;p.diff-label: Front
-            ;div.prompt: {(trip (clean-body:effects front.content.item))}
+            ;div.prompt(dir "auto"): {(trip (clean-body:effects front.content.item))}
           ==
           ;section.card-face
             ;p.diff-label: Back
-            ;div.answer: {(trip (clean-body:effects back.content.item))}
+            ;div.answer(dir "auto"): {(trip (clean-body:effects back.content.item))}
           ==
         ==
         ;+  (context-panel owner stack-name `item-name)
