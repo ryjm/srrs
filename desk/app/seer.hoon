@@ -484,6 +484,13 @@
       ~|  'seer-state: unrecognized saved state; nuke %seer only as last resort'
       !!
     =.  state  u.new
+    ::  Older saves can still have a first show for a tombstoned card.
+    =.  pending-show.state
+      %-  ~(rep by pending-show.state)
+      |=  [[key=card-key *] keep=_pending-show.state]
+      =/  version  (~(get by versions.operating.state) [%card owner.key stack.key item.key])
+      ?.  ?&(?=(^ version) !present.u.version)  keep
+      (~(del by keep) key)
     =^  expiry  state
       =/  pred  predictions.state
       ?~  pred  [~ state]

@@ -5079,6 +5079,25 @@
     (expect-eq !>(~) !>(items:(need (peek-stack deleted %s1))))
   ==
 ::
+::  Before deletion cleared first-show times, the tombstone and the
+::  stamp could both be in the save. Another card is still on screen.
+::
+++  test-reload-forgets-deleted-card-shows
+  ^-  tang
+  =/  st  (saved (do rwkv-deck [%delete-item %s1 %c2]))
+  =.  pending-show.st  (my ~[[(card-in %c2) fixed-now] [(card-in %c3) fixed-now]])
+  =/  restored  (load-state st)
+  =/  shows  pending-show:(saved restored)
+  =/  next  (when restored in-one-hour)
+  =.  next  (do next [%new-item ~zod ~zod %s1 %c2 'New' *perm-config 'new' 'back'])
+  =.  next  (do next [%answered-item ~zod %s1 %c2 %good])
+  =/  event  (need (get:revlog-on review-log:(saved next) next-review-id.st))
+  ;:  weld
+    (expect-eq !>(~) !>((~(get by shows) (card-in %c2))))
+    (expect-eq !>(`fixed-now) !>((~(get by shows) (card-in %c3))))
+    (expect-eq !>(in-one-hour) !>(shown-at.event))
+  ==
+::
 ++  test-deleted-card-forgets-first-show
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'Stack' ~])
