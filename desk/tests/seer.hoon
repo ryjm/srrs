@@ -1838,28 +1838,6 @@
     (expect-eq !>(`(list review)`~[(card-in %c1)]) !>((peek-queue due)))
   ==
 ::
-::  +queue-facts: the queue sets that /seer-primary facts in .cards carry
-::
-++  queue-facts
-  |=  cards=(list card:agent:gall)
-  ^-  (list (set review))
-  %+  murn  cards
-  |=  =card:agent:gall
-  ^-  (unit (set review))
-  ?.  ?=([%give %fact [[%seer-primary ~] ~] %seer-primary-delta *] card)  ~
-  =/  del  !<(primary-delta q.cage.p.card)
-  ?.  ?=(%update-review -.del)  ~
-  `+.del
-::  +tiles: the /seertile facts in .cards
-::
-++  tiles
-  |=  cards=(list card:agent:gall)
-  ^-  (list json)
-  %+  murn  cards
-  |=  =card:agent:gall
-  ?.  ?=([%give %fact [[%seertile ~] ~] %json *] card)  ~
-  `!<(json q.cage.p.card)
-::
 ++  test-card-direction
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'Stack' ~])
@@ -1929,8 +1907,8 @@
   (expect-eq !>('1000') !>((crip (scag (need (find "\"" rest)) rest))))
 ::
 ::  an answer tells /seer-primary the queue it leaves, as a set, and
-::  /seertile its length, as /x/review reports it; a new /seertile
-::  watcher is told the same length
+::  /seertile its length, as /x/review reports it. A new tile watcher
+::  gets the same count privately. Neither feed has child paths.
 ::
 ++  test-review-facts-carry-the-queue
   ^-  tang
@@ -1938,11 +1916,19 @@
   =^  cards  core  (run core [%answered-item ~zod %s1 %c2 %good])
   =/  queue  (peek-queue core)
   =/  tile  (pairs:enjs:format ~[review+(numb:enjs:format (lent queue))])
+  =/  facts  (feed-facts cards)
+  =/  initial
+    %+  skim  -:(on-watch:core /seertile)
+    |=(c=card:agent:gall ?=([%give %fact * %json *] c))
+  ?>  ?=([[%give %fact * %json *] ~] initial)
   ;:  weld
     (expect-eq !>(`(list review)`~[(card-in %c3) (card-in %c4) (card-in %c5)]) !>((sort queue aor)))
-    (expect-eq !>(`(list (set review))`~[(silt queue)]) !>((queue-facts cards)))
-    (expect-eq !>(`(list json)`~[tile]) !>((tiles cards)))
-    (expect-eq !>(`(list json)`~[tile]) !>((tiles -:(on-watch:core /seertile))))
+    (expect-eq !>(`(list (set review))`~[(silt queue)]) !>(sets.facts))
+    (expect-eq !>(`(list json)`~[tile]) !>(counts.facts))
+    (expect-eq !>(~) !>(paths.p.i.initial))
+    (expect-eq !>(tile) q.cage.p.i.initial)
+    (expect-fail |.((on-watch:core /seertile/extra)))
+    (expect-fail |.((on-watch:core /seer-primary/extra)))
   ==
 ::
 ::  Each answer appends one ordered review event; SM-2 state is unchanged.
