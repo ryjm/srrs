@@ -67,7 +67,7 @@ async function localShip(t, { tools = catalog(), orientation = {}, resume = {}, 
         } else if (name === "seer/get-operation-result") {
           result = alterReceipt({ schema_version: 3, idempotency_epoch: query.idempotency_epoch,
             operation_id: query.operation_id, action: "unknown", status: "outcome-unknown", effect: "unknown",
-            retry_authorized: false });
+            reason: "receipt-not-found", retry_authorized: false });
         } else throw new Error("canary attempted a non-read tool");
         result = { structuredContent: result };
       } else throw new Error("unexpected MCP method");
@@ -103,7 +103,24 @@ test("release canary accepts live schema-3 orientation, bounded resume, and an i
   assert.equal(result.seer_tools, 27);
   assert.equal(result.planner_tools, plannerTools.length);
   assert.equal(result.resume_status, "unchanged");
+  assert.equal(result.receipt_status, "outcome-unknown");
   assert.deepEqual(ship.calls, alignedCalls);
+});
+
+test("the canary recognizes a full receipt epoch without authorizing retry", async (t) => {
+  const full = { status: "budget-exhausted", reason: "receipt-limit", effect: "none" };
+  const ship = await localShip(t, { alterReceipt: (receipt) => ({ ...receipt, ...full }) });
+  const result = await checkAlignment(ship.config, cookie);
+  assert.equal(result.receipt_status, "budget-exhausted");
+  assert.deepEqual(ship.calls, alignedCalls);
+
+  for (const mismatch of [
+    { reason: "affected-limit" }, { effect: "unknown" }, { retry_authorized: true },
+    { operation_id: "other" }, { action: "ask-card" },
+  ]) {
+    const invalid = await localShip(t, { alterReceipt: (receipt) => ({ ...receipt, ...full, ...mismatch }) });
+    await assert.rejects(checkAlignment(invalid.config, cookie), /unknown operation/);
+  }
 });
 
 test("an unchanged resume must return the requested watermark", async (t) => {
@@ -270,6 +287,7 @@ test("release canary refuses fabricated effects or unrelated identities for an u
   for (const mismatch of [
     { operation_id: "unrelated-operation" }, { idempotency_epoch: "~2026.9.3..00.00.00..0000" },
     { schema_version: 2 }, { status: "ok", effect: "committed" },
+    { reason: "receipt-limit" }, { action: "ask-card" },
     { retry_authorized: true }, { retry_authorized: undefined },
   ]) {
     await t.test(JSON.stringify(mismatch), async (t) => {

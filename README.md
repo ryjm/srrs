@@ -165,9 +165,11 @@ in the script header). It checks that the live catalogue advertises exactly
 the 27 schema-3 tools with matching input schemas and none of the retired
 schema-2 worker tools, verifies the orientation's protocol, authority, and
 capability fields, exercises bounded reads and unchanged resume, and
-reconciles an unknown operation without mutating state. Exit `0` means those
-checks passed, `1` means contract drift, and `2` means a connectivity or
-configuration failure. It does not invoke a provider. Its hermetic tests run
+reconciles an unknown operation without mutating state. The reported
+`receipt_status` is `outcome-unknown` or, at the [receipt limit](#authority-approval-and-receipts),
+`budget-exhausted`. Exit `0` means the contract matches, not that the desk
+can accept new commands. Exit `1` means contract drift and `2` means a
+connectivity or configuration failure. It does not invoke a provider. Its hermetic tests run
 with `node --test tools/check-ship-alignment.test.mjs`.
 
 ## Web architecture
@@ -298,9 +300,12 @@ stack can change up to 1,025 entities in one command: the stack and
 1,024 cards. A larger change fails with `affected-limit` and has no
 library effect. The 256-entity limit on plans is unchanged.
 
-The source retains at most 4,096 receipts per epoch and stops admitting new
-commands rather than silently evicting replay protection. Settings exposes
-explicit history clearing (epoch retirement) after reconciliation; retired epochs reject replay.
+At 4,096 receipts, the current epoch stops admitting new commands except
+history clearing. Looking up an unrecorded ID in that epoch returns
+`budget-exhausted` with reason `receipt-limit` and effect `none`, not
+`outcome-unknown`. Neither result authorizes a retry. Reconcile outstanding
+operations before clearing history in Settings. Clearing retires the epoch
+and keeps its acknowledgement. Retired epochs reject replay.
 Reload forms after retirement. Native forms carry the same command identity,
 including when JavaScript is disabled.
 

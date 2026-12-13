@@ -203,16 +203,22 @@ export async function checkAlignment(config, cookie) {
   const receipt = await callTool(config, cookie, "seer/get-operation-result", {
     idempotency_epoch: context.idempotency_epoch, operation_id: operation,
   });
+  // +operation-receipt-at distinguishes a full current epoch from an ordinary miss.
+  const missing = receipt?.status === "outcome-unknown"
+    && receipt.reason === "receipt-not-found" && receipt.effect === "unknown";
+  const full = receipt?.status === "budget-exhausted"
+    && receipt.reason === "receipt-limit" && receipt.effect === "none";
   if (receipt?.schema_version !== SEER_SCHEMA_VERSION
     || receipt.idempotency_epoch !== context.idempotency_epoch || receipt.operation_id !== operation
-    || receipt.status !== "outcome-unknown" || receipt.effect !== "unknown"
+    || receipt.action !== "unknown" || (!missing && !full)
     || receipt.retry_authorized !== false || bytes(receipt) > 4096) {
-    throw new Error("unknown operation reconciliation lost its identity, effect or retry policy");
+    throw new Error("unknown operation reconciliation lost its identity, disposition or retry policy");
   }
   return {
     schema_version: SEER_SCHEMA_VERSION, seer_tools: Object.keys(TOOL_CONTRACT).length,
     planner_tools: context.operations.planner.length,
     tool_catalog_calls: 1, bounded_read_calls: 4, resume_status: resumed.status,
+    receipt_status: receipt.status,
     structured_bytes: {
       orientation: bytes(context), library: bytes(library), resumed: bytes(resumed), receipt: bytes(receipt),
     },
