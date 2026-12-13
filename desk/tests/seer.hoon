@@ -1831,6 +1831,18 @@
   ?.  ?=([%give %fact [[%seertile ~] ~] %json *] card)  ~
   `!<(json q.cage.p.card)
 ::
+++  test-card-direction
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c1 'Title' *perm-config 'مرحبا' 'Hello'])
+  =/  page  -:(show core)
+  =/  html  (trip q:(need data.page))
+  ;:  weld
+    (expect-eq !>(%.y) !>(?=(^ (find "dir=\"auto\">Title" html))))
+    (expect-eq !>(%.y) !>(?=(^ (find "dir=\"auto\">مرحبا" html))))
+    (expect-eq !>(%.y) !>(?=(^ (find "dir=\"auto\">Hello" html))))
+  ==
+::
 ++  test-review-count-is-decimal
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'Stack' ~])
