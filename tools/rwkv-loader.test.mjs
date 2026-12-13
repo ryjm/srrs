@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import test from "node:test";
 
-const { run, scheduler, sha256Hex, workerEngine } =
+const { run, scheduler, serveEngine, sha256Hex, workerEngine } =
   createRequire(import.meta.url)("../desk/lib/web/rwkv-loader.js");
 
 const bytes = (text) => new TextEncoder().encode(text);
@@ -722,6 +722,30 @@ test("the worker engine loads once, then serves each predict until the worker fa
   await assert.rejects(engine.predict({ n: 3 }), /engine worker: out of memory/);
   assert.equal(worker.posted.length, 4, "an ended worker gets no message");
 });
+
+for (const receiver of ["page", "worker"]) {
+  test(`a messageerror on the ${receiver} rejects the load and ends the worker`, async () => {
+    let terminated = 0;
+    const scope = { postMessage: (data) => worker.onmessage({ data }) };
+    serveEngine(scope);
+    const worker = {
+      postMessage() {
+        const target = receiver === "page" ? worker : scope;
+        queueMicrotask(() => target.onmessageerror?.({}));
+      },
+      terminate() { terminated++; },
+    };
+    const load = workerEngine(() => worker)(engineBytes, weightBytes);
+    // The delivery error and promise reactions run before the next turn.
+    // Without an error handler the loader waits forever for a message.
+    const outcome = await Promise.race([
+      load.then(() => "loaded", () => "rejected"),
+      new Promise((resolve) => setImmediate(resolve, "pending")),
+    ]);
+    assert.equal(outcome, "rejected");
+    assert.equal(terminated, 1);
+  });
+}
 
 test("a worker that cannot load the engine is ended", async () => {
   let worker;
