@@ -262,8 +262,8 @@
     ++  shup  ;~(pose (cook some ship) (easy ~))
     ++  bool
       ;~  pose
-        (cold %| (jest '%.y'))
-        (cold %& (jest '%.n'))
+        (cold %.y (jest '%.y'))
+        (cold %.n (jest '%.n'))
       ==
     ++  ship  ;~(pfix sig fed:ag)
     ::note  short only, tmp
