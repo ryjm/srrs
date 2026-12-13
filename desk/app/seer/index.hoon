@@ -1107,7 +1107,7 @@
         " === '/apps/seer/actions/conditional-answer') "
         "location.reload()"
       ==
-    :-  [%html ~]
+    :-  [%html ~[[%lang "en"]]]
     :~
       ;head
         ;meta(charset "utf-8");
