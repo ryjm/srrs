@@ -430,47 +430,66 @@
 ::
 ++  test-on-load-upgrades-v1-state
   ^-  tang
-  =/  core  ag
-  =.  core  (do core [%new-stack %s1 'Stack one' ~])
-  =.  core
-    %+  do  core
-    :*  %new-item  ~zod  ~zod  %s1  %c1
-        'Card'  *perm-config  'front'  'back'
+  =/  core  (do ag [%new-stack %s1 'Stack one' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c1 'One' *perm-config 'front' 'back'])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c2 'Two' *perm-config 'front' 'back'])
+  =.  core  (do core [%answered-item ~zod %s1 %c1 %good])
+  =.  core  (do core [%answered-item ~zod %s1 %c2 %easy])
+  ::  Show c1 again before the upgrade, then answer it an hour later.
+  =.  core  (do core [%raise-item ~zod %s1 %c1])
+  =/  before  (saved +:(show core))
+  =/  old  (legacy-review-save before operating.before)
+  =/  later  (when ag in-one-hour)
+  =/  expected=(list (pair @ud review-event))
+    :~  [0 [0 (card-in %c1) %good %learn fixed-now fixed-now %s1 %default]]
+        [1 [1 (card-in %c2) %easy %learn fixed-now fixed-now %s1 %default]]
+        [2 [2 (card-in %c1) %good %review fixed-now in-one-hour %s1 %default]]
     ==
-  =/  before=stack  (need (peek-stack core %s1))
-  =/  old=seer-state-1
-    %*  .  *seer-state-1
-      stacks  (my [%s1 before]~)
+  =/  check
+    |=  snapshot=*
+    =/  loaded  +:(on-load:later !>(snapshot))
+    =/  restored  (saved loaded)
+    =/  cfg  (peek-rwkv loaded)
+    =/  graded  (do loaded [%answered-item ~zod %s1 %c1 %good])
+    =/  after  (saved graded)
+    =/  item  (~(got by items:(need (peek-stack graded %s1))) %c1)
+    ;:  weld
+      (expect-eq !>((~(got by stacks.before) %s1)) !>((need (peek-stack loaded %s1))))
+      (expect-eq !>(b+%.n) !>((json-field cfg 'enabled')))
+      (expect-eq !>(n+'900000') !>((json-field cfg 'target_ppm')))
+      (expect-eq !>(n+'200') !>((json-field cfg 'max_daily')))
+      (expect-eq !>([rwkv-default ~]) !>([rwkv predictions]:restored))
+      (expect-eq !>(learning.before) !>(learning.restored))
+      (expect-eq !>(`(list @ud)`~[0 1 2]) !>((rwkv-ids graded)))
+      (expect-eq !>(expected) !>((tap:revlog-on review-log.after)))
+      (expect-eq !>([3 3]) !>([next-review-id observation-count.learning]:after))
+      (expect-eq !>(~) !>(pending-show.after))
+      (expect-eq !>([2 ~d1]) !>([box interval]:learn.item))
     ==
-  =.  core  +:(on-load:core !>([%1 old]))
-  =/  after=stack  (need (peek-stack core %s1))
-  =/  cfg  (peek-rwkv core)
-  =/  saved=*  q:on-save:core
-  ;:  weld
-    (expect-eq !>(items.before) !>(items.after))
-    (expect-eq !>(review-items.before) !>(review-items.after))
-    (expect-eq !>(b+%.n) !>((json-field cfg 'enabled')))
-    (expect-eq !>(n+'900000') !>((json-field cfg 'target_ppm')))
-    (expect-eq !>(n+'200') !>((json-field cfg 'max_daily')))
-    (expect-eq !>(%.y) !>(?=([%3 *] saved)))
-  ==
+  (weld (check old) (check [%1 old]))
 ::
-::  Both %2 writers used this field order. The batch itself changed
-::  shape before the tag did, so take it as a noun, not today's mold.
+::  Freeze the common field order of bare 1, tagged 1 and both %2 saves.
+::  Only %2 put the config and predictions before the operating record.
 ::
-++  save-v2
-  |=  [cur=seer-state batch=*]
+++  legacy-review-save
+  |=  [cur=seer-state tail=*]
   ^-  *
-  :*  %2
-      stacks.cur  paths.cur  stack-subs.cur  captures.cur
+  :*  stacks.cur  paths.cur  stack-subs.cur  captures.cur
       provenance.cur  questions.cur  models.cur  changes.cur
       logins.cur  accounts.cur  catalog-pending.cur  catalog-active.cur
       catalog-serial.cur  contexts.cur  context-count.cur  evidence.cur
       learning.cur  shared-context.cur  shared-manifest-rev.cur
       outstanding-keens.cur  remote-manifests.cur  recent-clay.cur
       context-revs.cur  review-log.cur  next-review-id.cur
-      pending-show.cur  rwkv.cur  batch  operating.cur
+      pending-show.cur  tail
   ==
+::
+::  The batch changed shape before the tag did. Keep it a noun.
+::
+++  save-v2
+  |=  [cur=seer-state batch=*]
+  ^-  *
+  [%2 (legacy-review-save cur [rwkv.cur batch operating.cur])]
 ::
 ++  test-on-load-unpinned-v2
   ^-  tang
