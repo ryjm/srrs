@@ -11,11 +11,14 @@ use serde_json::Value;
 
 const MINUTE: i64 = 60_000;
 
-fn fresh() -> seer::Replay {
+fn weights() -> Vec<u8> {
     let path = std::env::var("RWKV_WEIGHTS")
         .expect("RWKV_WEIGHTS: path to weights.bin from tools/build-rwkv-artifact");
-    let weights = std::fs::read(path).expect("read weights");
-    seer::Replay::new(Engine::load(&weights).expect("load weights"))
+    std::fs::read(path).expect("read weights")
+}
+
+fn fresh() -> seer::Replay {
+    seer::Replay::new(Engine::load(&weights()).expect("load weights"))
 }
 
 /// The fixture revlog's events, in answer order.
@@ -143,4 +146,21 @@ fn a_rejected_input_leaves_the_last_replay() {
     let rejected = [&events[..n], std::slice::from_ref(&restart)].concat();
     assert!(kept.predict(&input(&rejected)).is_err());
     assert_eq!(needs(&mut kept, &input(&events)), 1);
+}
+
+#[test]
+fn prediction_rejects_nonfinite_recall_instead_of_emitting_null() {
+    let mut weights = weights();
+    // The int8 projection has four row scales followed by 128 codes per row.
+    // All weights are finite, but summing the first logit overflows.
+    let name = b"p_linear.weight";
+    let start = weights.windows(name.len()).position(|w| w == name).unwrap();
+    let scales = start + name.len() + 2 + 2 * 4; // encoding, rank, dimensions
+    weights[scales..scales + 4].copy_from_slice(&f32::MAX.to_le_bytes());
+    let codes = scales + 4 * 4;
+    weights[codes..codes + 128].fill(1);
+    let mut replay = seer::Replay::new(Engine::load(&weights).expect("finite weights"));
+    if let Ok(output) = replay.predict(&input(&events()[..1])) {
+        panic!("invalid prediction: {}", String::from_utf8_lossy(&output));
+    }
 }
