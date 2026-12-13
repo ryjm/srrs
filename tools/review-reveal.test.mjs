@@ -266,9 +266,9 @@ async function tab(t, exe) {
         true`);
     },
     async press(key) {
-      const code = key === "Enter" ? "Enter" : key === " " ? "Space" : `Digit${key}`;
-      const text = key === "Enter" ? "\r" : key;
-      const keyCode = text.charCodeAt(0);
+      const code = key.length > 1 ? key : key === " " ? "Space" : `Digit${key}`;
+      const text = key === "Escape" ? "" : key === "Enter" ? "\r" : key;
+      const keyCode = key === "Escape" ? 27 : text.charCodeAt(0);
       await send("Input.dispatchKeyEvent", {
         type: "keyDown", key, code, text, windowsVirtualKeyCode: keyCode,
       });
@@ -379,6 +379,24 @@ test("a revision that comes back after a refused answer is closed", async (t) =>
   await browser.swap(() => browser.press("3"));
   assert.equal(await browser.grades(), 3);
   assert.deepEqual(server.posts, ["0v1", "0v2", "0v1"]);
+});
+
+test("Escape hides a keyboard reveal and disarms grading before and after a swap", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship("0v1");
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  await browser.open(`${server.origin}${REVIEW}`);
+  for (const refresh of [false, true]) {
+    await browser.flip();
+    if (refresh) await browser.refresh();
+    assert.equal(await browser.revealed(), true);
+    await browser.press("Escape");
+    assert.equal(await browser.revealed(), false);
+    await browser.press("3");
+    assert.equal(await browser.grades(), 0);
+  }
 });
 
 test("the same card at the same revision stays revealed across a refresh", async (t) => {
