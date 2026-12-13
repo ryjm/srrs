@@ -95,12 +95,12 @@
     |=  =clause
     ^-  tape
     %+  weld  "  {(trip -.clause)}+"
-    ?+  -.clause  "'{(trip +.clause)}'"
+    ?+  -.clause  "{<`@t`+.clause>}"
       %color  (scow %ux color.clause)
       %site   (spud path.clause)
     ::
         %glob-http
-      "['{(trip url.clause)}' {(scow %uv hash.clause)}]"
+      "[{<url.clause>} {(scow %uv hash.clause)}]"
     ::
         %glob-ames
       "[{(scow %p ship.clause)} {(scow %uv hash.clause)}]"
