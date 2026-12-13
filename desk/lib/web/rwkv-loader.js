@@ -271,7 +271,7 @@
       var accepted = false;
       do {
         rerun = false;
-        quietUntil = clock() + QUIET_MS;
+        lastStart = clock();
         if (await run(deps, kept)) accepted = true;
       } while (rerun);
       var view = latest;
@@ -288,13 +288,18 @@
     // is the clock, for tests; Date.now otherwise.
     var clock = deps.now || Date.now;
     var polling = false;
-    var quietUntil = 0;
+    var lastStart = 0;
     return function request(view) {
       var empty = typeof view.getAttribute === "function" &&
         view.getAttribute("data-remaining") === "0";
       var poll = empty && polling;
       polling = empty;
-      var quiet = poll && clock() < quietUntil;
+      var quiet = false;
+      if (poll) {
+        // A backwards clock correction must not extend the quiet minute.
+        var elapsed = clock() - lastStart;
+        quiet = elapsed >= 0 && elapsed < QUIET_MS;
+      }
       if (busy) {
         // A quiet poll still replaces the view that needs the refresh.
         latest = view;
