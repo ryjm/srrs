@@ -48,9 +48,9 @@ export function importedFiles(line) {
     .map((name) => dir + "/" + name);
 }
 
-function present(installed, ref, named = false) {
+function hasHoon(installed, ref, named = false) {
   if (installed.has(ref + ".hoon")) return true;
-  if (!named) return installed.has(ref);
+  if (!named) return false;
   // Clay can split a /+ or /- name at a hyphen, e.g. language-server/complete.
   for (let i = ref.indexOf("-"); i !== -1; i = ref.indexOf("-", i + 1)) {
     if (installed.has(ref.slice(0, i) + "/" + ref.slice(i + 1) + ".hoon")) return true;
@@ -72,7 +72,8 @@ export function deskImportProblems(deskDir, installMarks = {}) {
       const named = /^\/[+-]\s/.test(line);
       continuation = named && line.split("::", 1)[0].trimEnd().endsWith(",") ? line.slice(0, 2) + " " : "";
       for (const ref of importedFiles(line)) {
-        if (!present(installed, ref, named)) problems.push({ file, line: index + 1, import: ref });
+        const found = line.startsWith("/*") ? installed.has(ref) : hasHoon(installed, ref, named);
+        if (!found) problems.push({ file, line: index + 1, import: ref });
       }
     });
   }
@@ -80,7 +81,7 @@ export function deskImportProblems(deskDir, installMarks = {}) {
   // they import; those libraries have to come from the desk or dep.txt.
   for (const [mark, refs] of Object.entries(installMarks)) {
     for (const ref of refs) {
-      if (!present(installed, ref)) problems.push({ file: mark + " (installed from base-dev)", line: 0, import: ref });
+      if (!hasHoon(installed, ref)) problems.push({ file: mark + " (installed from base-dev)", line: 0, import: ref });
     }
   }
   return problems;
