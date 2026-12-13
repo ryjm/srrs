@@ -158,13 +158,21 @@
     ?|  ?=(?(%stack %stack-browse) -.page)
         ?&(review-active ?=(^ reviews) ?=(^ models))
     ==
-  ::  Group active sources once for the panels. Keep the full map for
-  ::  frozen packets, which can still refer to archived sources.
+  =/  work-panels=?
+    ?&  inbox-active
+        ?=(^ contexts)
+        ?|  (~(any by captures) |=(c=capture ?&(?=(%open status.c) ?=(~ proposals.c))))
+            (~(any by changes) |=(r=change-request ?=(?(%draft %failed) status.r)))
+        ==
+    ==
+  ::  +reel preserves +tap order within each Inbox scope as +ja prepends.
+  ::  Stack panels sort their rows. Frozen packets still use the full map.
   =/  panel-sources=(jar context-scope [@tas context-source])
-    ?.  card-panels  ~
-    %+  roll  ~(tap by contexts)
+    ?.  ?|(card-panels work-panels)  ~
+    %+  reel  ~(tap by contexts)
     |=  [row=[@tas src=context-source] acc=(jar context-scope [@tas context-source])]
-    ?.  ?&(active.src.row ?=(%stack -.scope.src.row))  acc
+    ?.  active.src.row  acc
+    ?.  =(card-panels ?=(%stack -.scope.src.row))  acc
     (~(add ja acc) scope.src.row row)
   =/  available-models=(list [@tas assistant-model])
     ?.  ?|(card-panels inbox-active)  ~
@@ -790,10 +798,7 @@
     |=  scope=context-scope
     ^-  manx
     ?>  ?=(?(%capture %change) -.scope)
-    =/  rows
-      %+  skim  ~(tap by contexts)
-      |=  [id=@tas source=context-source]
-      ?&(active.source =(scope scope.source))
+    =/  rows  (~(get ja panel-sources) scope)
     ;details.context-panel.task-sources
       =data-persist  "work-context|{(trip -.scope)}|{(trip id.scope)}"
       ;summary.context-summary
@@ -857,10 +862,6 @@
         ;a(href "/apps/seer/settings"): Connect an assistant
         ; to prepare sources for this draft.
       ==
-    =/  rows
-      %+  skim  ~(tap by contexts)
-      |=  [id=@tas source=context-source]
-      ?&(active.source =(scope.source [%capture capture-id]))
     ;details.reveal
       ;summary: {?:(prepared "Update prepared sources" "Prepare sources for your assistant")}
       ;form
@@ -876,7 +877,7 @@
                 ;option(value (trip id)): {(model-option-label profile)}
           ==
         ==
-        ;+  (context-picker rows)
+        ;+  (context-picker (~(get ja panel-sources) [%capture capture-id]))
         ;+  packet-budget-fields
         ;p.muted: Preparing sources does not contact your assistant. To get card suggestions, continue in Codex, Claude Code, or another assistant connected to Seer.
         ;button(type "submit"): {?:(prepared "Update prepared sources" "Prepare sources")}
