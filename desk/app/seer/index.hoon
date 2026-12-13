@@ -1581,6 +1581,8 @@
                   function syncContextForm(form) {
                     var select = form.querySelector("[data-context-type]");
                     if (!select) { return; }
+                    var file = select.querySelector('option[value="file"]');
+                    if (file) { file.disabled = false; }
                     var kind = select.value || "note";
                     form.querySelectorAll(
                       "[data-context-kind]"
@@ -6233,11 +6235,6 @@
           [%disabled ""]
           [%accept accept-types]
       ==
-    =/  noscript-copy=tape
-      ;:  weld
-        "File upload needs JavaScript. "
-        "You can paste the text as a note instead."
-      ==
     =/  hidden-locator-attrs=mart
       :~  [%type "hidden"]
           [%name "locator"]
@@ -6280,7 +6277,7 @@
               ;+  ?.  clay-active
                     ;option(value "clay"): Ship file
                   ;option(value "clay", selected ""): Ship file
-              ;option(value "file"): Local file
+              ;option(value "file", disabled ""): Local file
               ;option(value "web"): Web page
             ==
           ==
@@ -6288,6 +6285,9 @@
             ;span: name · optional
             ;input(name "label", maxlength "240", placeholder "Research notes");
           ==
+        ==
+        ;noscript
+          ;p.muted: Local files need JavaScript. Paste text as a note.
         ==
         ;div.context-fields(data-context-kind "note")
           ;label
@@ -6323,9 +6323,6 @@
             ;+  [[%input file-attrs] ~]
             ;span(data-context-file-status "", aria-live "polite");
           ==
-          ;noscript
-            ;p.muted: {noscript-copy}
-          ==
           ;+  [[%input hidden-locator-attrs] ~]
           ;+  [[%textarea hidden-content-attrs] ~]
         ==
@@ -6337,7 +6334,7 @@
           ==
           ;p.muted: {web-copy}
         ==
-        ;button(type "submit", data-context-submit ""): Add note
+        ;button(type "submit", data-context-submit ""): Add source
       ==
     ?:  clay-active
       ;details.context-add
