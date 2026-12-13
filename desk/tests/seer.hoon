@@ -234,7 +234,7 @@
   =/  hit  ((soft ,[%pass wire=path %arvo %b %wait at=@da]) c)
   ?~  hit  ~
   `[wire.u.hit at.u.hit]
-::  +passes: the ship's own moves; the verb wrapper's facts are noise
+::  +passes: outgoing requests, without replies to watchers
 ::
 ++  passes
   |=  cards=(list card:agent:gall)
@@ -855,6 +855,29 @@
     (expect-fail (watch channel))
     (expect-fail (watch mismatch))
     (expect-fail (watch mixed))
+  ==
+::
+::  Debug watches must not bypass +on-watch or keep receiving events
+::  if they were already open before a reload.
+::
+++  test-no-debug-watches
+  ^-  tang
+  =/  stranger  ~(. seer-agent %*(. bol src ~nec, sap ~))
+  =/  guest  ~(. seer-agent (eyre-bowl guest-id 'blob'))
+  =/  subs=bitt:gall
+    (my ~[[~[/one] ~nec /verb/events] [~[/two] guest-id /verb/events-plus]])
+  =/  core  (agent-via ag %*(. bol sup subs))
+  =/  cards  -:(run core [%new-stack %s1 'Stack' ~])
+  =/  events
+    %+  murn  cards
+    |=  c=card:agent:gall
+    ^-  (unit path)
+    ?.  ?=([%give %fact [[%verb *] ~] *] c)  ~
+    `i.paths.p.c
+  ;:  weld
+    (expect-fail |.((on-watch:stranger /verb/events)))
+    (expect-fail |.((on-watch:guest /verb/events-plus)))
+    (expect-eq !>(~) !>(events))
   ==
 ::
 ::  /seer-primary carries every library delta and /seertile the due
