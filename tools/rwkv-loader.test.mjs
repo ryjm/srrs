@@ -37,7 +37,11 @@ function stubFetch(files) {
     requests.push({ url, init });
     if (init?.method === "POST") {
       posts.push({ url, body: init.body });
-      return { ok: true };
+      const fields = new URLSearchParams(init.body);
+      return Response.json({
+        status: "ok", action: "rwkv-predictions",
+        operation_id: fields.get("operation-id"), idempotency_epoch: fields.get("idempotency-epoch"),
+      });
     }
     const body = files[url];
     if (body === undefined) return { ok: false, status: 404 };
@@ -295,10 +299,8 @@ test("a digest that is not 64 hex digits is never fetched", async () => {
   }
 });
 
-// One page's scheduler against the stubbed ship, which answers each POST
-// with `status`; the first `failLoads` engine loads throw. Returns
-// request() and what the page did.
-async function scheduled({ status = 200, fields = {}, failLoads = 0 } = {}) {
+// Override the POST response or fail the first `failLoads` engine loads.
+async function scheduled({ response, fields = {}, failLoads = 0 } = {}) {
   const hash = await sha256Hex(await manifestBytes());
   const served = await files(hash);
   served["/~/scry/seer/rwkv.json"] = { ...config(hash), ...fields };
@@ -306,9 +308,11 @@ async function scheduled({ status = 200, fields = {}, failLoads = 0 } = {}) {
   const did = { loads: 0, posts: 0, refreshes: 0 };
   const request = scheduler({
     fetch: async (url, init) => {
-      if (init?.method !== "POST") return stub.fetch(url, init);
-      did.posts++;
-      return { ok: status === 200, status };
+      if (init?.method === "POST") {
+        did.posts++;
+        if (response) return response;
+      }
+      return stub.fetch(url, init);
     },
     engine: async (engine, weights) => {
       did.loads++;
@@ -348,11 +352,33 @@ test("a login redirect is not an accepted prediction batch", async () => {
 
 test("a run the ship refuses refreshes nothing", async () => {
   for (const status of [400, 409]) {
-    const page = await scheduled({ status });
+    const page = await scheduled({ response: new Response(null, { status }) });
     const [, warnings] = await quiet(() => page.request({ isConnected: true }));
     assert.deepEqual(page.did, { loads: 1, posts: 1, refreshes: 0 }, String(status));
     assert.match(warnings[0], new RegExp(`poke ${status}`));
   }
+});
+
+test("only a matching HTTP 200 prediction receipt refreshes the review", async () => {
+  const receipt = {
+    status: "ok", action: "rwkv-predictions", operation_id: "rwkv-3-1000", idempotency_epoch: "~2026.9.2",
+  };
+  for (const [reason, response] of [
+    ["HTML error page", new Response("<html>Invalid form</html>")],
+    ["accepted for processing", Response.json(receipt, { status: 202 })],
+    ["no content", new Response(null, { status: 204 })],
+    ["refused", Response.json({ ...receipt, status: "conflict" })],
+    ["different action", Response.json({ ...receipt, action: "answer" })],
+    ["different operation", Response.json({ ...receipt, operation_id: "rwkv-2-900" })],
+    ["different epoch", Response.json({ ...receipt, idempotency_epoch: "~2026.9.1" })],
+  ]) {
+    const page = await scheduled({ response });
+    await quiet(() => page.request({ isConnected: true }));
+    assert.deepEqual(page.did, { loads: 1, posts: 1, refreshes: 0 }, reason);
+  }
+  const page = await scheduled({ response: Response.json(receipt) });
+  await page.request({ isConnected: true });
+  assert.equal(page.did.refreshes, 1);
 });
 
 test("fresh predictions load nothing, post nothing and refresh nothing", async () => {
