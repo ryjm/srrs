@@ -21,6 +21,9 @@ const TOOL_CONTRACT = JSON.parse(await readFile(
 // Receipt lookup takes an operation ID but does not submit a command.
 const plannerTools = new Set(Object.keys(TOOL_CONTRACT).filter((name) =>
   name !== "seer/get-operation-result" && TOOL_CONTRACT[name].required?.includes("operation_id")));
+const operatorRoutes = new Set([
+  "/apps/seer/inbox", "/apps/seer/settings", "/apps/seer/activity", "/apps/seer/review",
+]);
 
 // Schema-2 worker and pairing tools. The ship executes its own work now; any of
 // these in a live catalogue means stale definitions survived the reimport.
@@ -75,15 +78,18 @@ export function validateToolCatalog(tools) {
   }
 }
 
+function matchesOperations(names, expected) {
+  return Array.isArray(names) && names.length === expected.size && isDeepStrictEqual(new Set(names), expected);
+}
+
 export function validateOrientation(context) {
-  const planner = context.operations?.planner;
   if (context.status !== "ok" || context.schema_version !== SEER_SCHEMA_VERSION
     || context.capabilities_revision !== SEER_SCHEMA_VERSION
     || context.authority !== "owner-trusted" || context.scoped_delegation !== false
     || context.mutation_receipts !== true
     || typeof context.execution !== "string" || !/^ship-native(?:;|$)/.test(context.execution)
-    || !Array.isArray(planner) || planner.length !== plannerTools.size
-    || !isDeepStrictEqual(new Set(planner), plannerTools)
+    || !matchesOperations(context.operations?.planner, plannerTools)
+    || !matchesOperations(context.operations?.operator, operatorRoutes)
     || typeof context.idempotency_epoch !== "string" || !context.idempotency_epoch.startsWith("~")) {
     throw new Error("live orientation does not describe schema-3 ship-native execution");
   }
