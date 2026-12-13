@@ -2486,16 +2486,19 @@
           observed=[stacks=@ud cards=@ud]
       ==
   =/  words  (prompt-tokens prompt)
-  =/  ranked=(list [score=@ud id=@tas =stack])
+  ::  Keep the scores used for each stack total. Ranking its cards
+  ::  then needs no second tokenization of their titles and fronts.
+  =/  ranked=(list [score=@ud id=@tas rows=(list [score=@ud name=@tas =item])])
     %+  sort
       %+  turn  ~(tap by stacks.state)
       |=  [id=@tas =stack]
       =/  base  (overlap-score words (stack-title stack))
       =/  cards
-        %+  roll  ~(tap by items.stack)
-        |=  [[name=@tas =item] acc=@ud]
-        (add acc (overlap-score words (rap 3 title.content.item ' ' front.content.item ~)))
-      [(add (mul 4 base) cards) id stack]
+        %^  spin  ~(tap by items.stack)  (mul 4 base)
+        |=  [row=[name=@tas =item] total=@ud]
+        =/  score  (overlap-score words (rap 3 title.content.item.row ' ' front.content.item.row ~))
+        [[score row] (add total score)]
+      [q.cards id p.cards]
     |=  [a=[score=@ud id=@tas *] b=[score=@ud id=@tas *]]
     ?:  =(score.a score.b)  (aor id.a id.b)
     (gth score.a score.b)
@@ -2514,17 +2517,14 @@
       |=  [reason=@tas count=@ud]
       (pairs:enjs:format ~[['reason' s+reason] ['ref' ~] ['count' (numb:enjs:format count)]])
     [(flop fences) (weld (flop rows.gaps) summary) stacks cards]
-  =/  [score=@ud id=@tas =stack]  i.ranked
+  =/  id  id.i.ranked
   ?:  (gte stacks 6)
     $(ranked t.ranked, gaps (omit-library-ref gaps %stack-limit id))
   =/  stack-key=entity-key  [%stack our.bol %root id]
   =.  fences  [[stack-key (~(get by versions.operating.state) stack-key) %.y %.n] fences]
   =.  stacks  +(stacks)
-  =/  card-rows=(list [score=@ud name=@tas =item])
-    %+  sort
-      %+  turn  ~(tap by items.stack)
-      |=  [name=@tas =item]
-      [(overlap-score words (rap 3 title.content.item ' ' front.content.item ~)) name item]
+  =/  card-rows
+    %+  sort  rows.i.ranked
     |=  [a=[score=@ud name=@tas *] b=[score=@ud name=@tas *]]
     ?:  =(score.a score.b)  (aor name.a name.b)
     (gth score.a score.b)
