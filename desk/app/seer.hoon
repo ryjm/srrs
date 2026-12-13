@@ -5195,6 +5195,20 @@
 ++  settle-overdue
   ^-  (quip card _state)
   =|  cards=(list card)
+  =/  keens  ~(tap by outstanding-keens.state)
+  |-
+  ?^  keens
+    ?:  (lth now.bol (add at.q.i.keens shared-fetch-window))
+      $(keens t.keens)
+    =/  id  p.i.keens
+    =/  source  (~(get by contexts.state) id)
+    ?~  source  $(keens t.keens)
+    ::  As on /shared-timeout, track the failed source and its work.
+    =/  before  observation-view
+    =^  moves  state  (shared-fetch-timeout id generation.u.source)
+    =/  tracked
+      (track-agent-state our.bol now.bol [%refresh-context-source id] before observation-view operating.state)
+    $(keens t.keens, operating.state tracked(changed ~, failure ~), cards (weld moves cards))
   =/  jobs  ~(tap by jobs.operating.state)
   |-
   ?^  jobs
