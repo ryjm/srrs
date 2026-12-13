@@ -3433,6 +3433,23 @@
     (expect-eq !>([%failed 'fetch-failed']) !>(empty))
   ==
 ::
+++  test-context-source-scry
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =/  id  (@tas '1note')
+  =.  core  (do core [%add-context-source id [%stack ~zod %s1 ~] %note 'Note' '' 'Evidence'])
+  =/  lookup
+    |=  key=@tas
+    ^-  (unit context-source)
+    =/  res  (on-peek:core /x/context-source/[key])
+    ?>  ?=([~ ~ %noun *] res)
+    (need ((soft ,(unit context-source)) q.q.u.u.res))
+  =/  found  (mole |.((need (lookup id))))
+  ;:  weld
+    (expect-eq !>(`[id %ready 'Note']) !>((bind found |=(s=context-source [id.s status.s label.s]))))
+    (expect-eq !>(`~) !>((mole |.((lookup (@tas '2missing'))))))
+  ==
+::
 ++  test-numbered-work-reads
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'Stack' ~])
