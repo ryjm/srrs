@@ -2445,6 +2445,24 @@
     (expect-eq !>([%conflict %stack-id-in-use 0 0]) !>((import-bulk core 'Bulk' lines)))
   ==
 ::
+::  A successful one-shot watch returns one direct noun, then a kick.
+::
+++  shared-payload
+  |=  cards=(list card:agent:gall)
+  =/  direct
+    %+  skim  cards
+    |=(c=card:agent:gall ?=([%give ?(%fact %kick) ~ *] c))
+  ?>  ?=([[%give %fact ~ %noun *] [%give %kick ~ ~] ~] direct)
+  q.q.cage.p.i.direct
+::
+++  watch-shared-notes
+  |=  peer=agent:gall
+  ^-  (unit @t)
+  =/  reply  (mole |.(-:(on-watch:peer /shared-context/file/base/notes/txt)))
+  ?~  reply  ~
+  =/  file  ;;([%1 @t @tas data=acquired-context] (shared-payload u.reply))
+  `content.data.file
+::
 ::  The file stays readable in Clay. Unsharing must remove it from the
 ::  public manifest and deny a ship that already knows the path.
 ::
@@ -2456,19 +2474,9 @@
       |=  core=agent:gall
       ^-  [(list path) (unit @t)]
       =/  peer  ~(. core %*(. bol src ~nec))
-      =/  payload
-        |=  cards=(list card:agent:gall)
-        =/  direct
-          %+  skim  cards
-          |=(c=card:agent:gall ?=([%give ?(%fact %kick) ~ *] c))
-        ?>  ?=([[%give %fact ~ %noun *] [%give %kick ~ ~] ~] direct)
-        q.q.cage.p.i.direct
-      =/  manifest  ;;([%0 (list manifest-entry)] (payload -:(on-watch:peer /shared-context)))
+      =/  manifest  ;;([%0 (list manifest-entry)] (shared-payload -:(on-watch:peer /shared-context)))
       :-  (turn +.manifest |=(entry=manifest-entry pax.entry))
-      =/  reply  (mole |.(-:(on-watch:peer /shared-context/file/base/notes/txt)))
-      ?~  reply  ~
-      =/  file  ;;([%1 @t @tas data=acquired-context] (payload u.reply))
-      `content.data.file
+      (watch-shared-notes peer)
     =/  shared  (do ag [%share-clay-context /base/notes/txt])
     =/  revoked  (do shared [%unshare-clay-context /base/notes/txt])
     [(inspect shared) (inspect revoked)]
@@ -2492,17 +2500,15 @@
 ++  test-shared-path-must-be-a-file
   ^-  tang
   =/  check
-    |=  [initial=? later=?]
-    ^-  [listed=? served=?]
+    |=  [initial=? later=? expected=[listed=? served=(unit @t)]]
+    ^-  tang
     =/  attempt
       |.
       =/  core  (do ag [%share-clay-context /base/notes/txt])
       =/  listed  (~(has by shared-context:(saved core)) /base/notes/txt)
-      =.  core  (at-time core in-one-hour)
-      =/  reply  (mole |.(-:(on-watch:core /shared-context/file/base/notes/txt)))
-      [listed ?=([~ [%give %fact *] *] reply)]
+      [listed (watch-shared-notes (at-time core in-one-hour))]
     =/  result
-      %+  mink  [attempt %9 2 %0 1]
+      %+  mock  [attempt %9 2 %0 1]
       |=  [ref=* pax=*]
       ^-  (unit (unit))
       ?+  pax  ~
@@ -2512,14 +2518,17 @@
           ``[~ ~]
         [%cw *]  ``[1 fixed-now]
         [%ct *]  ``~[/notes/txt/child/txt]
-        [%cx *]  ``~['Text']
+        [%cx *]
+          ?:  =(pax /cx/~zod/base/(scot %da in-one-hour)/notes/txt)  ``~['Updated']
+          ``~['Text']
       ==
+    ?:  ?=(%2 -.result)  [leaf+"shared watch failed" p.result]
     ?>  ?=(%0 -.result)
-    ;;([? ?] product.result)
+    (expect-eq !>(expected) !>(p.result))
   ;:  weld
-    (expect-eq !>([%.y %.y]) !>((check %.y %.y)))
-    (expect-eq !>([%.n %.n]) !>((check %.n %.n)))
-    (expect-eq !>([%.y %.n]) !>((check %.y %.n)))
+    (check %.y %.y [%.y `'Updated'])
+    (check %.n %.n [%.n ~])
+    (check %.y %.n [%.y ~])
   ==
 
 ++  test-import-requires-tab
