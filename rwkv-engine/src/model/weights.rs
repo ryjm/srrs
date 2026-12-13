@@ -27,7 +27,12 @@ impl WeightMap {
             b"ARWKVWEIGHTS1"
         })?;
         let count = cursor.u32()? as usize;
-        let mut tensors = HashMap::with_capacity(count);
+        // Even an empty name needs a u16 length and a rank byte.
+        cursor.check_count(count, 3)?;
+        let mut tensors = HashMap::new();
+        tensors
+            .try_reserve(count)
+            .map_err(|_| io::ErrorKind::OutOfMemory)?;
 
         for _ in 0..count {
             let name_len = cursor.u16()? as usize;
@@ -43,19 +48,17 @@ impl WeightMap {
                 })?;
                 shape.push(dim);
             }
-            let mut values = Vec::with_capacity(len);
-            match kind {
-                0 => {
-                    for _ in 0..len {
-                        values.push(finite_weight(cursor.f32()?)?);
-                    }
-                }
+            let values = match kind {
+                0 => cursor.floats(len)?,
                 1 if shape.len() == 2 && shape[0] > 0 && shape[1] > 0 => {
-                    let scales = (0..shape[0])
-                        .map(|_| cursor.f32())
-                        .collect::<io::Result<Vec<_>>>()?;
-                    for index in 0..len {
-                        let code = cursor.u8()? as i8;
+                    let scales = cursor.floats(shape[0])?;
+                    let codes = cursor.bytes(len)?;
+                    let mut values = Vec::new();
+                    values
+                        .try_reserve_exact(len)
+                        .map_err(|_| io::ErrorKind::OutOfMemory)?;
+                    for (index, &byte) in codes.iter().enumerate() {
+                        let code = byte as i8;
                         if code == i8::MIN
                             || !scales[index / shape[1]].is_finite()
                             || scales[index / shape[1]] <= 0.0
@@ -67,6 +70,7 @@ impl WeightMap {
                         }
                         values.push(finite_weight(code as f32 * scales[index / shape[1]])?);
                     }
+                    values
                 }
                 _ => {
                     return Err(io::Error::new(
@@ -74,7 +78,7 @@ impl WeightMap {
                         "invalid weight encoding",
                     ))
                 }
-            }
+            };
             tensors.insert(name, Tensor { shape, values });
         }
 
@@ -201,6 +205,25 @@ impl<'a> Cursor<'a> {
                 "trailing bytes in file",
             ))
         }
+    }
+
+    fn check_count(&self, count: usize, bytes_per_item: usize) -> io::Result<()> {
+        if count > (self.data.len() - self.offset) / bytes_per_item {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        Ok(())
+    }
+
+    fn floats(&mut self, len: usize) -> io::Result<Vec<f32>> {
+        self.check_count(len, 4)?;
+        let mut values = Vec::new();
+        values
+            .try_reserve_exact(len)
+            .map_err(|_| io::ErrorKind::OutOfMemory)?;
+        for _ in 0..len {
+            values.push(finite_weight(self.f32()?)?);
+        }
+        Ok(values)
     }
 
     fn bytes(&mut self, len: usize) -> io::Result<&'a [u8]> {
