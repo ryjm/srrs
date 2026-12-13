@@ -116,12 +116,22 @@
   ;:  weld
     (expect-eq !>([%code 'code-1' 'ver-1']) !>((parse-poll:oa 200 '{"authorization_code":"code-1","code_verifier":"ver-1"}')))
     (expect-eq !>([%code 'code-1' '']) !>((parse-poll:oa 200 '{"authorization_code":"code-1"}')))
+    (expect-eq !>([%failed %invalid-login-challenge]) !>((parse-poll:oa 200 '{"authorization_code":""}')))
     (expect-eq !>([%pending ~]) !>((parse-poll:oa 200 '{"status":"waiting"}')))
     (expect-eq !>([%pending ~]) !>((parse-poll:oa 202 '{"status":"pending"}')))
     (expect-eq !>([%pending ~]) !>((parse-poll:oa 403 '{"error":"authorization_pending","detail":"Device code pending"}')))
+  ==
+::
+++  test-parse-poll-errors
+  ^-  tang
+  ;:  weld
     (expect-eq !>([%failed %expired]) !>((parse-poll:oa 403 '{"error":"device code expired"}')))
     (expect-eq !>([%failed %denied]) !>((parse-poll:oa 400 '{"error":"access_denied"}')))
     (expect-eq !>([%failed %device-auth-disabled]) !>((parse-poll:oa 403 '{"error":"device auth is disabled for this account"}')))
+    (expect-eq !>([%failed %device-auth-disabled]) !>((parse-poll:oa 403 '{"error":"Device not enabled: expired or denied"}')))
+    (expect-eq !>([%failed %expired]) !>((parse-poll:oa 428 '{"error":"expired or denied"}')))
+    (expect-eq !>([%failed %denied]) !>((parse-poll:oa 404 '{"error":"device code denied"}')))
+    (expect-eq !>([%pending ~]) !>((parse-poll:oa 403 '{"error":"account disabled"}')))
     (expect-eq !>([%failed %unreachable]) !>((parse-poll:oa 503 'bad gateway')))
     (expect-eq !>([%failed %denied]) !>((parse-poll:oa 401 '{"error":"unauthorized"}')))
   ==

@@ -178,22 +178,21 @@
 ++  parse-poll
   |=  [status=@ud body=@t]
   ^-  poll-outcome
-  =/  jon  (decode:net body)
-  =/  code  ?~(jon ~ (get-string:net u.jon 'authorization_code'))
-  ?:  ?&(=(200 status) ?=(^ code))
-    [%code u.code ?~(jon '' (string-or:net u.jon 'code_verifier' ''))]
+  ?:  =(200 status)
+    =/  jon  (fall (decode:net body) ~)
+    =/  code  (get-string:net jon 'authorization_code')
+    ?~  code  [%pending ~]
+    ?:  =('' u.code)  [%failed %invalid-login-challenge]
+    [%code u.code (string-or:net jon 'code_verifier' '')]
   ?:  ?|(=(202 status) =(403 status) =(404 status) =(400 status) =(428 status))
-    =/  text  (lower:net body)
-    ?:  !=(~ (find "device" (trip text)))
-      ?:  ?|(!=(~ (find "disabled" (trip text))) !=(~ (find "not enabled" (trip text))))
-        [%failed %device-auth-disabled]
-      ?:  !=(~ (find "expired" (trip text)))  [%failed %expired]
-      ?:  !=(~ (find "denied" (trip text)))  [%failed %denied]
-      [%pending ~]
-    ?:  !=(~ (find "expired" (trip text)))  [%failed %expired]
-    ?:  !=(~ (find "denied" (trip text)))  [%failed %denied]
+    =/  text  (cass (trip body))
+    ?:  ?&  !=(~ (find "device" text))
+            ?|(!=(~ (find "disabled" text)) !=(~ (find "not enabled" text)))
+        ==
+      [%failed %device-auth-disabled]
+    ?:  !=(~ (find "expired" text))  [%failed %expired]
+    ?:  !=(~ (find "denied" text))  [%failed %denied]
     [%pending ~]
-  ?:  =(200 status)  [%pending ~]
   ?:  (gte status 500)  [%failed %unreachable]
   [%failed %denied]
 ::
