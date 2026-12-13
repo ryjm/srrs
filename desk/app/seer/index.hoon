@@ -1864,17 +1864,10 @@
                       done -= 1;
                     }
                   });
+                  // A refused conditional answer is a 409 that still
+                  // renders the review page: show it, and uncount it.
                   document.addEventListener("htmx:beforeSwap", function (e) {
                     var d = e.detail;
-                    // A poll would remove the modal and its focused control.
-                    // The next poll after close can replace the page.
-                    if (d.requestConfig.elt.matches('[hx-trigger^="every "]')
-                      && d.target.querySelector("[data-key-help][open]")) {
-                      e.preventDefault();
-                      return;
-                    }
-                    // A refused conditional answer is a 409 that still
-                    // renders the review page: show it, and uncount it.
                     if (d && d.xhr && d.xhr.status === 409 && d.pathInfo
                       && d.pathInfo.requestPath
                         === "/apps/seer/actions/conditional-answer") {
@@ -2099,6 +2092,17 @@
                   notice.textContent =
                     "Action not confirmed. Check Activity before trying again.";
                   notice.scrollIntoView({ block: "center" });
+                });
+                '''
+        ;script:'''
+                document.addEventListener("htmx:beforeSwap", function (e) {
+                  var d = e.detail;
+                  // A poll would remove the modal and its focused control.
+                  // The next poll after close can replace the page.
+                  if (d.requestConfig.elt.matches('[hx-trigger^="every "]')
+                    && d.target.querySelector("[data-key-help][open]")) {
+                    e.preventDefault();
+                  }
                 });
                 '''
         ;style:'''
