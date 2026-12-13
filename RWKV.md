@@ -76,6 +76,8 @@ The review with nothing left to review (`data-remaining="0"`) polls the ship eve
 
 URLs resolve relative to the manifest URL, except for a manifest in the [ship's store](#ship-hosting), at `/apps/seer/rwkv/<artifact_hash>` on the page's origin: its engine and weights are fetched from `/apps/seer/rwkv/<sha256>`, the `sha256` the manifest lists, and `url` is not used.
 
+When loading an artifact outside that store, the browser revalidates cached responses before checking their hashes. A new manifest, engine or weights file can reuse the previous URL. Store entries keep their immutable caching, and an already loaded engine still skips the fetches described above.
+
 ### Engine ABI
 
 `engine.wasm` is instantiated with an empty import object and exports:
