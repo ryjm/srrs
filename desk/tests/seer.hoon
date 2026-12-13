@@ -4216,6 +4216,17 @@
     (expect-eq !>(`expected) !>((de:json:html q:(need data))))
   ==
 ::
+++  test-context-source-form-without-js
+  ^-  tang
+  =/  stack  (create-stack:effects [~zod 'Notes' %s1 %none fixed-now fixed-now] ~)
+  =/  html
+    %-  en-xml:html
+    %:  render:index
+      ~zod  (malt ~[[%s1 stack]])  ~  ~  ~  ~  *evidence-state  ~  ~  ~  ~  ~
+      [%stack ~zod %s1]  ~  ~  ~  ~  ~  ~  ~  *agent-state  *learning-state  ~  %.n
+    ==
+  (expect-eq !>(%.y) !>(?=(^ (find "<option value=\"file\" disabled" html))))
+::
 ++  test-failed-source-recovery
   ^-  tang
   =/  stacks  (~(put by *(map @tas stack)) %s1 (create-stack:effects [~zod 'Notes' %s1 %none fixed-now fixed-now] ~))
