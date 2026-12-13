@@ -492,6 +492,8 @@
         [~[(prediction-wait:sc at)] state]
       (expire-predictions:sc (scot %da at))
     =^  overdue  state  settle-overdue:sc
+    ::  As on a normal wake, the event ends after tracking its changes.
+    =.  operating.state  operating.state(changed ~, failure ~)
     =^  cards  state  flush:sc
     [:(weld -:on-init expiry overdue cards) this]
   ++  on-leave  on-leave:def

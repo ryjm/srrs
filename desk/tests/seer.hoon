@@ -497,10 +497,7 @@
     (expect-eq !>(receipt-count.operating.cur) !>(receipt-count.kept))
     (expect-eq !>(versions.operating.cur) !>(versions.kept))
     (expect-eq !>(jobs.operating.cur) !>(jobs.kept))
-    ::  changed and failure describe one event only
-    %+  expect-eq
-      !>(cur(rwkv-blobs ~, operating operating.cur(changed ~, failure ~)))
-    !>(saved(operating kept(changed ~, failure ~)))
+    (expect-eq !>(cur(rwkv-blobs ~)) !>(saved))
   ==
 ::
 ::  rwkv artifact store over eyre
@@ -2933,7 +2930,33 @@
     (expect-eq !>(~) !>((requests cards)))
   ==
 ::
-::  Output past the byte cap is cancelled and named, never truncated.
+::  The first saves ended in the operating record. Freeze the tuples,
+::  including empty stacks, whose head also looks like the %0 tag.
+::
+++  test-reload-clears-legacy-event-state
+  ^-  tang
+  =/  control=*  [21 23 ~ ~ ~2025.1.1 ~ 0 22 ~ ~ ~ ~ [~ %blocked %work-not-found]]
+  =/  old
+    |=  tail=*
+    :*  ~  ~  ~  ~  ~  ~  ~  ~  ~  ~  ~  ~
+        11  ~  0
+        [~ ~ ~ ~ ~ 0 0 0]
+        [~ ~ ~ ~ ~ ~ ~ 0 0 0 0 0]
+        ~  13  ~  ~  ~  ~  tail
+    ==
+  =/  v0  (old control)
+  =/  v1  (old [~ 0 ~ control])
+  =/  check
+    |=  snapshot=*
+    =/  core  +:(on-load:ag !>(snapshot))
+    =/  st  (saved core)
+    ;:  weld
+      (expect-eq !>([21 23 ~2025.1.1 22]) !>([revision next-incarnation epoch catalog-revision]:operating.st))
+      (expect-eq !>([11 13]) !>([catalog-serial shared-manifest-rev]:st))
+      (expect-eq !>(~) !>(failure.operating.st))
+      (expect-eq !>(rwkv-default) !>(rwkv.st))
+    ==
+  :(weld (check v0) (check [%0 v0]) (check v1) (check [%1 v1]))
 ::
 ::  A reload settles attempts whose deadline passed while the agent could
 ::  not receive wakes; an attempt still inside its window is untouched and
@@ -2950,6 +2973,8 @@
   =^  cards  later  (on-load:later on-save:core)
   =/  question  (~(got by questions:(peek-ai later)) %q1)
   =/  job  (need (peek-work later %question %root %q1))
+  =/  settled  (saved later)
+  =/  again  +:(on-load:later on-save:later)
   =^  late  later  (arvo later (deadline-wire %question %q1 1) wake)
   ;:  weld
     (expect-eq !>(%working) !>(status.untouched))
@@ -2957,6 +2982,8 @@
     (expect-eq !>(%failed) !>(status.question))
     (expect-eq !>('timeout') !>(response.question))
     (expect-eq !>(%unknown) !>(effect.job))
+    (expect-eq !>(~) !>(changed.operating.settled))
+    (expect-eq !>(settled) !>((saved again)))
     (expect-eq !>(%.y) !>((cancel-on cards (request-wire %question %q1 1))))
     (expect-eq !>(~) !>((cancels late)))
   ==
