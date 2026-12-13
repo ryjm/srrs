@@ -106,9 +106,17 @@ impl CardHistory {
             current_elapsed_days: self
                 .graduated
                 .then(|| (day(now_ms) - day(self.last_answered_at)).max(0)),
-            current_elapsed_seconds: Some(((now_ms - self.last_answered_at) / 1_000).max(0)),
+            current_elapsed_seconds: Some(elapsed_seconds(self.last_answered_at, now_ms)),
         }
     }
+}
+
+fn elapsed_seconds(start_ms: i64, end_ms: i64) -> i64 {
+    if end_ms <= start_ms {
+        return 0;
+    }
+    // The full timestamp span fits in i64 seconds, but not i64 milliseconds.
+    (end_ms.abs_diff(start_ms) / 1_000) as i64
 }
 
 fn day(ms: i64) -> i64 {
@@ -195,7 +203,7 @@ fn walk(input: &Input, show_times: bool) -> Result<Plan<'_>, String> {
         let (elapsed_days, elapsed_seconds) = match previous {
             Some(previous) => (
                 (day(event.answered_at) - day(previous)).max(0),
-                ((event.answered_at - previous) / 1_000).max(0),
+                elapsed_seconds(previous, event.answered_at),
             ),
             None => (-1, -1),
         };
@@ -207,7 +215,10 @@ fn walk(input: &Input, show_times: bool) -> Result<Plan<'_>, String> {
             is_query: false,
             ease: Some(event.grade as u8 + 1),
             duration_millis: Some(
-                (event.answered_at - event.shown_at).clamp(0, MAX_DURATION_MILLIS),
+                event
+                    .answered_at
+                    .saturating_sub(event.shown_at)
+                    .clamp(0, MAX_DURATION_MILLIS),
             ),
             card_type: Some(dataset_state(event.kind, card.reviewed)),
             day_offset: Some(day(event.answered_at)),
@@ -292,16 +303,19 @@ impl Replay {
         } = plan(&input)?;
         self.replay(answers);
         let rs = self.engine.retrievability(&queries);
-        let rows: Vec<Prediction> = cards
-            .iter()
-            .zip(rs)
-            .map(|(event, r)| Prediction {
+        let mut rows = Vec::with_capacity(cards.len());
+        for (event, r) in cards.into_iter().zip(rs) {
+            // serde_json would encode a nonfinite score as null.
+            if !(0.0..=1.0).contains(&r) {
+                return Err("invalid recall probability".to_owned());
+            }
+            rows.push(Prediction {
                 owner: &event.owner,
                 stack: &event.stack,
                 item: &event.item,
                 r,
-            })
-            .collect();
+            });
+        }
         serde_json::to_vec(&rows).map_err(|err| err.to_string())
     }
 }

@@ -68,7 +68,7 @@ impl WeightMap {
                                 "invalid int8 weight",
                             ));
                         }
-                        values.push(code as f32 * scales[index / shape[1]]);
+                        values.push(finite_weight(code as f32 * scales[index / shape[1]])?);
                     }
                     values
                 }
@@ -86,11 +86,8 @@ impl WeightMap {
         Ok(Self { tensors })
     }
 
-    pub(super) fn values(&self, name: &str) -> io::Result<Vec<f32>> {
-        self.tensors
-            .get(name)
-            .map(|tensor| tensor.values.clone())
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, missing_weight(name)))
+    pub(super) fn values(&self, name: &str, shape: &[usize]) -> io::Result<Vec<f32>> {
+        Ok(self.tensor(name, shape)?.values.clone())
     }
 
     pub(super) fn linear(
@@ -104,7 +101,7 @@ impl WeightMap {
         let bias_name = format!("{name}.bias");
         let weight = &self.tensor(&weight_name, &[output, input])?.values;
         let bias = if bias {
-            Some(self.tensor(&bias_name, &[output])?.values.clone())
+            Some(self.values(&bias_name, &[output])?)
         } else {
             None
         };
@@ -127,11 +124,8 @@ impl WeightMap {
             groups: 1,
             dim,
             eps,
-            weight: self
-                .tensor(&format!("{name}.weight"), &[dim])?
-                .values
-                .clone(),
-            bias: self.tensor(&format!("{name}.bias"), &[dim])?.values.clone(),
+            weight: self.values(&format!("{name}.weight"), &[dim])?,
+            bias: self.values(&format!("{name}.bias"), &[dim])?,
         })
     }
 
@@ -146,11 +140,8 @@ impl WeightMap {
             groups,
             dim,
             eps,
-            weight: self
-                .tensor(&format!("{name}.weight"), &[dim])?
-                .values
-                .clone(),
-            bias: self.tensor(&format!("{name}.bias"), &[dim])?.values.clone(),
+            weight: self.values(&format!("{name}.weight"), &[dim])?,
+            bias: self.values(&format!("{name}.bias"), &[dim])?,
         })
     }
 
@@ -169,6 +160,14 @@ impl WeightMap {
             ));
         }
         Ok(tensor)
+    }
+}
+
+fn finite_weight(value: f32) -> io::Result<f32> {
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err(io::Error::new(io::ErrorKind::InvalidData, "nonfinite weight"))
     }
 }
 
@@ -222,7 +221,7 @@ impl<'a> Cursor<'a> {
             .try_reserve_exact(len)
             .map_err(|_| io::ErrorKind::OutOfMemory)?;
         for _ in 0..len {
-            values.push(self.f32()?);
+            values.push(finite_weight(self.f32()?)?);
         }
         Ok(values)
     }

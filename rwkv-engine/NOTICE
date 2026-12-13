@@ -24,6 +24,21 @@ the %seer revlog mapping (src/seer.rs) and the WebAssembly ABI
 Modified 2026-12-12: clear unused SM98 features in the caller's buffer
 instead of copying each answer and query.
 
+Modified 2026-12-12: reject nonfinite raw and dequantized model weights
+while loading the checkpoint.
+
+Modified 2026-12-12: check the dimensions of the time and channel mixer
+tensors when loading SM98 weights.
+
+Modified 2026-12-12: keep the first layer's value in a fixed buffer per
+module during answer replay instead of copying a vector at every layer.
+
+Modified 2026-12-12: reject predictions outside the finite probability
+range before encoding the result as JSON.
+
+Modified 2026-12-12: compute elapsed seconds and capped answer durations
+without overflowing the difference of two millisecond timestamps.
+
 Modified 2026-12-12: check declared weight sizes against the input before
 reserving storage for the tensor table and decoded values.
 
