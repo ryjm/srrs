@@ -42,6 +42,15 @@ without overflowing the difference of two millisecond timestamps.
 Modified 2026-12-12: check declared weight sizes against the input before
 reserving storage for the tensor table and decoded values.
 
+Modified 2026-12-12: specialize matrix-vector products for the four
+SM98 output widths, preserving the accumulation order for every score.
+
+Modified 2026-12-12: decode quantized weights one row at a time and
+validate the shared scale once per row instead of once per code.
+
+Modified 2026-12-12: share the time mixer's temporary buffers and
+projection code between answer replay and read-only queries.
+
 Corresponding Source. tools/build-rwkv-artifact builds engine.wasm and
 writes, beside it, this NOTICE, LICENSE, THIRD-PARTY-LICENSES (the licenses
 of the crates compiled into engine.wasm, from Cargo.lock) and

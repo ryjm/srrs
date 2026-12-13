@@ -470,6 +470,12 @@
         ^-  (unit seer-state-2)
         =/  v2  ((soft ,[%2 seer-state-2]) q.old)
         ?^  v2  `+.u.v2
+        ::  A configured pin is not proof of which artifact made
+        ::  the old batch. Keep the library and let the browser rescore.
+        =/  early  ((soft ,[%2 seer-state-2-unpinned]) q.old)
+        ?^  early
+          =/  prev  +.u.early
+          `prev(predictions ~)
         =/  v1  ((soft ,[%1 seer-state-1]) q.old)
         ?^  v1  `(migrate-1-to-2 +.u.v1)
         =/  bare  ((soft seer-state-1) q.old)
@@ -484,6 +490,13 @@
       ~|  'seer-state: unrecognized saved state; nuke %seer only as last resort'
       !!
     =.  state  u.new
+    ::  Older saves can still have a first show for a tombstoned card.
+    =.  pending-show.state
+      %-  ~(rep by pending-show.state)
+      |=  [[key=card-key *] keep=_pending-show.state]
+      =/  version  (~(get by versions.operating.state) [%card owner.key stack.key item.key])
+      ?.  ?&(?=(^ version) !present.u.version)  keep
+      (~(del by keep) key)
     =^  expiry  state
       =/  pred  predictions.state
       ?~  pred  [~ state]
@@ -492,6 +505,8 @@
         [~[(prediction-wait:sc at)] state]
       (expire-predictions:sc (scot %da at))
     =^  overdue  state  settle-overdue:sc
+    ::  As on a normal wake, the event ends after tracking its changes.
+    =.  operating.state  operating.state(changed ~, failure ~)
     =^  cards  state  flush:sc
     [:(weld -:on-init expiry overdue cards) this]
   ++  on-leave  on-leave:def
@@ -502,7 +517,7 @@
         [%x %idempotency-epoch ~]
       ``noun+!>(epoch.operating.state)
         [%x %assistant-model @ ~]
-      ``noun+!>((~(get by models.state) (slav %tas i.t.t.path)))
+      ``noun+!>((~(get by models.state) (@tas i.t.t.path)))
         [%x %accounts ~]
       ``noun+!>(account-views:sc)
         [%x %operation-result @ ~]
@@ -5195,6 +5210,20 @@
 ++  settle-overdue
   ^-  (quip card _state)
   =|  cards=(list card)
+  =/  keens  ~(tap by outstanding-keens.state)
+  |-
+  ?^  keens
+    ?:  (lth now.bol (add at.q.i.keens shared-fetch-window))
+      $(keens t.keens)
+    =/  id  p.i.keens
+    =/  source  (~(get by contexts.state) id)
+    ?~  source  $(keens t.keens)
+    ::  As on /shared-timeout, track the failed source and its work.
+    =/  before  observation-view
+    =^  moves  state  (shared-fetch-timeout id generation.u.source)
+    =/  tracked
+      (track-agent-state our.bol now.bol [%refresh-context-source id] before observation-view operating.state)
+    $(keens t.keens, operating.state tracked(changed ~, failure ~), cards (weld moves cards))
   =/  jobs  ~(tap by jobs.operating.state)
   |-
   ?^  jobs
@@ -5208,10 +5237,19 @@
   |-
   ?^  logins
     =/  req=login-request  q.i.logins
-    ?.  ?&(?=(?(%working %challenge) status.req) ?=(^ deadline.req) (gte now.bol u.deadline.req))
+    ?:  ?&(?=(?(%working %challenge) status.req) ?=(^ deadline.req) (gte now.bol u.deadline.req))
+      =^  moves  state  (take-deadline %login id.req attempt.req)
+      $(logins t.logins, cards (weld cards moves))
+    ::  Older device polls started the exchange without stamping the
+    ::  transition out of challenge. Repair the index, not the request.
+    ?.  ?&(=(%codex provider.req) =(%working status.req) =(`%exchange inflight.req))
       $(logins t.logins)
-    =^  moves  state  (take-deadline %login id.req attempt.req)
-    $(logins t.logins, cards (weld cards moves))
+    =/  key=entity-key  [%login our.bol %root id.req]
+    =/  row  (~(get by read-summaries.operating.state) key)
+    ?.  ?&(?=(^ row) =(`%challenge status.u.row))  $(logins t.logins)
+    =/  tracker  (agent-tracker our.bol now.bol observation-view observation-view operating.state)
+    =/  fixed  (stamp:tracker key %.y %.n %.y)
+    $(logins t.logins, operating.state fixed(changed ~))
   =/  accounts  ~(tap by accounts.state)
   |-
   ?^  accounts
@@ -5226,6 +5264,12 @@
     ?.  (gte now.bol deadline.q.i.catalogs)  $(catalogs t.catalogs)
     =^  moves  state  (take-catalog-deadline p.i.catalogs serial.q.i.catalogs)
     $(catalogs t.catalogs, cards (weld cards moves))
+  =/  browses  ~(tap by remote-manifests.state)
+  |-
+  ?^  browses
+    ?:  !=(0 rev.q.i.browses)  $(browses t.browses)
+    =^  moves  state  (remote-manifest-timeout p.i.browses)
+    $(browses t.browses, cards (weld cards moves))
   [cards state]
 ::
 ::  Recreating a deleted question or change can reuse its attempt

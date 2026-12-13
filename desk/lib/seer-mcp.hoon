@@ -614,7 +614,7 @@
     %'context_id'  [%string 'Stable lowercase slug, 1..128 bytes.']
     %'created_by'  [%string 'Explicit bounded UTF-8 text; empty only when semantically unused.']
     %'error'  [%string 'Safe error text, at most 4096 bytes. Never include credentials, proof material or raw provider diagnostics.']
-    %'excerpt_bytes'  [%string 'Ungrouped decimal maximum bytes per selected excerpt, at most 131072.']
+    %'excerpt_bytes'  [%string 'Ungrouped decimal bytes per selected excerpt, 1..131072; default 32768.']
     %'front'  [%string 'Explicit bounded UTF-8 text; empty only when semantically unused.']
     %'goal'  [%string 'Explicit bounded UTF-8 text; empty only when semantically unused.']
     %'idempotency_epoch'  [%string 'Canonical @da idempotency epoch from source orientation.']
@@ -624,7 +624,7 @@
     %'limit'  [%string 'Ungrouped decimal row limit, at most 32 for learning; default 20.']
     %'locator'  [%string 'Acquisition locator, at most 2048 bytes.']
     %'login_id'  [%string 'Stable lowercase slug, 1..128 bytes.']
-    %'max_bytes'  [%string 'Ungrouped decimal byte budget. Packet input at most 131072; bounded reads 1024..262144.']
+    %'max_bytes'  [%string 'Ungrouped decimal byte budget. Packet input 1024..131072, default 131072; bounded reads 1024..262144, default 32768.']
     %'mode'  [%string 'ask or edit; no implicit mode changes.']
     %'model_id'  [%string 'Stable lowercase slug, 1..128 bytes.']
     %'objective'  [%string 'Explicit bounded UTF-8 text; empty only when semantically unused.']
@@ -640,7 +640,7 @@
     %'question_id'  [%string 'Stable lowercase slug, 1..128 bytes.']
     %'rationale'  [%string 'Explicit bounded UTF-8 text; empty only when semantically unused.']
     %'scope_id'  [%string 'Stable lowercase slug, 1..128 bytes.']
-    %'scope_type'  [%string 'stack, capture, or change. Only stack accepts owner and card_id.']
+    %'scope_type'  [%string 'stack, capture, or change.']
     %'selections'  [%string 'JSON array, at most 64: {source_id,start,end:null|number,include:boolean,mandatory:boolean}; offsets are UTF-8 bytes.']
     %'snapshot_ref'  [%string 'Exact immutable canonical @ux snapshot reference.']
     %'source'  [%string 'Explicit bounded UTF-8 text; empty only when semantically unused.']
@@ -701,11 +701,7 @@
           (text-arg args 'created_by' 128)
       ==
     %prepare-capture
-      :*  %prepare-capture  (slug-arg args 'capture_id')  (need profile)
-          (selections-arg args)
-          (decimal-arg args 'max_bytes' 131.072 131.072)
-          (decimal-arg args 'excerpt_bytes' 32.768 131.072)
-      ==
+      [%prepare-capture (slug-arg args 'capture_id') (need profile) (packet-args args)]
     %stage-card
       :*  %stage-card
           (slug-arg args 'capture_id')  (slug-arg args 'proposal_id')
@@ -737,9 +733,7 @@
           (slug-arg args 'stack_id')  (slug-arg args 'card_id')
           %ask
           (need profile)  (text-arg args 'prompt' 16.384)
-          (selections-arg args)
-          (decimal-arg args 'max_bytes' 131.072 131.072)
-          (decimal-arg args 'excerpt_bytes' 32.768 131.072)
+          (packet-args args)
       ==
     %request-change
       :*  %request-change  (slug-arg args 'change_id')
@@ -969,11 +963,9 @@
   ^-  @ud
   =/  raw  (~(get by args) key)
   ?~  raw  default
-  =/  value=@ud
-    ?:  ?=(%number -.u.raw)  p.u.raw
-    ?>  ?=(%string -.u.raw)
-    ?>  (lte (met 3 p.u.raw) 10)
-    (need (rush p.u.raw dim:ag))
+  ?>  ?=([%string @] u.raw)
+  ?>  (lte (met 3 p.u.raw) 10)
+  =/  value  (need (rush p.u.raw dim:ag))
   ?>  (lte value maximum)
   value
 ::
@@ -1061,17 +1053,22 @@
   =/  end  (input-field value 'end')
   =/  upper=(unit @ud)  ?~(end ~ `(input-number value 'end'))
   =/  lower  (input-number value 'start')
-  ?>  ?~(upper %.y (gte u.upper lower))
+  ?>  (lte lower 131.072)
+  ?>  ?~(upper %.y ?&((gte u.upper lower) (lte u.upper 131.072)))
   :*  (input-slug value 'source_id' %.n)
       lower  upper
       (input-boolean value 'include')
       (input-boolean value 'mandatory')
   ==
 ::
-++  selections-arg
+++  packet-args
   |=  args=(map name:parameter:tool:mcp argument:tool:mcp)
-  ^-  (list evidence-selection)
-  (turn (array-arg args 'selections' 64) input-selection)
+  ^-  [(list evidence-selection) @ud @ud]
+  =/  max-bytes  (decimal-arg args 'max_bytes' 131.072 131.072)
+  ?>  (gte max-bytes 1.024)
+  =/  excerpt-bytes  (decimal-arg args 'excerpt_bytes' 32.768 131.072)
+  ?>  (gth excerpt-bytes 0)
+  [(turn (array-arg args 'selections' 64) input-selection) max-bytes excerpt-bytes]
 ::
 ++  input-citation
   |=  value=json

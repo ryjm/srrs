@@ -19,10 +19,13 @@ const plannerTools = [
   "seer/propose-change", "seer/attach-context-source", "seer/refresh-context-source",
   "seer/archive-context-source", "seer/rename-context-source",
 ];
+const operatorRoutes = [
+  "/apps/seer/review", "/apps/seer/activity", "/apps/seer/settings", "/apps/seer/inbox",
+];
 const capabilities = {
   capabilities_revision: 3, authority: "owner-trusted", scoped_delegation: false, mutation_receipts: true,
   execution: "ship-native; outbound requests are the ship's own events, no paired worker",
-  operations: { planner: plannerTools, operator: ["/apps/seer/inbox", "/apps/seer/settings"] },
+  operations: { planner: plannerTools, operator: operatorRoutes },
 };
 
 function catalog() {
@@ -43,7 +46,9 @@ function bounded(query, extra = {}) {
     omissions: [{ ref: null, reason: "limit-exceeded" }] };
 }
 
-async function localShip(t, { tools = catalog(), orientation = {}, resume = {}, alterReceipt = (value) => value } = {}) {
+async function localShip(t, {
+  tools = catalog(), orientation = {}, resume = {}, alterReceipt = (value) => value, encode = JSON.stringify,
+} = {}) {
   const calls = [];
   const server = createServer(async (request, response) => {
     try {
@@ -71,8 +76,9 @@ async function localShip(t, { tools = catalog(), orientation = {}, resume = {}, 
         } else throw new Error("canary attempted a non-read tool");
         result = { structuredContent: result };
       } else throw new Error("unexpected MCP method");
-      response.writeHead(200, { "Content-Type": "application/json" });
-      response.end(JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result }));
+      const payload = encode({ jsonrpc: "2.0", id: rpc.id, result });
+      response.writeHead(200, { "Content-Type": payload.startsWith("data:") ? "text/event-stream" : "application/json" });
+      response.end(payload);
     } catch {
       response.writeHead(500); response.end();
     }
@@ -104,6 +110,31 @@ test("release canary accepts live schema-3 orientation, bounded resume, and an i
   assert.equal(result.planner_tools, plannerTools.length);
   assert.equal(result.resume_status, "unchanged");
   assert.equal(result.receipt_status, "outcome-unknown");
+  assert.deepEqual(ship.calls, alignedCalls);
+});
+
+test("the canary requires one matching JSON-RPC 2.0 reply", async (t) => {
+  for (const encode of [
+    (reply) => JSON.stringify({ ...reply, id: reply.id + 1 }),
+    (reply) => JSON.stringify({ ...reply, id: undefined }),
+    (reply) => JSON.stringify({ ...reply, jsonrpc: "1.0" }),
+    (reply) => `data: ${JSON.stringify(reply)}\n\ndata: ${JSON.stringify(reply)}\n\n`,
+  ]) {
+    const ship = await localShip(t, { encode });
+    await assert.rejects(checkAlignment(ship.config, cookie), /JSON-RPC/);
+    assert.deepEqual(ship.calls, ["tools/list"]);
+  }
+});
+
+test("a multiline JSON-RPC event survives a trailing notification", async (t) => {
+  const ship = await localShip(t, {
+    encode(reply) {
+      const lines = JSON.stringify(reply, null, 2).replaceAll("\n", "\r\ndata: ");
+      const notice = { jsonrpc: "2.0", method: "notifications/message" };
+      return `data: ${lines}\r\n\r\ndata: ${JSON.stringify(notice)}\r\n\r\n`;
+    },
+  });
+  assert.equal((await checkAlignment(ship.config, cookie)).resume_status, "unchanged");
   assert.deepEqual(ship.calls, alignedCalls);
 });
 
@@ -263,17 +294,27 @@ test("read definitions must advertise a numeric schema envelope, not only curren
   assert.deepEqual(ship.calls, ["tools/list"]);
 });
 
+test("operator routes must match the browser controls even with a valid planner list", async (t) => {
+  for (const operator of [
+    undefined, [], operatorRoutes.slice(1), [...operatorRoutes, operatorRoutes[0]],
+    [...operatorRoutes.slice(1), "seer/ask-card"],
+  ]) {
+    const ship = await localShip(t, { orientation: { operations: { planner: plannerTools, operator } } });
+    await assert.rejects(checkAlignment(ship.config, cookie), /live orientation/);
+    assert.deepEqual(ship.calls, ["tools/list", "seer/agent-context"]);
+  }
+});
+
 test("a current catalog cannot certify schema-incompatible live orientation", async (t) => {
   for (const [field, value] of [
     ["schema_version", 2], ["capabilities_revision", 2],
     ["authority", "scoped"], ["scoped_delegation", true], ["mutation_receipts", false],
     ["execution", undefined], ["execution", ""], ["execution", "paired worker"],
-    ["operations", undefined], ["operations", { planner: [] }], ["operations", { operator: ["/apps/seer/inbox"] }],
-    ["operations", { planner: ["seer/claim-change"] }],
-    ["operations", { planner: ["seer/list-stacks"] }],
-    ["operations", { planner: plannerTools.slice(1) }],
-    ["operations", { planner: [...plannerTools, plannerTools[0]] }],
-    ["operations", { planner: [...plannerTools.slice(1), "seer/get-operation-result"] }],
+    ["operations", undefined], ["operations", { operator: operatorRoutes }],
+    ...[
+      [], ["seer/claim-change"], ["seer/list-stacks"], plannerTools.slice(1),
+      [...plannerTools, plannerTools[0]], [...plannerTools.slice(1), "seer/get-operation-result"],
+    ].map((planner) => ["operations", { planner, operator: operatorRoutes }]),
   ]) {
     await t.test(`${field}=${JSON.stringify(value)}`, async (t) => {
       const ship = await localShip(t, { orientation: { [field]: value } });

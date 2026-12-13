@@ -31,10 +31,11 @@
   // inStore: url is the ship's store entry for hex on this page's origin.
   // Only that request carries the session cookie, which the store needs,
   // and it may not redirect; every other host or path gets no cookies.
+  // Outside the store, a new pin can reuse a still-cached URL.
   async function fetchVerified(fetchFn, url, hex, inStore) {
     var res = await fetchFn(url, inStore
       ? { credentials: "same-origin", redirect: "error" }
-      : { credentials: "omit" });
+      : { credentials: "omit", cache: "no-cache" });
     if (!res.ok) throw new Error("rwkv: fetch " + url + " " + res.status);
     var bytes = new Uint8Array(await res.arrayBuffer());
     var got = await sha256Hex(bytes);
@@ -139,6 +140,7 @@
       }
       worker.onmessage = function (e) { settle(e.data); };
       worker.onerror = function (e) { end("rwkv: engine worker: " + (e && e.message)); };
+      worker.onmessageerror = function () { end("rwkv: cannot decode worker reply"); };
       var engine = {
         predict: function (input) {
           return ask({ input: input }).then(function (data) { return data.rows; });
@@ -156,6 +158,9 @@
   // first message loads the engine, and each later one is a predict.
   function serveEngine(scope) {
     var engine = null;
+    scope.onmessageerror = function () {
+      scope.postMessage({ error: "rwkv: cannot decode worker request" });
+    };
     scope.onmessage = async function (e) {
       try {
         if (engine === null) {
@@ -218,7 +223,7 @@
   async function run(deps, kept) {
     var held = kept || {};
     try {
-      var configRes = await deps.fetch(CONFIG_URL, { credentials: "same-origin" });
+      var configRes = await deps.fetch(CONFIG_URL, { credentials: "same-origin", redirect: "error" });
       if (!configRes.ok) throw new Error("rwkv: config " + configRes.status);
       var config = await configRes.json();
       if (!config.enabled || !config.artifact_url || !config.artifact_hash) {
@@ -227,12 +232,13 @@
       }
       if (config.head === null || config.fresh) return null;
       var engine = await engineFor(deps, config, held);
+      var operationId = "rwkv-" + config.head + "-" + config.now_ms;
       var body;
       try {
         // the ship's clock, the one its revlog uses: a browser clock behind
         // the newest answer would query before the history it replays
         var rows = await engine.predict({ now_ms: config.now_ms, events: config.revlog });
-        body = pokeBody(config, rows, "rwkv-" + config.head + "-" + config.now_ms);
+        body = pokeBody(config, rows, operationId);
       } catch (err) {
         // the engine may be broken; the next run loads a new one
         release(held);
@@ -245,7 +251,12 @@
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: body,
       });
-      if (!res.ok) throw new Error("rwkv: poke " + res.status);
+      if (res.status !== 200) throw new Error("rwkv: poke " + res.status);
+      var receipt = await res.json();
+      if (!receipt || receipt.status !== "ok" || receipt.action !== "rwkv-predictions" ||
+          receipt.operation_id !== operationId || receipt.idempotency_epoch !== config.idempotency_epoch) {
+        throw new Error("rwkv: invalid prediction receipt");
+      }
       return body;
     } catch (err) {
       console.warn(err);
@@ -270,7 +281,7 @@
       var accepted = false;
       do {
         rerun = false;
-        quietUntil = clock() + QUIET_MS;
+        lastStart = clock();
         if (await run(deps, kept)) accepted = true;
       } while (rerun);
       var view = latest;
@@ -287,13 +298,18 @@
     // is the clock, for tests; Date.now otherwise.
     var clock = deps.now || Date.now;
     var polling = false;
-    var quietUntil = 0;
+    var lastStart = 0;
     return function request(view) {
       var empty = typeof view.getAttribute === "function" &&
         view.getAttribute("data-remaining") === "0";
       var poll = empty && polling;
       polling = empty;
-      var quiet = poll && clock() < quietUntil;
+      var quiet = false;
+      if (poll) {
+        // A backwards clock correction must not extend the quiet minute.
+        var elapsed = clock() - lastStart;
+        quiet = elapsed >= 0 && elapsed < QUIET_MS;
+      }
       if (busy) {
         // A quiet poll still replaces the view that needs the refresh.
         latest = view;

@@ -7,6 +7,7 @@
 // It skips when no Chromium is found; set CHROME_PATH to choose one.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -118,7 +119,7 @@ function page(path, revision) {
 // answered with the next of .answers, a [status, revision] pair, and pushes
 // the review URL, as +render-action-page does.
 async function ship(revision) {
-  const state = { revision, answers: [], posts: [] };
+  const state = { revision, answers: [], posts: [], assets: new Map() };
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", (chunk) => { body += chunk; });
@@ -126,6 +127,11 @@ async function ship(revision) {
       if (req.url === "/htmx.js") {
         res.writeHead(200, { "content-type": "text/javascript" });
         res.end(htmx);
+        return;
+      }
+      if (state.assets.has(req.url)) {
+        res.writeHead(200, { "cache-control": "max-age=3600" });
+        res.end(state.assets.get(req.url));
         return;
       }
       const headers = { "content-type": "text/html" };
@@ -608,4 +614,51 @@ test("clearing a Clay filter restores all loaded rows and their summary", async 
       meta.textContent === summary];
   })()`);
   assert.deepEqual(result, [["needle"], 101, true, true]);
+});
+
+test("RWKV loads newly pinned bytes at still-cached URLs in Chromium", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  await browser.open(`${server.origin}${REVIEW}`);
+
+  const hash = (text) => createHash("sha256").update(text).digest("hex");
+  const manifest = JSON.stringify({
+    engine: { url: "engine.wasm", sha256: hash("engine-v2") },
+    weights: { url: "weights.bin", sha256: hash("weights-v2") },
+  });
+  // Prime the real browser cache, then replace all three files in place.
+  for (const [path, next] of [
+    ["/manifest.json", manifest], ["/engine.wasm", "engine-v2"], ["/weights.bin", "weights-v2"],
+  ]) {
+    server.assets.set(path, "v1");
+    assert.equal(await browser.run(`fetch("${path}", {credentials:"omit"}).then(r => r.text())`), "v1");
+    server.assets.set(path, next);
+  }
+  server.assets.set("/~/scry/seer/rwkv.json", JSON.stringify({
+    enabled: true, artifact_url: "/manifest.json", artifact_hash: hash(manifest),
+    head: 1, now_ms: 1000, idempotency_epoch: "~2026.9.2",
+    revlog: [{ owner: "~zod", stack: "s1", item: "c1" }],
+  }));
+  server.assets.set("/apps/seer/actions/rwkv-predictions", JSON.stringify({
+    status: "ok", action: "rwkv-predictions", operation_id: "rwkv-1-1000", idempotency_epoch: "~2026.9.2",
+  }));
+  const loader = await readFile(new URL("lib/web/rwkv-loader.js", desk), "utf8");
+  const result = await browser.run(`(async () => {
+    const module = { exports: {} };
+    ${loader}
+    let loaded = null;
+    const body = await module.exports.run({
+      base: location.href, fetch: window.fetch.bind(window),
+      engine: (wasm, weights) => {
+        const decoder = new TextDecoder();
+        loaded = [decoder.decode(wasm), decoder.decode(weights)];
+        return { predict: ({events}) => [{ ...events[0], r: 0.5 }] };
+      },
+    });
+    return { loaded, artifact: new URLSearchParams(body).get("artifact") };
+  })()`);
+  assert.deepEqual(result, { loaded: ["engine-v2", "weights-v2"], artifact: hash(manifest) });
 });

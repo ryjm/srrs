@@ -455,6 +455,47 @@
     (expect-eq !>(%.y) !>(?=([%3 *] saved)))
   ==
 ::
+::  Both %2 writers used this field order. The batch itself changed
+::  shape before the tag did, so take it as a noun, not today's mold.
+::
+++  save-v2
+  |=  [cur=seer-state batch=*]
+  ^-  *
+  :*  %2
+      stacks.cur  paths.cur  stack-subs.cur  captures.cur
+      provenance.cur  questions.cur  models.cur  changes.cur
+      logins.cur  accounts.cur  catalog-pending.cur  catalog-active.cur
+      catalog-serial.cur  contexts.cur  context-count.cur  evidence.cur
+      learning.cur  shared-context.cur  shared-manifest-rev.cur
+      outstanding-keens.cur  remote-manifests.cur  recent-clay.cur
+      context-revs.cur  review-log.cur  next-review-id.cur
+      pending-show.cur  rwkv.cur  batch  operating.cur
+  ==
+::
+++  test-on-load-unpinned-v2
+  ^-  tang
+  =/  ready  (finish-card-plan pending-card-plan %c1)
+  =/  core  (do ready [%set-rwkv-config (rwkv-on 200)])
+  =/  cur  (saved core)
+  =/  scores  (my ~[[(card-in %c3) .~0.99]])
+  =/  snapshot  (save-v2 cur [~ 0 fixed-now scores])
+  =/  result  (mule |.((on-load:ag !>(snapshot))))
+  ?:  ?=(%| -.result)  [leaf+"rejected the early %2 save" p.result]
+  =/  loaded  +.p.result
+  =/  again  (on-load:ag on-save:loaded)
+  =/  bad  (mule |.((on-load:ag !>((save-v2 cur [~ 0 fixed-now 42])))))
+  =/  unknown  (mule |.((on-load:ag !>([%4 cur]))))
+  ;:  weld
+    (expect-eq !>(%ready) !>(status:(~(got by changes.cur) %plan)))
+    (expect-eq !>(cur) !>((saved loaded)))
+    (expect-eq !>(cur) !>((saved +.again)))
+    (expect-eq !>((peek-queue core)) !>((peek-queue loaded)))
+    (expect-eq !>((passes -:on-init:ag)) !>((passes -.p.result)))
+    (expect-eq !>((passes -:on-init:ag)) !>((passes -.again)))
+    (expect-eq !>(%.y) !>(?=(%| -.bad)))
+    (expect-eq !>(%.y) !>(?=(%| -.unknown)))
+  ==
+::
 ::  on-load: a [%2 ...] save keeps every field it holds, the operating
 ::  record included, and starts with an empty rwkv store. the save is a
 ::  bare noun laid out as the base desk saved it, in the field order of
@@ -470,22 +511,15 @@
   ::  distinct values in the @ud fields, so a swap between them shows
   =.  cur  cur(catalog-serial 11, context-count 12, shared-manifest-rev 13)
   =.  operating.cur  operating.cur(revision 21, catalog-revision 22, next-incarnation 23)
-  =/  save=*
-    :*  %2
-        stacks.cur  paths.cur  stack-subs.cur  captures.cur
-        provenance.cur  questions.cur  models.cur  changes.cur
-        logins.cur  accounts.cur  catalog-pending.cur  catalog-active.cur
-        catalog-serial.cur  contexts.cur  context-count.cur  evidence.cur
-        learning.cur  shared-context.cur  shared-manifest-rev.cur
-        outstanding-keens.cur  remote-manifests.cur  recent-clay.cur
-        context-revs.cur  review-log.cur  next-review-id.cur
-        pending-show.cur  rwkv.cur  predictions.cur  operating.cur
-    ==
-  =/  loaded  +:(on-load:ag !>(save))
+  =/  restored  (on-load:ag !>((save-v2 cur predictions.cur)))
+  =/  loaded  +.restored
   =/  saved=seer-state  +:(need ((soft ,[%3 seer-state]) q:on-save:loaded))
   =/  kept=agent-state  operating.saved
   ;:  weld
     (expect-eq !>(%.y) !>(?=(^ predictions.cur)))
+    %+  expect-eq
+      !>(~[[/rwkv-expiry/(scot %da fixed-now) (add fixed-now rwkv-max-age)]])
+    !>((waits -.restored))
     (expect-eq !>(%.y) !>(?=(^ review-log.cur)))
     (expect-eq !>(%.y) !>(?=(^ receipts.operating.cur)))
     (expect-eq !>(`rwkv-store`~) !>(rwkv-blobs.saved))
@@ -497,10 +531,7 @@
     (expect-eq !>(receipt-count.operating.cur) !>(receipt-count.kept))
     (expect-eq !>(versions.operating.cur) !>(versions.kept))
     (expect-eq !>(jobs.operating.cur) !>(jobs.kept))
-    ::  changed and failure describe one event only
-    %+  expect-eq
-      !>(cur(rwkv-blobs ~, operating operating.cur(changed ~, failure ~)))
-    !>(saved(operating kept(changed ~, failure ~)))
+    (expect-eq !>(cur(rwkv-blobs ~)) !>(saved))
   ==
 ::
 ::  rwkv artifact store over eyre
@@ -2933,7 +2964,33 @@
     (expect-eq !>(~) !>((requests cards)))
   ==
 ::
-::  Output past the byte cap is cancelled and named, never truncated.
+::  The first saves ended in the operating record. Freeze the tuples,
+::  including empty stacks, whose head also looks like the %0 tag.
+::
+++  test-reload-clears-legacy-event-state
+  ^-  tang
+  =/  control=*  [21 23 ~ ~ ~2025.1.1 ~ 0 22 ~ ~ ~ ~ [~ %blocked %work-not-found]]
+  =/  old
+    |=  tail=*
+    :*  ~  ~  ~  ~  ~  ~  ~  ~  ~  ~  ~  ~
+        11  ~  0
+        [~ ~ ~ ~ ~ 0 0 0]
+        [~ ~ ~ ~ ~ ~ ~ 0 0 0 0 0]
+        ~  13  ~  ~  ~  ~  tail
+    ==
+  =/  v0  (old control)
+  =/  v1  (old [~ 0 ~ control])
+  =/  check
+    |=  snapshot=*
+    =/  core  +:(on-load:ag !>(snapshot))
+    =/  st  (saved core)
+    ;:  weld
+      (expect-eq !>([21 23 ~2025.1.1 22]) !>([revision next-incarnation epoch catalog-revision]:operating.st))
+      (expect-eq !>([11 13]) !>([catalog-serial shared-manifest-rev]:st))
+      (expect-eq !>(~) !>(failure.operating.st))
+      (expect-eq !>(rwkv-default) !>(rwkv.st))
+    ==
+  :(weld (check v0) (check [%0 v0]) (check v1) (check [%1 v1]))
 ::
 ::  A reload settles attempts whose deadline passed while the agent could
 ::  not receive wakes; an attempt still inside its window is untouched and
@@ -2950,6 +3007,8 @@
   =^  cards  later  (on-load:later on-save:core)
   =/  question  (~(got by questions:(peek-ai later)) %q1)
   =/  job  (need (peek-work later %question %root %q1))
+  =/  settled  (saved later)
+  =/  again  +:(on-load:later on-save:later)
   =^  late  later  (arvo later (deadline-wire %question %q1 1) wake)
   ;:  weld
     (expect-eq !>(%working) !>(status.untouched))
@@ -2957,6 +3016,8 @@
     (expect-eq !>(%failed) !>(status.question))
     (expect-eq !>('timeout') !>(response.question))
     (expect-eq !>(%unknown) !>(effect.job))
+    (expect-eq !>(~) !>(changed.operating.settled))
+    (expect-eq !>(settled) !>((saved again)))
     (expect-eq !>(%.y) !>((cancel-on cards (request-wire %question %q1 1))))
     (expect-eq !>(~) !>((cancels late)))
   ==
@@ -3266,11 +3327,19 @@
   =^  polled-again  core  (arvo core (poll-wire %login-codex 1) wake)
   =/  challenges  %*(. read-query kind %login, status `%challenge)
   =/  pending-page  (peek-read core challenges)
+  =/  prior  operating:(saved core)
   =^  coded  core
     (arvo core (login-wire %login-codex %poll 1) (finished 200 ~ '{"authorization_code":"code-1","code_verifier":"ver-1"}'))
   =/  exchanging  (~(got by (peek-logins core)) %login-codex)
   =/  resumed  (peek-read core challenges(since `(json-text pending-page 'watermark')))
   =/  working-page  (peek-read core challenges(status `%working))
+  ::  Before the poll transition was tracked, the saved login had
+  ::  advanced to exchange but the operating record still held challenge.
+  =/  current  (saved core)
+  =/  restored  (on-load:ag !>([%3 current(operating prior)]))
+  =/  resumed-old  (peek-read +.restored challenges(since `(json-text pending-page 'watermark')))
+  =/  working-old  (peek-read +.restored challenges(status `%working))
+  =/  repaired  (saved +.restored)
   =/  exchange  (need (request-on coded (login-wire %login-codex %exchange 1)))
   =/  form  (trip q:(need body.exchange))
   =^  granted  core  (arvo core (login-wire %login-codex %exchange 1) (finished 200 ~ codex-token-body))
@@ -3307,6 +3376,11 @@
     (expect-eq !>('ok') !>((json-text resumed 'status')))
     (expect-eq !>(~) !>((json-rows resumed 'logins')))
     (expect-eq !>(1) !>((lent (json-rows working-page 'logins'))))
+    (expect-eq !>('ok') !>((json-text resumed-old 'status')))
+    (expect-eq !>(1) !>((lent (json-rows working-old 'logins'))))
+    (expect-eq !>((passes -:on-init:ag)) !>((passes -.restored)))
+    (expect-eq !>(%.y) !>(=(current repaired)))
+    (expect-eq !>(%.y) !>(=(repaired (saved (load-state repaired)))))
     (expect-eq !>('') !>(verifier.exchanging))
     (expect-eq !>(codex-token-url:oa) !>(url.exchange))
     (expect-eq !>(%.y) !>(?=(^ (find "code=code-1" form))))
@@ -4082,6 +4156,21 @@
   =/  prepared  +:(on-poke:browser %handle-http-request !>(['web-check' request]))
   (expect-eq !>('ok') !>((json-text (peek-receipt prepared cmd) 'status')))
 ::
+++  test-model-slug-lookup
+  ^-  tang
+  =/  core  (connect ag %codex)
+  =/  lookup
+    |=  id=@tas
+    ^-  (unit assistant-model)
+    =/  res  (on-peek:core /x/assistant-model/[id])
+    ?>  ?=([~ ~ *] res)
+    (need ((soft ,(unit assistant-model)) q.q.u.u.res))
+  =/  found  (need (lookup %codex-test))
+  ;:  weld
+    (expect-eq !>(%codex-test) !>(id.found))
+    (expect-eq !>(`~) !>((mole |.((lookup (@tas '1missing'))))))
+  ==
+::
 ++  test-model-resume-after-catalog-refresh
   ^-  tang
   =/  core  (connect ag %codex)
@@ -4342,6 +4431,29 @@
     (expect-eq !>(~) !>((passes later)))
   ==
 ::
+++  test-reload-expires-only-overdue-browses
+  ^-  tang
+  =/  core  (do ag [%fetch-remote-manifest ~nec])
+  =.  core  (do (when core (add fixed-now ~s10)) [%fetch-remote-manifest ~bud])
+  =/  pending  remote-manifests:(saved core)
+  =/  shell  (when ag (add fixed-now ~s45))
+  =^  moves  shell  (on-load:shell on-save:core)
+  =/  restored  (saved shell)
+  =^  again  shell  (on-load:shell on-save:shell)
+  =/  twice  (saved shell)
+  =^  delayed  shell  (arvo shell /shared-manifest-timeout/~nec wake)
+  =/  binds  (passes -:on-init:ag)
+  =/  leave=card:agent:gall  [%pass /shared-manifest/~nec %agent [~nec %seer] %leave ~]
+  ;:  weld
+    %+  expect-eq
+      !>((~(put by pending) ~nec [0 *@da ~]))
+    !>(remote-manifests.restored)
+    (expect-eq !>((weld binds ~[leave])) !>((passes moves)))
+    (expect-eq !>(binds) !>((passes again)))
+    (expect-eq !>(~) !>((passes delayed)))
+    (expect-eq !>(restored) !>(twice))
+  ==
+::
 ++  test-manifest-timeout-follows-current-browse
   ^-  tang
   =/  core  (do ag [%fetch-remote-manifest ~nec])
@@ -4352,7 +4464,7 @@
   =.  core  (at-time core (add fixed-now ~s45))
   =^  old  core  (arvo core /shared-manifest-timeout/~nec wake)
   =/  kept  (~(got by remote-manifests:(saved core)) ~nec)
-  =.  core  (at-time core (add fixed-now ~s55))
+  =.  core  (when core (add fixed-now ~s55))
   =^  expired  core  (arvo core /shared-manifest-timeout/~nec wake)
   =/  failed  (~(got by remote-manifests:(saved core)) ~nec)
   =^  late  core  (arvo core /shared-manifest-timeout/~nec wake)
@@ -4367,6 +4479,35 @@
     (expect-eq !>(~) !>((passes late)))
     (expect-eq !>(failed) !>((~(got by remote-manifests:(saved core)) ~nec)))
     (expect-eq !>(~) !>((passes reply)))
+  ==
+::
+++  test-reload-settles-shared-file-deadline
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%add-context-source %file [%stack ~zod %s1 ~] %clay 'File' '/~nec/base/fixture/txt' ''])
+  =/  gen  (scot %ud generation:(~(got by contexts:(peek-ai core)) %file))
+  =/  due  (add fixed-now ~m2)
+  =/  early  (at-time core (sub due ~s1))
+  =/  wire  /shared-timeout/file/[gen]
+  =/  timely  +:(arvo (when core due) wire wake)
+  =/  shell  (when ag due)
+  =^  moves  shell  (on-load:shell on-save:early)
+  =/  restored  (saved shell)
+  =/  job  (need (peek-work shell %context %root %file))
+  =^  again  shell  (on-load:shell on-save:shell)
+  =^  delayed  shell  (arvo shell wire wake)
+  =/  binds  (passes -:on-init:ag)
+  =/  leave=card:agent:gall  [%pass /shared-fetch/file/[gen] %agent [~nec %seer] %leave ~]
+  ;:  weld
+    (expect-eq !>((saved core)) !>((saved early)))
+    (expect-eq !>(%failed) !>(status:(~(got by contexts.restored) %file)))
+    (expect-eq !>(%failed) !>(execution.job))
+    (expect-eq !>(~) !>(outstanding-keens.restored))
+    ::  The wake updates versions, summaries and scoped indexes too.
+    (expect-eq !>(%.y) !>(=(restored (saved timely))))
+    (expect-eq !>((weld binds ~[leave])) !>((passes moves)))
+    (expect-eq !>(binds) !>((passes again)))
+    (expect-eq !>(~) !>((passes delayed)))
   ==
 ::
 ++  test-shared-file-fact-at-deadline
@@ -5077,6 +5218,25 @@
     (expect-eq !>(`(list review)`~[rev]) !>((peek-queue raised)))
     (expect-eq !>(~) !>((peek-queue core.plain)))
     (expect-eq !>(~) !>(items:(need (peek-stack deleted %s1))))
+  ==
+::
+::  Before deletion cleared first-show times, the tombstone and the
+::  stamp could both be in the save. Another card is still on screen.
+::
+++  test-reload-forgets-deleted-card-shows
+  ^-  tang
+  =/  st  (saved (do rwkv-deck [%delete-item %s1 %c2]))
+  =.  pending-show.st  (my ~[[(card-in %c2) fixed-now] [(card-in %c3) fixed-now]])
+  =/  restored  (load-state st)
+  =/  shows  pending-show:(saved restored)
+  =/  next  (when restored in-one-hour)
+  =.  next  (do next [%new-item ~zod ~zod %s1 %c2 'New' *perm-config 'new' 'back'])
+  =.  next  (do next [%answered-item ~zod %s1 %c2 %good])
+  =/  event  (need (get:revlog-on review-log:(saved next) next-review-id.st))
+  ;:  weld
+    (expect-eq !>(~) !>((~(get by shows) (card-in %c2))))
+    (expect-eq !>(`fixed-now) !>((~(get by shows) (card-in %c3))))
+    (expect-eq !>(in-one-hour) !>(shown-at.event))
   ==
 ::
 ++  test-deleted-card-forgets-first-show

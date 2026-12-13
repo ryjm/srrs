@@ -47,17 +47,17 @@ The ship keeps every answer in its revlog. The replay uses only the answers of l
 
 ## Loader
 
-1. `GET /~/scry/seer/rwkv.json`. Fields: `enabled`, `target_ppm`, `max_daily`, `min_daily`, `artifact_url`, `artifact_hash` (64 hex chars), `head` (names the live revlog, or `null` when it is empty), `fresh`, `idempotency_epoch`, `now_ms` (the ship's time), and `revlog`, the [live revlog](#live-revlog): a list of `{id, owner, stack, item, grade, kind, shown_at, answered_at}` in id order, with times in Unix milliseconds. A non-2xx response stops the run.
+1. `GET /~/scry/seer/rwkv.json`. Fields: `enabled`, `target_ppm`, `max_daily`, `min_daily`, `artifact_url`, `artifact_hash` (64 hex chars), `head` (names the live revlog, or `null` when it is empty), `fresh`, `idempotency_epoch`, `now_ms` (the ship's time), and `revlog`, the [live revlog](#live-revlog): a list of `{id, owner, stack, item, grade, kind, shown_at, answered_at}` in id order, with times in Unix milliseconds. A non-2xx response stops the run. The loader refuses redirects so another endpoint cannot supply the manifest pin.
 2. Stop if disabled, unconfigured, `head` is `null`, or `fresh` is true. Disabled or unconfigured also ends the page's engine (step 5).
 3. Fetch the manifest and check its SHA-256 against `artifact_hash`. Skipped while the page's engine was loaded under this `artifact_hash`.
 4. Fetch the engine and weights named in the manifest and check each against its listed SHA-256. Skipped while the page's engine was loaded from files with these SHA-256s.
-5. Run the engine in a Web Worker: the first run on a page starts `/apps/seer/rwkv-loader.js` itself as a worker and hands it the bytes checked in steps 3 and 4; each run hands it the revlog. The page keeps that worker, and in it the engine and its last replay (see [Replay](#replay)), for later runs. It ends the worker, and the next run loads a new one, when the manifest names other files, when RWKV is disabled or unconfigured, or when a predict fails. The replay never runs on the page thread.
+5. Run the engine in a Web Worker: the first run on a page starts `/apps/seer/rwkv-loader.js` itself as a worker and hands it the bytes checked in steps 3 and 4; each run hands it the revlog. The page keeps that worker, and in it the engine and its last replay (see [Replay](#replay)), for later runs. It ends the worker, and the next run loads a new one, when the manifest names other files, when RWKV is disabled or unconfigured, when a predict fails, or when the worker or page cannot decode a message. The replay never runs on the page thread.
    The loader requires exactly one row per distinct card in the replay, keyed by `(owner, stack, item)`. A missing, extra, or duplicate card invalidates the whole output. Each row must have an `owner` string starting with `~`, nonempty `stack` and `item` strings, and a numeric `r` in `[0, 1]`.
 6. POST the result to `/apps/seer/actions/rwkv-predictions`, with the `head` and `artifact_hash` of step 1. The ship rejects the batch if either is no longer current.
 
 When `fresh` is true the scry sends `revlog` as the empty list: the run stops at step 2 and never reads it.
 
-Any failure is logged with `console.warn` and nothing is sent.
+The loader logs failures with `console.warn`. Failures before the POST send no predictions. A missing or invalid receipt does not prove that the ship rejected the batch.
 
 The config read and the POST use `credentials: "same-origin"`. An artifact fetch carries the session cookie only when its URL is the page origin's store entry for the SHA-256 it is checked against, `/apps/seer/rwkv/<sha256>`; that fetch uses `credentials: "same-origin"` and `redirect: "error"`, so a redirect fails the run. Every other manifest, engine, or weights fetch, on the ship's origin or another, uses `credentials: "omit"`, so a host that answers `Access-Control-Allow-Origin: *` can serve it. `artifact_hash` and each `sha256` in the manifest must be 64 hex digits; the loader stops before building a URL from any other value.
 
@@ -75,6 +75,8 @@ The review with nothing left to review (`data-remaining="0"`) polls the ship eve
 ```
 
 URLs resolve relative to the manifest URL, except for a manifest in the [ship's store](#ship-hosting), at `/apps/seer/rwkv/<artifact_hash>` on the page's origin: its engine and weights are fetched from `/apps/seer/rwkv/<sha256>`, the `sha256` the manifest lists, and `url` is not used.
+
+When loading an artifact outside that store, the browser revalidates cached responses before checking their hashes. A new manifest, engine or weights file can reuse the previous URL. Store entries keep their immutable caching, and an already loaded engine still skips the fetches described above.
 
 ### Engine ABI
 
@@ -121,8 +123,7 @@ State is kept in f32; the fork's desktop default quantizes it to save memory acr
 
 Form-encoded fields: `idempotency-epoch`, `operation-id`, `head`, `artifact` (the `artifact_hash` the loader verified the manifest against), and `predictions`, a JSON array of `{"owner": "~zod", "stack": "s1", "item": "c1", "ppm": 830000}`, where `ppm` is R in integer parts per million. `stack` and `item` are the strings from the scry, so any card key round-trips, including imported IDs that start with a digit. A batch that names the same card twice does not parse.
 
-The loader does not follow redirects on this POST. A login page is not an
-acceptance receipt. For an authenticated request the response is JSON:
+The loader does not follow redirects on this POST. It refreshes the review only for HTTP 200 with an `ok` receipt for `rwkv-predictions` matching the submitted `operation_id` and `idempotency_epoch`. For an authenticated request the response is JSON:
 
 | status | body | meaning |
 | --- | --- | --- |
