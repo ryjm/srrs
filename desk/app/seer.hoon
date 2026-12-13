@@ -688,8 +688,12 @@
 ::
 ++  redacted-logins
   ^-  (map @tas login-request)
-  %-  ~(run by logins.state)
-  |=(req=login-request req(pasted-code '', device-id '', verifier '', nonce ''))
+  (~(run by logins.state) public-login)
+::
+++  public-login
+  |=  req=login-request
+  ^-  login-request
+  req(pasted-code '', device-id '', verifier '', nonce '')
 ::
 ++  agent-context
   ^-  json
@@ -4145,14 +4149,7 @@
     ?:  =('' code.parts)  (fail-action %invalid %invalid-login-code)
     ?.  ?&(!=('' state.parts) =(nonce.req state.parts))
       (fail-action %invalid %invalid-login-state)
-    =/  next=login-request
-      %=  req
-        status       %working
-        pasted-code  ''
-        inflight     `%exchange
-        updated-at   now.bol
-      ==
-    =.  logins.state  (~(put by logins.state) id.act next)
+    =.  logins.state  (~(put by logins.state) id.act (exchange-login req))
     :_  state
     :~  %+  iris-card:net  (login-wire id.act %exchange attempt.req)
         (claude-exchange-request:oa code.parts nonce.req verifier.req)
@@ -4164,19 +4161,7 @@
     ?:  =(%done status.req)  [~ state]
     ?.  ?&(?=(?(%working %challenge) status.req) =(attempt.act attempt.req))
       (fail-action %blocked %attempt-fenced)
-    =/  next=login-request
-      %=  req
-        status       %done
-        auth-url     ''
-        user-code    ''
-        pasted-code  ''
-        message      ''
-        device-id    ''
-        verifier     ''
-        nonce        ''
-        deadline     ~
-        updated-at   now.bol
-      ==
+    =/  next  (reset-login req %done '')
     =.  logins.state  (~(put by logins.state) id.act next)
     [~ state]
       %fail-login
@@ -4185,20 +4170,7 @@
     =/  req  u.maybe-login
     ?:  ?|(=(%done status.req) =(%failed status.req))  [~ state]
     ?.  =(attempt.act attempt.req)  (fail-action %blocked %attempt-fenced)
-    =/  next=login-request
-      %=  req
-        status       %failed
-        auth-url     ''
-        user-code    ''
-        pasted-code  ''
-        message      (scot %tas message.act)
-        device-id    ''
-        verifier     ''
-        nonce        ''
-        deadline     ~
-        inflight     ~
-        updated-at   now.bol
-      ==
+    =/  next  (reset-login req %failed (scot %tas message.act))
     =.  logins.state  (~(put by logins.state) id.act next)
     :_  state(operating operating.state(failure `[%blocked message.act]))
     (login-cancel-cards req)
@@ -4207,19 +4179,7 @@
     ?~  maybe-login  [~ state]
     =/  req  u.maybe-login
     ?.  =(%failed status.req)  [~ state]
-    =/  next=login-request
-      %=  req
-        status       %pending
-        auth-url     ''
-        user-code    ''
-        pasted-code  ''
-        message      ''
-        device-id    ''
-        verifier     ''
-        nonce        ''
-        deadline     ~
-        updated-at   now.bol
-      ==
+    =/  next  (reset-login req %pending '')
     =.  logins.state  (~(put by logins.state) id.act next)
     [~ state]
       %cancel-login
@@ -4229,20 +4189,7 @@
     ?:  ?|(=(%done status.req) =(%failed status.req))
       =.  logins.state  (~(del by logins.state) id.act)
       [~ state]
-    =/  next=login-request
-      %=  req
-        status       %failed
-        auth-url     ''
-        user-code    ''
-        pasted-code  ''
-        message      'cancelled'
-        device-id    ''
-        verifier     ''
-        nonce        ''
-        deadline     ~
-        inflight     ~
-        updated-at   now.bol
-      ==
+    =/  next  (reset-login req %failed 'cancelled')
     =.  logins.state  (~(put by logins.state) id.act next)
     [(login-cancel-cards req) state]
   ==
@@ -4493,6 +4440,20 @@
   ?.  =(attempt attempt.u.req)  ~
   (login-cancel-cards u.req)
 ::
+::  The exchange request carries the verifier. Only the public challenge
+::  and the existing deadline are still needed while waiting for Iris.
+::
+++  exchange-login
+  |=  req=login-request
+  ^-  login-request
+  (public-login req(status %working, inflight `%exchange, updated-at now.bol))
+::
+++  reset-login
+  |=  [req=login-request status=?(%pending %done %failed) message=@t]
+  ^-  login-request
+  %-  public-login
+  req(status status, auth-url '', user-code '', message message, deadline ~, inflight ~, updated-at now.bol)
+::
 ::  +login-cancel-cards: only the request this sign-in has in flight;
 ::  iris rejects a cancel for a wire with nothing outstanding.
 ::
@@ -4563,7 +4524,8 @@
       %login
         =/  req  (~(get by logins.state) id.key)
         ?~  req  state
-        state(logins (~(put by logins.state) id.key u.req(status ?:(requeue %pending %failed), auth-url '', user-code '', pasted-code '', device-id '', verifier '', nonce '', inflight ~, deadline ~, message (scot %tas reason), updated-at now.bol)))
+        =/  next  (reset-login u.req ?:(requeue %pending %failed) (scot %tas reason))
+        state(logins (~(put by logins.state) id.key next))
     ==
   =/  tracker  (agent-tracker our.bol now.bol before observation-view operating.state)
   =.  operating.state  (one:tracker key)
@@ -5401,8 +5363,7 @@
         (system-command [%fail-login id attempt reason.outcome])
           %code
         =/  before  observation-view
-        =.  logins.state
-          (~(put by logins.state) id req(status %working, verifier verifier.outcome, inflight `%exchange, updated-at now.bol))
+        =.  logins.state  (~(put by logins.state) id (exchange-login req))
         =/  tracker  (agent-tracker our.bol now.bol before observation-view operating.state)
         =.  operating.state  (one:tracker [%login our.bol %root id])
         :_  state
