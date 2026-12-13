@@ -2793,6 +2793,21 @@
     (expect-eq !>(~) !>((peek-accounts core)))
   ==
 ::
+++  test-sign-arvo-poke-cannot-answer
+  ^-  tang
+  =/  core  core:connected-question
+  =/  reply  (finished 200 ~ (codex-answer 'Because.' 10 5))
+  =/  planner  (agent-via core %*(. bol sap /khan))
+  =/  denied  (mule |.((on-poke:planner %sign-arvo !>(reply))))
+  =^  cards  core  (on-poke:core %sign-arvo !>(reply))
+  =/  settled  +:(arvo core (request-wire %question %q1 1) reply)
+  ;:  weld
+    (expect-eq !>(%.y) !>(?=(%| -.denied)))
+    (expect-eq !>(%working) !>(status:(~(got by questions:(peek-ai core)) %q1)))
+    (expect-eq !>(~) !>((requests cards)))
+    (expect-eq !>('Because.') !>(response:(~(got by questions:(peek-ai settled)) %q1)))
+  ==
+::
 ::  System transitions come only from the ship's own responses; neither a
 ::  planner nor the operator can publish one through the poke boundary.
 ::
