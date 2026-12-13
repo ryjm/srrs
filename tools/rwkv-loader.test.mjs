@@ -144,10 +144,10 @@ test("verified artifact with stub engine pokes predictions", async () => {
 });
 
 test("one invalid engine row rejects the whole batch", async () => {
-  const good = { owner: "~zod", stack: "s1", item: "c1", r: 0.5 };
+  const [good, second] = scores;
   const bads = [
-    { ...good, r: null }, { ...good, r: 1.25 }, { ...good, r: -0.1 }, { ...good, r: NaN },
-    { ...good, item: "" }, { ...good, owner: "zod" }, null, { ...good, r: 0.25 },
+    { ...second, r: null }, { ...second, r: 1.25 }, { ...second, r: -0.1 }, { ...second, r: NaN },
+    { ...second, item: "" }, { ...second, owner: "zod" }, null, good,
   ];
   for (const bad of bads) {
     const { fetch, posts } = stubFetch(await files(await sha256Hex(await manifestBytes())));
