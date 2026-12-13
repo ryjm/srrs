@@ -2179,6 +2179,27 @@
     (expect-eq !>(%.n) !>((~(has by provenance:(peek-ai core)) [%planned %card])))
   ==
 ::
+++  test-epoch-scry-follows-retirement
+  ^-  tang
+  =/  read-epoch
+    |=  core=agent:gall
+    =/  res  (on-peek:core /x/idempotency-epoch)
+    ?>  ?=([~ ~ %noun *] res)
+    !<(@da q.u.u.res)
+  =/  before  (read-epoch ag)
+  =/  retire  (make-command before 'retire' [%retire-operation-epoch ~])
+  =/  retired  (do-command ag retire)
+  =/  after  (read-epoch retired)
+  =/  restored  (at-time retired in-one-hour)
+  =/  cmd  (make-command after 'create' [%new-stack %fresh 'Fresh' ~])
+  =/  applied  (do-command restored cmd)
+  ;:  weld
+    (expect-eq !>(%.n) !>(=(before after)))
+    (expect-eq !>((peek-epoch retired)) !>((scot %da after)))
+    (expect-eq !>(after) !>((read-epoch restored)))
+    (expect-eq !>('ok') !>((json-text (peek-receipt applied cmd) 'status')))
+  ==
+::
 ++  test-operation-replay-and-retirement
   ^-  tang
   =/  core  ag
