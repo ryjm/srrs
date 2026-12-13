@@ -161,6 +161,8 @@ export async function readBoundedPage(config, cookie, tool, scope = {}) {
   const page = await callTool(config, cookie, tool, {
     ...query, limit: String(query.limit), max_bytes: String(query.max_bytes),
   });
+  const collection = tool === "seer/agent-context" ? "work"
+    : tool === "seer/state-context" && query.stack_id == null ? "stacks" : null;
   if (page?.schema_version !== SEER_SCHEMA_VERSION || !READ_STATUSES.has(page?.status)
     || typeof page.complete !== "boolean" || !Array.isArray(page.omissions)
     || typeof page.watermark !== "string" || !page.watermark
@@ -170,9 +172,8 @@ export async function readBoundedPage(config, cookie, tool, scope = {}) {
     || !(page.next_cursor === null || (typeof page.next_cursor === "string" && page.next_cursor))
     || (page.complete && page.next_cursor !== null)
     || (page.status === "ok" && !page.complete && page.next_cursor === null)
-    || (tool === "seer/state-context" && query.stack_id == null
-      && (page.status === "ok" || page.status === "unchanged")
-      && (!Array.isArray(page.stacks) || page.stacks.length > (page.status === "unchanged" ? 0 : query.limit)))
+    || (collection && (page.status === "ok" || page.status === "unchanged")
+      && (!Array.isArray(page[collection]) || page[collection].length > (page.status === "unchanged" ? 0 : query.limit)))
     || (page.status === "unchanged"
       && (page.watermark !== query.since || !page.complete || page.omissions.length))
     || bytes(page) > query.max_bytes) {
