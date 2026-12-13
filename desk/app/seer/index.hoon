@@ -2004,25 +2004,23 @@
                       }
                       return;
                     }
-                    if (key === "h") {
-                      if (setFold("close")) { e.preventDefault(); return; }
-                      var shown = flip();
-                      if (shown && shown.open) {
-                        e.preventDefault();
-                        shown.open = false;
-                      }
-                      return;
-                    }
-                    if (key === "Escape") {
+                    if (key === "h" || key === "Escape") {
                       var ae = document.activeElement;
-                      var host = keyItem(ae);
+                      var host = key === "Escape" && keyItem(ae);
                       if (host && ae !== host) {
                         e.preventDefault();
                         focusTarget(host, true);
                         return;
                       }
-                      if (setFold("close")) { e.preventDefault(); }
-                      else {
+                      if (setFold("close")) { e.preventDefault(); return; }
+                      var shown = flip();
+                      if (shown && shown.open) {
+                        e.preventDefault();
+                        shown.open = false;
+                        if (shown.contains(ae)) {
+                          focusTarget(shown.querySelector("summary"));
+                        }
+                      } else if (key === "Escape") {
                         var selected = q("[data-vim-active]");
                         if (selected) { clearTarget(); selected.blur(); }
                       }
