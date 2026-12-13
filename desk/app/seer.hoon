@@ -5208,10 +5208,19 @@
   |-
   ?^  logins
     =/  req=login-request  q.i.logins
-    ?.  ?&(?=(?(%working %challenge) status.req) ?=(^ deadline.req) (gte now.bol u.deadline.req))
+    ?:  ?&(?=(?(%working %challenge) status.req) ?=(^ deadline.req) (gte now.bol u.deadline.req))
+      =^  moves  state  (take-deadline %login id.req attempt.req)
+      $(logins t.logins, cards (weld cards moves))
+    ::  Older device polls started the exchange without stamping the
+    ::  transition out of challenge. Repair the index, not the request.
+    ?.  ?&(=(%codex provider.req) =(%working status.req) =(`%exchange inflight.req))
       $(logins t.logins)
-    =^  moves  state  (take-deadline %login id.req attempt.req)
-    $(logins t.logins, cards (weld cards moves))
+    =/  key=entity-key  [%login our.bol %root id.req]
+    =/  row  (~(get by read-summaries.operating.state) key)
+    ?.  ?&(?=(^ row) =(`%challenge status.u.row))  $(logins t.logins)
+    =/  tracker  (agent-tracker our.bol now.bol observation-view observation-view operating.state)
+    =/  fixed  (stamp:tracker key %.y %.n %.y)
+    $(logins t.logins, operating.state fixed(changed ~))
   =/  accounts  ~(tap by accounts.state)
   |-
   ?^  accounts
