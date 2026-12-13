@@ -4466,7 +4466,7 @@
   ~[(cancel-card:net (login-wire id.req u.inflight.req attempt.req))]
 ::
 ++  http-failure
-  |=  [status=@ud body=@t]
+  |=  status=@ud
   ^-  @tas
   ?:  ?|(=(401 status) =(403 status))  %provider-unauthorized
   ?:  =(429 status)  %provider-rate-limited
@@ -5071,10 +5071,9 @@
     =/  status  status-code.response-header.res
     =/  whole  (whole-body (response-cap %question) full-file.res)
     ?~  whole  (system-command [%fail-card-question id attempt %output-limit])
-    =/  body  u.whole
     ?.  =(200 status)
-      (system-command [%fail-card-question id attempt (http-failure status body)])
-    =/  result  (provider-result provider.profile.question body)
+      (system-command [%fail-card-question id attempt (http-failure status)])
+    =/  result  (provider-result provider.profile.question u.whole)
     =/  problem  (result-failure result)
     ?^  problem  (system-command [%fail-card-question id attempt u.problem])
     =/  parsed  (parse-question-output mode.question (need text.result))
@@ -5111,10 +5110,9 @@
     =/  status  status-code.response-header.res
     =/  whole  (whole-body (response-cap %change) full-file.res)
     ?~  whole  (system-command [%fail-change id attempt %output-limit])
-    =/  body  u.whole
     ?.  =(200 status)
-      (system-command [%fail-change id attempt (http-failure status body)])
-    =/  result  (provider-result provider.profile.request body)
+      (system-command [%fail-change id attempt (http-failure status)])
+    =/  result  (provider-result provider.profile.request u.whole)
     =/  problem  (result-failure result)
     ?^  problem  (system-command [%fail-change id attempt u.problem])
     =/  parsed  (parse-plan-output target.request (need text.result))
