@@ -4142,6 +4142,28 @@
     (expect-eq !>((peek-stack core %s1)) !>((peek-stack omitted %s1)))
   ==
 ::
+++  test-retry-change-dispatches-once
+  ^-  tang
+  =/  core  +:(arvo pending-card-plan (request-wire %change %plan 1) (finished 503 ~ 'down'))
+  =/  failed  (~(got by changes:(peek-ai core)) %plan)
+  =^  retry  core  (run core [%retry-change %plan])
+  =/  second  (~(got by changes:(peek-ai core)) %plan)
+  =^  again  core  (run core [%retry-change %plan])
+  ::  A valid plan from the failed attempt cannot settle its replacement.
+  =.  core  (finish-card-plan core %c1)
+  =/  current  (~(got by changes:(peek-ai core)) %plan)
+  =/  wire  (request-wire %change %plan 2)
+  =.  core  +:(arvo core wire (finished 429 ~ 'slow down'))
+  =/  limited  (~(got by changes:(peek-ai core)) %plan)
+  ;:  weld
+    (expect-eq !>([%failed 'provider-unavailable']) !>([status.failed response.failed]))
+    (expect-eq !>([%working 2 '']) !>([status.second attempt.second response.second]))
+    (expect-eq !>(~[wire]) !>((turn (requests retry) |=([w=path *] w))))
+    (expect-eq !>(~) !>((requests again)))
+    (expect-eq !>([%working 2]) !>([status.current attempt.current]))
+    (expect-eq !>([%failed 'provider-rate-limited']) !>([status.limited response.limited]))
+  ==
+::
 ++  test-unsent-change-can-be-discarded
   ^-  tang
   =/  core  (connect ag %codex)

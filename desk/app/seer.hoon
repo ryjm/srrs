@@ -4056,7 +4056,6 @@
     =/  request  u.maybe-request
     ?.  =(%failed status.request)  [~ state]
     =.  status.request      %pending
-    =.  updated-at.request  now.bol
     =.  summary.request     ''
     =.  operations.request  ~
     =.  artifact.request    ''
