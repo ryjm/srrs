@@ -2,6 +2,7 @@
 /+  *test, effects=seer-effects, codec=seer-json, api=seer-mcp
 /=  action-mark  /mar/seer/action
 /=  info-mark  /mar/seer/info
+/=  docket-mark  /mar/docket-0
 |%
 ++  fixed-now  ~2026.9.2
 ++  stack-key  ^-  entity-key  [%stack ~zod %root %s1]
@@ -23,6 +24,21 @@
   =/  ops  ~[new-stack new-card]
   =/  fences  (capture-preconditions:effects ~zod ~ ops)
   candidate:(validate-plan:effects ~zod fixed-now ~ ~ ops fences)
+::
+++  test-docket-quoted-fields
+  ^-  tang
+  =/  check
+    |=  data=noun:grab:docket-mark
+    =/  mark  docket-mark(docket data)
+    (expect-eq !>(`data) !>((mole |.((mime:grab:mark mime:grow:mark)))))
+  =/  site=noun:grab:docket-mark
+    [%1 'Reader\'s deck' 'Line\0aTwo' 0x123 [%site /apps/seer] ~ [1 2 3] 'https://example.org' 'MIT']
+  ;:  weld
+    (check site)
+    (check site(title 'A\\41', info 'Cards'))
+    (check site(title 'Deck', info 'Cards', href [%glob %base 0v1 %http 'https://example.org/a\'b']))
+  ==
+::
 ++  test-stack-info-edit-permissions
   ^-  tang
   =/  check
