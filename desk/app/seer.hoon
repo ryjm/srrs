@@ -1135,18 +1135,20 @@
       [[~ [%apps %seer %subscriptions ~]] ~]
     (respond-page eyre-id [%subscriptions ~] ~)
       [[~ [%apps %seer %stack @t @t ~]] *]
-    =/  owner  (slav %p i.t.t.t.site.request-line)
-    =/  name   (slug-reference i.t.t.t.t.site.request-line)
+    =/  owner  (slaw %p i.t.t.t.site.request-line)
+    =/  name   (@tas i.t.t.t.t.site.request-line)
+    ?.  ?&(?=(^ owner) (valid-slug name))
+      (respond-payload eyre-id not-found:gen)
     =/  dsk     (get-arg args.request-line 'desk')
     =/  qry     (get-arg args.request-line 'q')
     =/  pick    (get-arg args.request-line 'pick')
     =/  remote  (get-arg args.request-line 'remote')
     ?:  &(?=(~ dsk) ?=(~ qry) ?=(~ pick) ?=(~ remote))
-      (respond-page eyre-id [%stack owner name] ~)
+      (respond-page eyre-id [%stack u.owner name] ~)
     %^    respond-page
         eyre-id
       :*  %stack-browse
-          owner
+          u.owner
           name
           (fall dsk '')
           (fall qry '')

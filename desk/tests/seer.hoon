@@ -4692,6 +4692,19 @@
     (expect-eq !>(%.n) !>(=((json-text overview 'watermark') (json-text next 'watermark'))))
   ==
 ::
+++  test-stack-path-misses
+  ^-  tang
+  =/  fetch
+    |=  url=@t
+    -:(send ag owner %'GET' url ~ ~)
+  =/  miss  [[404 ~] ~]
+  ;:  weld
+    (expect-eq !>(miss) !>((fetch '/apps/seer/stack/zod/s1')))
+    (expect-eq !>(miss) !>((fetch '/apps/seer/stack/~zod/bad%2Fname')))
+    (expect-eq !>(miss) !>((fetch '/apps/seer/stack/~zod/Bad?desk=base')))
+    (expect-eq !>(miss) !>((fetch '/apps/seer/stack/~zod/s1/extra')))
+  ==
+::
 ++  test-aero-manifest-is-served-as-json
   ^-  tang
   =/  request=inbound-request:eyre
