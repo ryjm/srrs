@@ -246,7 +246,7 @@
       'Seer found conflicting retained records. Review Activity details before creating or deleting related history.'
     ?(%operation-limit %affected-limit %precondition-limit %observation-limit)
       'This request covers too many changes or library items. Split it into smaller requests.'
-    ?(%operation-text-limit %output-budget-exhausted %artifact-too-large)
+    ?(%operation-text-limit %artifact-too-large)
       'The proposed result is too large to save. Ask for fewer changes or a shorter result.'
     ?(%budget-exhausted %observation-byte-limit %library-read-report-limit)
       'The request and its references exceed the size limit. Narrow the request or select shorter source excerpts.'
@@ -284,8 +284,6 @@
       'This address cannot be fetched from the ship: only public http and https hosts on the default ports are allowed.'
     ?(%redirect-limit %invalid-redirect)
       'The page redirected too many times or to an address that cannot be fetched.'
-    %invalid-utf8
-      'The fetched content is not valid UTF-8 text and cannot be saved as a source.'
     %no-supported-candidate
       'The assistant found no suitable result supported by the selected sources. Review the learning goal and choose more relevant sources.'
     %cancelled
