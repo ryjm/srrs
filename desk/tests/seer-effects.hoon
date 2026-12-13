@@ -2,6 +2,8 @@
 /+  *test, effects=seer-effects, codec=seer-json, api=seer-mcp
 /=  action-mark  /mar/seer/action
 /=  info-mark  /mar/seer/info
+/=  stack-mark  /mar/seer/stack
+/=  primary-mark  /mar/seer/primary-delta
 /=  docket-mark  /mar/docket-0
 |%
 ++  fixed-now  ~2026.9.2
@@ -87,6 +89,26 @@
   ^-  json
   ?>  ?=(%o -.value)
   (~(got by p.value) key)
+::
+++  test-stack-member-json
+  ^-  tang
+  =/  deck  (~(got by initial-stacks) %s1)
+  =.  contributors.deck  [%white (silt ~[~nec])]
+  =.  subscribers.deck  (silt ~[~bud])
+  =/  snapshot  stack-mark(stack deck)
+  =/  delta  primary-mark(del [%update-stack ~zod deck])
+  =/  update  (json-field (json-field json:grow:delta 'update-stack') '~zod')
+  =/  check
+    |=  value=json
+    =/  who  (json-field (json-field value 'contributors') 'who')
+    =/  subs  (json-field value 'subscribers')
+    ;:  weld
+      (expect-eq !>([%a ~[s+'nec']]) !>(who))
+      (expect-eq !>([%a ~[s+'bud']]) !>(subs))
+      (expect-eq !>('["nec"]') !>((en:json:html who)))
+      (expect-eq !>('["bud"]') !>((en:json:html subs)))
+    ==
+  (weld (check json:grow:snapshot) (check (json-field update 's1')))
 ::
 ++  recorded-receipt
   ^-  operation-receipt
