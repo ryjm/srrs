@@ -82,11 +82,8 @@ impl WeightMap {
         Ok(Self { tensors })
     }
 
-    pub(super) fn values(&self, name: &str) -> io::Result<Vec<f32>> {
-        self.tensors
-            .get(name)
-            .map(|tensor| tensor.values.clone())
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, missing_weight(name)))
+    pub(super) fn values(&self, name: &str, shape: &[usize]) -> io::Result<Vec<f32>> {
+        Ok(self.tensor(name, shape)?.values.clone())
     }
 
     pub(super) fn linear(
@@ -100,7 +97,7 @@ impl WeightMap {
         let bias_name = format!("{name}.bias");
         let weight = &self.tensor(&weight_name, &[output, input])?.values;
         let bias = if bias {
-            Some(self.tensor(&bias_name, &[output])?.values.clone())
+            Some(self.values(&bias_name, &[output])?)
         } else {
             None
         };
@@ -123,11 +120,8 @@ impl WeightMap {
             groups: 1,
             dim,
             eps,
-            weight: self
-                .tensor(&format!("{name}.weight"), &[dim])?
-                .values
-                .clone(),
-            bias: self.tensor(&format!("{name}.bias"), &[dim])?.values.clone(),
+            weight: self.values(&format!("{name}.weight"), &[dim])?,
+            bias: self.values(&format!("{name}.bias"), &[dim])?,
         })
     }
 
@@ -142,11 +136,8 @@ impl WeightMap {
             groups,
             dim,
             eps,
-            weight: self
-                .tensor(&format!("{name}.weight"), &[dim])?
-                .values
-                .clone(),
-            bias: self.tensor(&format!("{name}.bias"), &[dim])?.values.clone(),
+            weight: self.values(&format!("{name}.weight"), &[dim])?,
+            bias: self.values(&format!("{name}.bias"), &[dim])?,
         })
     }
 

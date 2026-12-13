@@ -12,6 +12,7 @@ const D_MODEL: usize = 64;
 const HEAD_DIM: usize = 128;
 const HEADS: usize = 4;
 const HEAD_SIZE: usize = D_MODEL / HEADS;
+const TIME_MIX_INPUTS: usize = 8;
 const MODULE_LAYERS: [usize; 5] = [2, 4, 1, 3, 3];
 const CHANNEL_MIXER_DIMS: [usize; 5] = [64; 5];
 const LAYER_STEPS: &[(usize, usize)] = &[
@@ -380,7 +381,7 @@ struct TimeMixer {
 
 struct TimeMixerQueryScratch {
     x: [f32; D_MODEL],
-    mixed: [[f32; D_MODEL]; 8],
+    mixed: [[f32; D_MODEL]; TIME_MIX_INPUTS],
     r: [f32; D_MODEL],
     k: [f32; D_MODEL],
     v: [f32; D_MODEL],
@@ -400,7 +401,7 @@ impl Default for TimeMixerQueryScratch {
     fn default() -> Self {
         Self {
             x: [0.0; D_MODEL],
-            mixed: [[0.0; D_MODEL]; 8],
+            mixed: [[0.0; D_MODEL]; TIME_MIX_INPUTS],
             r: [0.0; D_MODEL],
             k: [0.0; D_MODEL],
             v: [0.0; D_MODEL],
@@ -424,8 +425,11 @@ impl TimeMixer {
         Ok(Self {
             layer_id,
             layer_norm: weights.layer_norm(&format!("{prefix}.layer_norm"), D_MODEL, 1e-5)?,
-            rkvdag_lerp: weights.values(&format!("{prefix}.rkvdag_lerp"))?,
-            bonus: weights.values(&format!("{prefix}.bonus"))?,
+            rkvdag_lerp: weights.values(
+                &format!("{prefix}.rkvdag_lerp"),
+                &[TIME_MIX_INPUTS, 1, 1, D_MODEL],
+            )?,
+            bonus: weights.values(&format!("{prefix}.bonus"), &[1, 1, HEADS, HEAD_SIZE])?,
             w_r: weights.linear(&format!("{prefix}.W_r"), D_MODEL, D_MODEL, false)?,
             w_k: weights.linear(&format!("{prefix}.W_k"), D_MODEL, D_MODEL, false)?,
             w_v: weights.linear(&format!("{prefix}.W_v"), D_MODEL, D_MODEL, false)?,
@@ -783,7 +787,7 @@ impl ChannelMixer {
         let prefix = format!("rwkv_modules.{module_id}.blocks.{layer_id}.channel_mixer");
         Ok(Self {
             layer_norm: weights.layer_norm(&format!("{prefix}.layer_norm"), D_MODEL, 1e-5)?,
-            lerp_k: weights.values(&format!("{prefix}.lerp_k"))?,
+            lerp_k: weights.values(&format!("{prefix}.lerp_k"), &[1, 1, D_MODEL])?,
             w_k: weights.linear(&format!("{prefix}.W_k"), D_MODEL, channel_dim, false)?,
             w_v: weights.linear(&format!("{prefix}.W_v"), channel_dim, D_MODEL, false)?,
         })
