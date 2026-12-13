@@ -2031,6 +2031,22 @@
     (expect-eq !>(replaced) !>(models:(peek-ai signed-out)))
   ==
 ::
+++  test-manifest-reply-deadline
+  ^-  tang
+  =/  pending  (do ag [%fetch-remote-manifest ~nec])
+  =/  fact=sign:agent:gall  [%fact %noun !>([%0 `(list manifest-entry)`~[[/notes/txt 'Notes' %txt 10]]])]
+  =/  early  (when pending (add fixed-now ~s44))
+  =/  taken  +:(on-agent:early /shared-manifest/~nec fact)
+  =/  core  (when pending (add fixed-now ~s45))
+  =^  moves  core  (on-agent:core /shared-manifest/~nec fact)
+  =/  delayed  -:(arvo core /shared-manifest-timeout/~nec wake)
+  ;:  weld
+    (expect-eq !>(1) !>(rev:(~(got by remote-manifests:(saved taken)) ~nec)))
+    (expect-eq !>([0 *@da ~]) !>((~(got by remote-manifests:(saved core)) ~nec)))
+    (expect-eq !>(~[[%pass /shared-manifest/~nec %agent [~nec %seer] %leave ~]]) !>((passes moves)))
+    (expect-eq !>(~) !>((passes delayed)))
+  ==
+::
 ::  browsing a ship's shared files takes the first manifest it sends and
 ::  leaves the subscription; a later fact on that wire, from a ship that
 ::  never kicked, changes nothing
