@@ -5,8 +5,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-const IMPORT_RUNES = new Set(["/+", "/-", "/=", "/*"]);
-
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
@@ -31,7 +29,7 @@ export function declaredBaseFiles(deskDir) {
 // The files an import line names, as paths relative to the desk root.
 export function importedFiles(line) {
   const match = line.match(/^(\/[-+=*])\s+(.*)$/);
-  if (!match || !IMPORT_RUNES.has(match[1])) return [];
+  if (!match) return [];
   const rune = match[1];
   const body = match[2].replace(/::.*$/, "").trim();
   if (rune === "/=" || rune === "/*") {
@@ -50,23 +48,31 @@ export function importedFiles(line) {
     .map((name) => dir + "/" + name);
 }
 
-function present(installed, ref) {
-  return installed.has(ref) || installed.has(ref + ".hoon");
+function present(installed, ref, named = false) {
+  if (installed.has(ref + ".hoon")) return true;
+  if (!named) return installed.has(ref);
+  // Clay can split a /+ or /- name at a hyphen, e.g. language-server/complete.
+  for (let i = ref.indexOf("-"); i !== -1; i = ref.indexOf("-", i + 1)) {
+    if (installed.has(ref.slice(0, i) + "/" + ref.slice(i + 1) + ".hoon")) return true;
+  }
+  return false;
 }
 
 // problems: [{ file, line, import }] for imports with no installed file.
 export function deskImportProblems(deskDir, installMarks = {}) {
-  const installed = new Set(
-    walk(deskDir).map((path) => relative(deskDir, path).split("\\").join("/")),
-  );
+  const files = walk(deskDir).map((path) => relative(deskDir, path).split("\\").join("/"));
+  const installed = new Set(files);
   for (const path of declaredBaseFiles(deskDir)) installed.add(path);
   const problems = [];
-  for (const path of walk(deskDir)) {
-    if (!path.endsWith(".hoon")) continue;
-    const file = relative(deskDir, path).split("\\").join("/");
-    readFileSync(path, "utf8").split("\n").forEach((text, index) => {
-      for (const ref of importedFiles(text)) {
-        if (!present(installed, ref)) problems.push({ file, line: index + 1, import: ref });
+  for (const file of files) {
+    if (!file.endsWith(".hoon")) continue;
+    let continuation = "";
+    readFileSync(join(deskDir, file), "utf8").split("\n").forEach((text, index) => {
+      const line = continuation + text;
+      const named = /^\/[+-]\s/.test(line);
+      continuation = named && line.split("::", 1)[0].trimEnd().endsWith(",") ? line.slice(0, 2) + " " : "";
+      for (const ref of importedFiles(line)) {
+        if (!present(installed, ref, named)) problems.push({ file, line: index + 1, import: ref });
       }
     });
   }
