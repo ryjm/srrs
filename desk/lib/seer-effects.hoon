@@ -24,9 +24,8 @@
   ^-  @t
   ::  Copied items already carry the publisher's full header.
   =/  body  ?:(=(':-  :~\0a' (end [3 7] raw)) (clean-body raw) raw)
-  %-  of-wain:format
-  %+  weld  (front-to-wain fro)
-  (to-wain:format (cat 3 ';>\0a' body))
+  ::  Splitting the body into line atoms loses NUL bytes before LF.
+  (of-wain:format (snoc (front-to-wain fro) (cat 3 ';>\0a' body)))
 ::
 ++  create-item
   ::  A filtered union can crash while bunting a gate's default sample.

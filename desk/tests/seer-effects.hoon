@@ -145,6 +145,19 @@
     (expect-eq !>(['Copy' 'alpha;>beta' 'tail;>']) !>((item-text:effects copied)))
   ==
 ::
+++  test-card-line-end-bytes
+  ^-  tang
+  =/  text=@t  'café\00\0anext\00\00\0aline'
+  =/  ops  ~[new-stack %*(. new-card front text)]
+  =/  fences  (capture-preconditions:effects ~zod ~ ops)
+  =/  result  (validate-plan:effects ~zod fixed-now ~ ~ ops fences)
+  =/  card  (~(got by items:(~(got by candidate.result) %s1)) %c1)
+  =/  edited  (edit-item:effects ~zod fixed-now card 'B' 'question' text)
+  ;:  weld
+    (expect-eq !>(['A' text 'back']) !>((item-text:effects card)))
+    (expect-eq !>(['B' 'question' text]) !>((item-text:effects edited)))
+  ==
+::
 ++  test-failed-intermediate-is-atomic
   ^-  tang
   =/  bad  %*(. new-card stack %missing)
