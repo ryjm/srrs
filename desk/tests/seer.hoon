@@ -4451,11 +4451,28 @@
         ~zod  stacks  ~  ~  ~  contexts  store.result  ~  ~  ~  ~  ~
         [%stack ~zod %s1]  ~  ~  ~  ~  ~  ~  ~  *agent-state  *learning-state  ~  %.n
       ==
-    ?=(^ (find "name=\"locator\" value=\"{expected}\"" html))
+    :-  ?=(^ (find "name=\"locator\" value=\"{expected}\"" html))
+    ?=(^ (find ">1 file ·" html))
   ;:  weld
-    (expect-eq !>(%.y) !>((offered %listing '/~zod/base/notes' "/~zod/base/notes/file/txt")))
-    (expect-eq !>(%.y) !>((offered %listing '/notes' "/notes/file/txt")))
-    (expect-eq !>(%.n) !>((offered %full '/~zod/base' "/~zod/base/notes/file/txt")))
+    (expect-eq !>([%.y %.y]) !>((offered %listing '/~zod/base/notes' "/~zod/base/notes/file/txt")))
+    (expect-eq !>([%.y %.y]) !>((offered %listing '/notes' "/notes/file/txt")))
+    (expect-eq !>([%.n %.n]) !>((offered %full '/~zod/base' "/~zod/base/notes/file/txt")))
+  ==
+::
+++  test-clay-count-labels
+  ^-  tang
+  =/  render
+    |=  [total=@ud hits=(list path)]
+    (en-xml:html (clay-results:index ~zod "/apps/seer/stack/~zod/s1" %base total hits))
+  =/  one  (render 1 ~[/one/txt])
+  =/  filtered  (render 2 ~[/one/txt])
+  =/  both  (render 2 ~[/one/txt /two/txt])
+  ;:  weld
+    (expect-eq !>(%.y) !>(?=(^ (find "showing 1 of 1 match · 1 file in base" one))))
+    (expect-eq !>(%.y) !>(?=(^ (find "whole desk · 1 file as a listing" one))))
+    (expect-eq !>(%.y) !>(?=(^ (find "1 of 1 match · 2 files" filtered))))
+    (expect-eq !>(%.y) !>(?=(^ (find "2 of 2 matches · 2 files" both))))
+    (expect-eq !>(%.y) !>(?=(^ (find "0 of 0 matches · 0 files" (render 0 ~)))))
   ==
 ::
 ::  the clay picker links each file back to the stack page that asked;

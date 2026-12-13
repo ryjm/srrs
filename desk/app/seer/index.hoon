@@ -45,11 +45,9 @@
       ?:  (gte k (lent stem))  acc
       $(acc (~(put in acc) (scag k stem)), k +(k))
     aor
-  =/  meta=tape
-    ;:  weld
-      "showing {<(lent shown)>} of {<(lent hits)>} matches"
-      " · {<total>} files in {(trip dek)}"
-    ==
+  =/  matches  ?:(?=([* ~] hits) "1 match" "{<(lent hits)>} matches")
+  =/  files  ?:(=(total 1) "1 file" "{<total>} files")
+  =/  meta=tape  "showing {<(lent shown)>} of {matches} · {files} in {(trip dek)}"
   ;ul.clay-results
     ;li.clay-results-meta
       ; {meta}
@@ -65,7 +63,7 @@
             =href          desk-href
             =data-locator  desk-loc
             =hx-boost      "false"
-            ;+  ;/  "whole desk · {<total>} files as a listing"
+            ;+  ;/  "whole desk · {files} as a listing"
           ==
         ==
     ;+  ?^  hits  ;span.hidden;
@@ -6028,6 +6026,7 @@
     =/  total=@ud  (lent members)
     =/  shown=(list @t)  (scag 200 `(list @t)`members)
     =/  summary-copy=tape
+      ?:  =(total 1)  "1 file · attach if needed"
       ?:  =(total (lent shown))
         "{<total>} files · attach the ones you need"
       "{<(lent shown)>} of {<total>} files · attach the ones you need"
