@@ -3280,7 +3280,12 @@
       %collect-retained
     collect-retained
       %import-account
-    ?.  (account-fields-valid:oa access.act refresh.act account.act scopes.act)
+    ::  Typed operator imports do not pass through +parse-pasted.
+    ?.  ?&  (account-fields-valid:oa access.act refresh.act account.act scopes.act)
+            ?|  system-authorized
+                !(wrong-provider:oa provider.act access.act account:(jwt-account:oa access.act))
+            ==
+        ==
       (fail-action %invalid %invalid-account)
     ::  a new sign-in fences any renewal of the slot it replaces: the
     ::  serial keeps counting so a late rotation can never match.

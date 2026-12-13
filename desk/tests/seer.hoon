@@ -2908,6 +2908,27 @@
     (expect-eq !>('') !>(response.question))
   ==
 ::
+++  test-typed-import-checks-provider
+  ^-  tang
+  =/  replace
+    |=  [provider=ai-provider method=account-method access=@t]
+    =/  core  (do ag [%import-account provider %api-key 'opaque' '' 'original' ~ ''])
+    =/  cmd  (command-for core [%import-account provider method access '' 'replacement' ~ ''])
+    =^  cards  core  (on-poke:core %seer-action !>(cmd))
+    =/  account  (~(got by (peek-accounts core)) provider)
+    :*  (json-text (peek-receipt core cmd) 'reason')
+        account.account
+        (lent (requests cards))
+        (lent (cancels cards))
+    ==
+  =/  rejected  ['invalid-account' 'original' 0 0]
+  ;:  weld
+    (expect-eq !>(rejected) !>((replace %codex %api-key 'sk-ant-api03-test-key')))
+    (expect-eq !>(rejected) !>((replace %claude %api-key 'sk-test-codex-key')))
+    (expect-eq !>(rejected) !>((replace %claude %oauth codex-access-token)))
+    (expect-eq !>(['ok' 'replacement' 1 1]) !>((replace %codex %oauth codex-access-token)))
+  ==
+::
 ::  A signed-in provider starts queued work as the ship's own request.
 ::
 ++  test-imported-account-dispatches-pending-question
