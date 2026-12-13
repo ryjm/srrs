@@ -63,16 +63,19 @@
     ?~  context.query
       (fall (~(get by read-indexes.control) scope) *agent-read-index)
     (fall (~(get by context-index.control) u.context.query) *agent-read-index)
+  ::  Only a status-filtered list scans the whole scope. Exact IDs
+  ::  already have a status in the indexed row summary.
+  =/  scan-status=(unit @tas)
+    ?:(?&(?=(^ context.query) ?=(~ id.query)) status.query ~)
   =/  page-index=agent-read-index
-    ?:  ?=(^ context.query)
-      ?~  status.query  index
+    ?^  scan-status
       ?:  (gth total.index 64)  index
       =/  selected
         %+  skim  ~(tap in keys.index)
         |=  key=entity-key
         =/  source  (~(get by contexts.data.view) id.key)
         ?~  source  %.n
-        =(u.status.query ?:(active.u.source status.u.source %archived))
+        =(u.scan-status ?:(active.u.source status.u.source %archived))
       index(keys (silt selected), total (lent selected))
     ?.  =(%orientation kind.query)  index
     %-  fall
@@ -606,7 +609,7 @@
     ^-  json
     ?.  ?=(~ (agent-read-error query))
       (error 'invalid-query')
-    ?:  ?&(?=(^ context.query) (gth total.index 64))
+    ?:  ?&(?=(^ scan-status) (gth total.index 64))
       (error 'limit-exceeded')
     ?:  ?&  =(%card kind.query)
             ?=(~ (agent-stack our (fall owner.query our) (need stack.query) view))
@@ -638,8 +641,7 @@
       ?~  exact-key
         (index-page keys.page-index after +(limit.query))
       =/  key  u.exact-key
-      ?:  ?=(^ context.query)
-        ?:((~(has in keys.page-index) key) ~[key] ~)
+      ?:  ?&(?=(^ context.query) !(~(has in keys.index) key))  ~
       =/  summary  (~(get by read-summaries.control) key)
       ?~  summary  ~
       =/  scopes  (agent-read-scopes kind.key u.summary)

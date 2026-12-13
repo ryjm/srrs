@@ -4556,6 +4556,41 @@
     (expect-eq !>(%.y) !>(?=(^ (peek-stack core %other))))
   ==
 ::
+++  test-indexed-context-history
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'One' ~])
+  =/  scope=context-scope  [%stack ~zod %s1 ~]
+  =.  core  (do core [%add-context-source %old scope %note 'Old' '' 'Text'])
+  =.  core  (do core [%remove-context-source %old])
+  =.  core
+    =/  remaining=@ud  64
+    |-
+    ?:  =(0 remaining)  core
+    =/  id=@tas  (cat 3 'note-' (scot %ud remaining))
+    =.  core  (do core [%add-context-source id scope %note 'Note' '' 'Text'])
+    $(remaining (dec remaining))
+  =/  query  %*(. read-query kind %context, context `scope, limit 64, max-bytes 262.144)
+  =/  ids
+    |=  page=json
+    (turn (json-rows page 'contexts') |=(row=json (json-text row 'context_id')))
+  =/  first  (peek-read core query)
+  =/  cursor  (json-field first 'next_cursor')
+  =/  rest=(list @t)
+    ?.  ?=([%s *] cursor)  ~
+    (ids (peek-read core query(cursor `p.cursor)))
+  =/  all-ids  (weld (ids first) rest)
+  =/  wrong-status  (peek-read core query(id `%old, status `%ready))
+  =/  wrong-scope  (peek-read core query(id `%old, context `[%stack ~zod %other ~]))
+  ;:  weld
+    (expect-eq !>('ok') !>((json-text first 'status')))
+    (expect-eq !>(1) !>((lent rest)))
+    (expect-eq !>(65) !>((lent ~(tap in (sy all-ids)))))
+    (expect-eq !>(~['old']) !>((ids (peek-read core query(id `%old, status `%archived)))))
+    (expect-eq !>(~['note-1']) !>((ids (peek-read core query(id `%note-1, status `%ready)))))
+    (expect-eq !>('not-found') !>((json-text wrong-status 'status')))
+    (expect-eq !>('not-found') !>((json-text wrong-scope 'status')))
+  ==
+::
 ++  test-scoped-context-status-after-archive
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'One' ~])
