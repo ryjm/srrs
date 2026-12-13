@@ -301,10 +301,16 @@
 ++  account-fields-valid
   |=  [access=@t refresh=@t account=@t scopes=@t]
   ^-  ?
+  ::  +auth-headers copies these fields verbatim into HTTP headers.
+  =/  header-text
+    |=  [text=@t limit=@ud]
+    ?&  (bounded-text:ev text limit)
+        (levy (trip text) |=(ch=@ ?&((gte ch 32) !=(ch 127))))
+    ==
   ?&  !=('' access)
-      (bounded-text:ev access 16.384)
+      (header-text access 16.384)
       (bounded-text:ev refresh 16.384)
-      (bounded-text:ev account 512)
+      (header-text account 512)
       (bounded-text:ev scopes 1.024)
   ==
 ::

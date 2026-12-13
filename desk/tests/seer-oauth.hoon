@@ -168,6 +168,25 @@
     (expect-eq !>(~) !>((parse-token-response:oa %claude fixed-now 'garbage')))
   ==
 ::
+++  test-credential-header-controls
+  ^-  tang
+  =/  accepted
+    |=  [access=@t account=@t]
+    =/  body
+      %-  en:json:html
+      %-  json-object
+      :~  ['access_token' s+access]
+          ['account' (json-object ~[['uuid' s+account]])]
+      ==
+    ?=(^ (parse-token-response:oa %claude fixed-now body))
+  ;:  weld
+    (expect-eq !>(%.n) !>((accepted 'first\0d\0asecond' 'acct')))
+    (expect-eq !>(%.n) !>((accepted 'opaque' 'first\0asecond')))
+    (expect-eq !>(%.n) !>((account-fields-valid:oa 'first\00second' '' '' '')))
+    (expect-eq !>(%.n) !>((account-fields-valid:oa 'opaque' '' 'first\0dsecond' '')))
+    (expect-eq !>(%.y) !>((accepted 'opaque' 'Account name')))
+  ==
+::
 ++  test-grant-must-fit-account
   ^-  tang
   =/  accepted
