@@ -4,7 +4,9 @@ Seer is a spaced-repetition application for Urbit. It stores local stacks, subsc
 
 `/stack/<name>` is public. Other ships and guest channels receive card content with new-card scheduling defaults, no last review, and an empty review queue. The owner gets the full stack on watch and full updates on `/seer-primary`. Live updates on `/stack/<name>` share content only; answers and review timers stay local.
 
-The browser interface uses server-rendered Hoon and HTMX 2.0.2, vendored into the desk and served by the agent itself; pages load with no external requests. Seer has no React build, JavaScript bundle, or client-side state store. One inline script, shared by every page, adds keyboard navigation and review shortcuts: Space reveals the answer, then grades Good. Every action still works without it.
+Seer renders HTML in Hoon and serves HTMX 2.0.2 from the desk. The shared inline script adds keyboard navigation and review shortcuts: Space reveals the answer, then grades Good.
+
+Reviews use SM-2 by default. With [RWKV scheduling](RWKV.md) enabled and configured, the browser fetches the manifest, engine, and weights from the configured locations, which can be external. The browser runs the model in a Web Worker and sends predictions back to the ship. Without fresh predictions, Seer uses the SM-2 queue.
 
 ## Browser workflows
 
@@ -178,7 +180,7 @@ with `node --test tools/check-ship-alignment.test.mjs`.
 - POST routes decode typed commands and record authoritative effect receipts before rendering the result.
 - A review grade form posts to `/apps/seer/actions/conditional-answer` with `head-revision`, the revision of the card it shows; `/seer/stacks.json` returns the same value beside `review`. The ship records the answer only while that card is still the review head at that revision, its row is stored under its own name, and, for a card in one of the ship's own stacks, the review slot under its name holds no other card. Otherwise it records an `answered-item` receipt with status `conflict` and reason `review-head-moved`, `review-card-changed`, `review-card-misfiled` or `review-slot-taken`, logs and schedules nothing, and answers 409. The last two hold at the current revision until the stored rows change, so the review page shows such a card without grade forms. A desk without that route answers 404 and grades nothing. Old pages post to `/apps/seer/actions/answer`, which grades the named card as before.
 - `hx-boost`, `hx-target`, `hx-select`, and `hx-swap` replace the `#seer-app` fragment.
-- Each route also returns usable HTML when JavaScript is unavailable. The one exception is the local-file context source, which needs the inline script to read the file.
+- Pages and ordinary forms work without JavaScript. Selecting a local file and computing RWKV predictions require JavaScript.
 - The shared app shell adds Vim-style navigation: `j`/`k` move between targets and wrap through stack cards, `J`/`K` and `d`/`u` scroll, `gg`/`G` jump, `gr`/`gi`/`gl`/`gs` change sections, `za`/`zo`/`zc`/`zR`/`zM` control disclosures, `i` enters a focused form, `ga` opens the assistant, and `?` opens the shortcut guide.
 - Review adds `space` to flip, `1`–`4` to grade, a session progress bar, and disclosure state that survives fragment swaps.
 
