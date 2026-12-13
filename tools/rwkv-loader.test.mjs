@@ -496,6 +496,22 @@ test("a review with cards left runs on every request", async () => {
   assert.equal(page.reads(), 5);
 });
 
+test("an empty review starts a new quiet minute after the clock moves back", async () => {
+  const page = await clocked({ fresh: true });
+  page.clock.now = 3_600_000;
+  await page.request(reviewView(0));
+  page.configure({ head: 4, fresh: false });
+  page.clock.now = 5_000;
+  await page.request(reviewView(0));
+  assert.deepEqual(postedHeads(page.posts), ["4"]);
+  page.clock.now = 60_000;
+  await page.request(reviewView(0));
+  assert.equal(page.reads(), 2);
+  page.clock.now = 65_000;
+  await page.request(reviewView(0));
+  assert.equal(page.reads(), 3);
+});
+
 test("an idle empty review notices an answer made elsewhere within a minute", async () => {
   const page = await clocked({ fresh: true });
   await page.request(reviewView(0));
