@@ -164,7 +164,10 @@ async function stubShip(revlog, head, shipNow) {
   const fetch = async (url, init) => {
     if (init?.method === "POST") {
       posts.push({ url, init });
-      return { ok: true };
+      return Response.json({
+        status: "ok", action: "rwkv-predictions",
+        operation_id: `rwkv-${head}-${shipNow}`, idempotency_epoch: "~2026.9.2",
+      });
     }
     gets.push([url, init?.credentials]);
     if (url in store && (init?.credentials ?? "same-origin") === "omit") return { ok: false, status: 403 };

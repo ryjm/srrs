@@ -228,12 +228,13 @@
       }
       if (config.head === null || config.fresh) return null;
       var engine = await engineFor(deps, config, held);
+      var operationId = "rwkv-" + config.head + "-" + config.now_ms;
       var body;
       try {
         // the ship's clock, the one its revlog uses: a browser clock behind
         // the newest answer would query before the history it replays
         var rows = await engine.predict({ now_ms: config.now_ms, events: config.revlog });
-        body = pokeBody(config, rows, "rwkv-" + config.head + "-" + config.now_ms);
+        body = pokeBody(config, rows, operationId);
       } catch (err) {
         // the engine may be broken; the next run loads a new one
         release(held);
@@ -246,7 +247,12 @@
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: body,
       });
-      if (!res.ok) throw new Error("rwkv: poke " + res.status);
+      if (res.status !== 200) throw new Error("rwkv: poke " + res.status);
+      var receipt = await res.json();
+      if (!receipt || receipt.status !== "ok" || receipt.action !== "rwkv-predictions" ||
+          receipt.operation_id !== operationId || receipt.idempotency_epoch !== config.idempotency_epoch) {
+        throw new Error("rwkv: invalid prediction receipt");
+      }
       return body;
     } catch (err) {
       console.warn(err);
