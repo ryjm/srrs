@@ -596,9 +596,10 @@ Sign-in requests expire after 15 minutes. A failed request names its reason
 (`expired`, `device-auth-disabled`, `denied`, `unreachable`,
 `invalid-login-challenge`) and offers **Try again**. **Sign out on this ship**
 removes the account from this ship only; the provider account is unchanged.
-**Refresh model list** re-reads the provider's catalog (Codex from
-`chatgpt.com/backend-api/codex/models`, Claude from
-`api.anthropic.com/v1/models`) and replaces it in one state change.
+**Refresh model list** requests the provider's catalog. Codex uses
+`/v1/models` for API keys and `/backend-api/codex/models` otherwise.
+Claude uses `/v1/models`. A successful response with usable profiles
+replaces the list in one state change.
 
 The same actions are available from the Dojo:
 
@@ -626,16 +627,19 @@ that machine, or sign the ship in through its own flow instead of importing.
 
 ### What leaves the ship
 
-A provider request carries exactly the frozen packet shown in Inbox — its
-`canonical_prompt` and the selected model — and nothing else from the
-library. Codex requests go to `chatgpt.com/backend-api/codex/responses` with
-`Authorization`, `chatgpt-account-id` (OAuth accounts), and the
-`originator`/`User-Agent` values the Codex client sends. Claude requests go
-to `api.anthropic.com/v1/messages` with `anthropic-version`, the account's
-authorization header (`x-api-key` for API keys), and
-`anthropic-beta: oauth-2025-04-20` for OAuth and setup-token accounts.
-Request bodies never contain a `tools` field, so the provider cannot call
-back into the ship.
+The frozen packet supplies the library content. Seer sends its prompt, the
+selected model, and fixed instructions to return the requested JSON.
+
+- Codex uses the OpenAI Responses API at `/v1/responses` for API keys and
+  `/backend-api/codex/responses` otherwise. Both send `Authorization`,
+  `originator`, and `User-Agent`. Only OAuth accounts with an account ID
+  send `chatgpt-account-id`.
+- Claude uses `/v1/messages` with `anthropic-version`. API keys use
+  `x-api-key`. OAuth and setup-token accounts use `Authorization` and
+  `anthropic-beta: oauth-2025-04-20`.
+
+Request bodies never contain a `tools` field. Neither provider gets tools
+to call back into the ship.
 
 **Policy caveat.** The OAuth flows drive first-party client identities (the
 public Codex and Claude client IDs, with their compatibility headers) from
