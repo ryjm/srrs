@@ -4082,6 +4082,21 @@
   =/  prepared  +:(on-poke:browser %handle-http-request !>(['web-check' request]))
   (expect-eq !>('ok') !>((json-text (peek-receipt prepared cmd) 'status')))
 ::
+++  test-model-slug-lookup
+  ^-  tang
+  =/  core  (connect ag %codex)
+  =/  lookup
+    |=  id=@tas
+    ^-  (unit assistant-model)
+    =/  res  (on-peek:core /x/assistant-model/[id])
+    ?>  ?=([~ ~ *] res)
+    (need ((soft ,(unit assistant-model)) q.q.u.u.res))
+  =/  found  (need (lookup %codex-test))
+  ;:  weld
+    (expect-eq !>(%codex-test) !>(id.found))
+    (expect-eq !>(`~) !>((mole |.((lookup (@tas '1missing'))))))
+  ==
+::
 ++  test-model-resume-after-catalog-refresh
   ^-  tang
   =/  core  (connect ag %codex)

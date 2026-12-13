@@ -502,7 +502,7 @@
         [%x %idempotency-epoch ~]
       ``noun+!>(epoch.operating.state)
         [%x %assistant-model @ ~]
-      ``noun+!>((~(get by models.state) (slav %tas i.t.t.path)))
+      ``noun+!>((~(get by models.state) (@tas i.t.t.path)))
         [%x %accounts ~]
       ``noun+!>(account-views:sc)
         [%x %operation-result @ ~]
