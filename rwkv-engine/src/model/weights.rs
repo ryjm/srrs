@@ -57,18 +57,21 @@ impl WeightMap {
                     values
                         .try_reserve_exact(len)
                         .map_err(|_| io::ErrorKind::OutOfMemory)?;
-                    for (index, &byte) in codes.iter().enumerate() {
-                        let code = byte as i8;
-                        if code == i8::MIN
-                            || !scales[index / shape[1]].is_finite()
-                            || scales[index / shape[1]] <= 0.0
-                        {
-                            return Err(io::Error::new(
-                                io::ErrorKind::InvalidData,
-                                "invalid int8 weight",
-                            ));
+                    let invalid = || {
+                        io::Error::new(io::ErrorKind::InvalidData, "invalid int8 weight")
+                    };
+                    for (row, scale) in codes.chunks_exact(shape[1]).zip(scales) {
+                        // Cursor::floats already checked that each scale is finite.
+                        if scale <= 0.0 {
+                            return Err(invalid());
                         }
-                        values.push(finite_weight(code as f32 * scales[index / shape[1]])?);
+                        for &byte in row {
+                            let code = byte as i8;
+                            if code == i8::MIN {
+                                return Err(invalid());
+                            }
+                            values.push(finite_weight(code as f32 * scale)?);
+                        }
                     }
                     values
                 }
