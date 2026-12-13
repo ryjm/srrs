@@ -5397,7 +5397,7 @@
           ;*
           %+  turn  stack-list
           |=  [name=@tas =stack]
-          (stack-card our name stack %.y)
+          (stack-card our name stack)
         ==
       ==
       ;section.panel.form-panel.desktop-only
@@ -5445,7 +5445,7 @@
           ;*
           %+  turn  sub-list
           |=  [[owner=@p name=@tas] =stack]
-          (stack-card owner name stack %.n)
+          (stack-card owner name stack)
         ==
       ==
       ;section.panel.form-panel.desktop-only
@@ -5468,7 +5468,7 @@
     ==
   ::
   ++  stack-card
-    |=  [owner=@p name=@tas =stack owned=?]
+    |=  [owner=@p name=@tas =stack]
     ^-  manx
     ;article.stack-row
       ;a.stack-link(href (stack-url owner name), data-key-item "stack|{(scow %p owner)}|{(tas-tape name)}")
