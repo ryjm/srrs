@@ -1045,6 +1045,8 @@
     =.  control  (one [%stack who %root id])
     =/  prev  (agent-stack owner who id before)
     =/  next  (agent-stack owner who id after)
+    ::  Only local cards have provenance outside the stack.
+    ?:  ?&(!=(who owner) =(prev next))  control
     =/  old-items=items  ?~(prev ~ items.u.prev)
     =/  new-items=items  ?~(next ~ items.u.next)
     =/  rows  ~(tap by (~(uni by old-items) new-items))
