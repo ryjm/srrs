@@ -126,6 +126,23 @@
     (expect-eq !>([%failed %denied]) !>((parse-poll:oa 401 '{"error":"unauthorized"}')))
   ==
 ::
+++  test-grant-expiry-bounds-use
+  ^-  tang
+  =/  status
+    |=  [token=@t seconds=@ud at=@da]
+    =/  body
+      %-  en:json:html
+      (json-object ~[['access_token' s+token] ['expires_in' (numb:enjs:format seconds)]])
+    =/  grant  (need (parse-token-response:oa %codex fixed-now body))
+    (renewal-state:oa (oauth-account '' expires.grant idle-renewal) at)
+  ;:  weld
+    (expect-eq !>(%expired) !>((status 'opaque' 0 fixed-now)))
+    (expect-eq !>(%expired) !>((status 'opaque' 60 (add fixed-now ~m1))))
+    (expect-eq !>(%expired) !>((status account-jwt 600 (add fixed-now ~m10))))
+    (expect-eq !>(%expired) !>((status account-jwt 7.200 in-one-hour)))
+    (expect-eq !>(%usable) !>((status account-jwt 600 fixed-now)))
+  ==
+::
 ++  test-parse-token-response
   ^-  tang
   =/  codex-body
@@ -161,7 +178,7 @@
     (expect-eq !>('user-1') !>(account.claude))
     (expect-eq !>('person@example.com') !>(label.claude))
     (expect-eq !>('user:inference user:profile') !>(scopes.claude))
-    (expect-eq !>(~) !>(expires.short))
+    (expect-eq !>(`(add fixed-now ~s10)) !>(expires.short))
     (expect-eq !>('') !>(refresh.short))
     (expect-eq !>(~) !>((parse-token-response:oa %codex fixed-now '{"refresh_token":"only"}')))
     (expect-eq !>(~) !>((parse-token-response:oa %codex fixed-now '{"access_token":""}')))

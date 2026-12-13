@@ -320,10 +320,11 @@
   =/  lifetime  (get-number:net u.jon 'expires_in')
   =/  hint  (jwt-expiry u.access)
   =/  expires=(unit @da)
-    ?^  hint  hint
-    ?~  lifetime  ~
-    ?.  ?&((gth u.lifetime 60) (lte u.lifetime 31.536.000))  ~
-    `(add now (mul u.lifetime ~s1))
+    ?~  lifetime  hint
+    ?:  (gth u.lifetime 31.536.000)  hint
+    ::  A JWT hint can shorten a grant, never extend it.
+    =/  deadline=@da  (add now (mul u.lifetime ~s1))
+    `(min deadline (fall hint deadline))
   =/  id-token  (fall (get-string:net u.jon 'id_token') '')
   =/  [account=@t label=@t]
     ?-  provider
