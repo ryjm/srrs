@@ -148,6 +148,42 @@
     (expect-eq !>(~) !>((tool-call-error:api tool prepared)))
   ==
 ::
+++  test-mcp-packet-bounds
+  ^-  tang
+  =/  capture=(map @t argument:tool:mcp)
+    (my ~[['capture_id' %string 'cap'] ['selections' %string '[]']])
+  =/  question=(map @t argument:tool:mcp)
+    %-  my
+    :~  ['question_id' %string 'ask']
+        ['owner' %string '~zod']
+        ['stack_id' %string 's1']
+        ['card_id' %string 'c1']
+        ['prompt' %string 'Explain']
+        ['selections' %string '[]']
+    ==
+  =/  profile  *assistant-model
+  =/  defaults  (mutation-action:api %prepare-capture ~zod capture `profile)
+  ?>  ?=(%prepare-capture -.defaults)
+  =/  admitted
+    |=  [key=@t value=argument:tool:mcp]
+    =/  prepare  (~(put by capture) key value)
+    =/  ask  (~(put by question) key value)
+    =/  first  (mole |.((mutation-action:api %prepare-capture ~zod prepare `profile)))
+    =/  second  (mole |.((mutation-action:api %ask-card ~zod ask `profile)))
+    [?=(^ first) ?=(^ second)]
+  ;:  weld
+    (expect-eq !>([131.072 32.768]) !>([max-bytes.defaults excerpt-bytes.defaults]))
+    (expect-eq !>([%.y %.y]) !>((admitted 'max_bytes' %string '1024')))
+    (expect-eq !>([%.y %.y]) !>((admitted 'excerpt_bytes' %string '1')))
+    (expect-eq !>([%.n %.n]) !>((admitted 'max_bytes' %string '1023')))
+    (expect-eq !>([%.n %.n]) !>((admitted 'excerpt_bytes' %string '0')))
+    (expect-eq !>([%.n %.n]) !>((admitted 'max_bytes' %number 1.024)))
+    (expect-eq !>([%.n %.n]) !>((admitted 'excerpt_bytes' %string '131073')))
+    (expect-eq !>([%.y %.y]) !>((admitted 'selections' %string '[{"source_id":"note","start":0,"end":131072,"include":true,"mandatory":false}]')))
+    (expect-eq !>([%.n %.n]) !>((admitted 'selections' %string '[{"source_id":"note","start":131073,"end":null,"include":true,"mandatory":false}]')))
+    (expect-eq !>([%.n %.n]) !>((admitted 'selections' %string '[{"source_id":"note","start":0,"end":131073,"include":true,"mandatory":false}]')))
+  ==
+::
 ++  test-ordered-stack-and-cards
   ^-  tang
   =/  ops  ~[new-stack new-card]
