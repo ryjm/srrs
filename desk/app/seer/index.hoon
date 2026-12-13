@@ -162,6 +162,35 @@
   =/  shared-active=?  ?=(%subscriptions -.page)
   =/  activity-active=?  ?=(%activity -.page)
   =/  settings-active=?  ?=(%settings -.page)
+  =/  card-panels=?
+    ?|  ?=(?(%stack %stack-browse) -.page)
+        ?&(review-active ?=(^ reviews) ?=(^ models))
+    ==
+  ::  Group active sources once for the panels. Keep the full map for
+  ::  frozen packets, which can still refer to archived sources.
+  =/  panel-sources=(jar context-scope [@tas context-source])
+    ?.  card-panels  ~
+    %+  roll  ~(tap by contexts)
+    |=  [row=[@tas src=context-source] acc=(jar context-scope [@tas context-source])]
+    ?.  ?&(active.src.row ?=(%stack -.scope.src.row))  acc
+    (~(add ja acc) scope.src.row row)
+  =/  available-models=(list [@tas assistant-model])
+    ?.  ?|(card-panels inbox-active)  ~
+    =/  role-rank
+      |=  role=omp-role
+      ^-  @ud
+      ?-  role
+        %smol     0
+        %default  1
+        %slow     2
+      ==
+    %+  sort  ~(tap by models)
+    |=  [a=[@tas assistant-model] b=[@tas assistant-model]]
+    =/  a-rank=@ud  (role-rank role.+.a)
+    =/  b-rank=@ud  (role-rank role.+.b)
+    ?:  =(a-rank b-rank)
+      (lth -.a -.b)
+    (lth a-rank b-rank)
   =<  (identify-posts document)
   |%
   ++  identify-posts
@@ -818,8 +847,7 @@
   ++  capture-packet-form
     |=  [capture-id=@tas prepared=?]
     ^-  manx
-    =/  available  ordered-assistant-models
-    ?~  available
+    ?~  available-models
       ;p.muted
         ;a(href "/apps/seer/settings"): Connect an assistant
         ; to prepare sources for this draft.
@@ -838,7 +866,7 @@
         ;label
           ;span: Assistant
           ;select(name "model", required "")
-            ;*  %+  turn  available
+            ;*  %+  turn  available-models
                 |=  [id=@tas profile=assistant-model]
                 ;option(value (trip id)): {(model-option-label profile)}
           ==
@@ -4312,7 +4340,6 @@
       %+  skip  requests
       |=  [id=@tas request=change-request]
       ?=(?(%applied %rejected) status.request)
-    =/  available-models  ordered-assistant-models
     =/  waiting=?  (changes-waiting requests)
     ;section.inbox-page
       ;header.page-head
@@ -5849,8 +5876,8 @@
   ++  context-panel
     |=  [owner=@p stack-name=@tas card=(unit @tas)]
     ^-  manx
-    =/  rows=(list [@tas context-source])
-      (scope-contexts owner stack-name card %.y)
+    =/  rows
+      (ordered-contexts (~(get ja panel-sources) [%stack owner stack-name card]))
     =/  waiting=?  (contexts-waiting rows)
     =/  scope-key=tape
       ?~(card "stack" "card|{(tas-tape u.card)}")
@@ -6409,10 +6436,6 @@
             chrome=?
         ==
     ^-  manx
-    =/  available-models=(list [@tas assistant-model])
-      ordered-assistant-models
-    =/  prompt-sources=(list [@tas context-source])
-      (prompt-contexts owner stack-name item-name)
     =/  question-attrs=mart
       :~  [%name "question"]
           [%required ""]
@@ -6454,7 +6477,11 @@
         ;input(type "hidden", name "stack", value (tas-tape stack-name));
         ;input(type "hidden", name "item", value (tas-tape item-name));
         ;input(type "hidden", name "return", value (trip return));
-        ;+  (context-picker prompt-sources)
+        ;+  %-  context-picker
+            %-  ordered-contexts
+            %+  weld
+              (~(get ja panel-sources) [%stack owner stack-name ~])
+            (~(get ja panel-sources) [%stack owner stack-name `item-name])
         ;+  packet-budget-fields
         ;p.muted: Ask for an explanation, or choose Edit to update this card directly.
         ;p.muted: The assistant receives this card, your message, and the selected sources. Your AI provider may charge for the request.
@@ -6635,28 +6662,14 @@
       ;span: {message}
     ==
   ::
-  ++  scope-contexts
-    |=  [owner=@p stack-name=@tas card=(unit @tas) exact=?]
+  ++  ordered-contexts
+    |=  matched=(list [@tas context-source])
     ^-  (list [@tas context-source])
-    =/  matched=(list [@tas context-source])
-      %+  skim  ~(tap by contexts)
-      |=  [context-id=@tas source=context-source]
-      ?.  ?=(%stack -.scope.source)  %.n
-      ?&  active.source
-          ?:  exact
-            =([%stack owner stack-name card] scope.source)
-          (scope-applies:ev scope.source [%stack owner stack-name card])
-      ==
     %+  sort  matched
     |=  [a=[@tas context-source] b=[@tas context-source]]
     ?:  =(created-at.+.a created-at.+.b)
       (gth -.a -.b)
     (gth created-at.+.a created-at.+.b)
-  ::
-  ++  prompt-contexts
-    |=  [owner=@p stack-name=@tas item-name=@tas]
-    ^-  (list [@tas context-source])
-    (scope-contexts owner stack-name `item-name %.n)
   ::
   ++  contexts-waiting
     |=  rows=(list [@tas context-source])
@@ -6685,25 +6698,6 @@
       %working  "Fetching source…"
       %ready    "Ready"
       %failed   "Needs attention"
-    ==
-  ::
-  ++  ordered-assistant-models
-    ^-  (list [@tas assistant-model])
-    %+  sort  ~(tap by models)
-    |=  [a=[@tas assistant-model] b=[@tas assistant-model]]
-    =/  a-rank=@ud  (role-rank role.+.a)
-    =/  b-rank=@ud  (role-rank role.+.b)
-    ?:  =(a-rank b-rank)
-      (lth -.a -.b)
-    (lth a-rank b-rank)
-  ::
-  ++  role-rank
-    |=  role=omp-role
-    ^-  @ud
-    ?-  role
-      %smol     0
-      %default  1
-      %slow     2
     ==
   ::
   ++  role-name
