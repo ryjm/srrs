@@ -841,15 +841,11 @@
     =.  stacks.state  (~(put by stacks) name.stack stack)
     (?:(publish emit-primary emit-local) [%update-stack our.bol stack])
   ::
-  ++  review-stack
-    |=  owner=@p
+  ++  queue-items
+    |=  due=items
     ^+  this
-    =.  ..emit
-      %.  %.n
-      %~  save-stack  stack-emit
-      %=  stack
-        review-items  items.stack
-      ==
+    ?:  =(due review-items.stack)  this
+    =.  ..emit  (~(save-stack stack-emit stack(review-items due)) %.n)
     ~(update-review stack-emit stak)
   ::
   ++  delete-item
@@ -893,14 +889,7 @@
   ++  add-review-item
     |=  =item
     ^+  this
-    =.  ..emit
-      %.  %.n
-      %~  save-stack  stack-emit
-      %=    stack
-          review-items
-        (~(uni by review-items.stack) (my ~[[name.item item]]))
-      ==
-    ~(update-review stack-emit stak)
+    (queue-items (~(put by review-items.stack) name.item item))
   ::
   ++  delete-review-item
     |=  =item
@@ -2877,7 +2866,8 @@
     ?&  ?=(~ keys)
         ?=(~ moves)
         =(original(operating *agent-state) state(operating *agent-state))
-        !?=(?(%retire-operation-epoch) -.semantic)
+        ::  An already queued card or stack still succeeds without facts.
+        !?=(?(%retire-operation-epoch %raise-item %review-stack) -.semantic)
     ==
   =?  failure  ?&(?=(~ failure) no-change)
     ?:  ?=(?(%archive-orphan-contexts %collect-retained %set-context-egress %update-review %replace-assistant-models %refresh-catalog %clear-account %cancel-work) -.semantic)
@@ -3134,7 +3124,7 @@
     ?>  =(our.bol who.act)
     =/  stack  (~(got by stacks) stak.act)
     =<  abet
-    (~(review-stack stack-emit stack) who.act)
+    (~(queue-items stack-emit stack) items.stack)
     ::
       %edit-item
     ?.  =(our.bol who.act)  (fail-action %unauthorized %wrong-owner)

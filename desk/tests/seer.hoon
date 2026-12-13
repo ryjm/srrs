@@ -1321,6 +1321,41 @@
     !>(?~(counts.facts ~ `(rear counts.facts)))
   ==
 ::
+::  A second command has its own receipt. Neither it nor the scheduled
+::  wake should republish a card that is already due.
+::
+++  test-queued-repeats-stay-quiet
+  ^-  tang
+  =/  feeds
+    |=  cards=(list card:agent:gall)
+    %+  murn  cards
+    |=  c=card:agent:gall
+    ^-  (unit path)
+    ?.  ?=([%give %fact [[?(%seer-primary %seertile) ~] ~] *] c)  ~
+    `i.paths.p.c
+  =/  check
+    |=  act=action
+    ^-  tang
+    =/  core  rwkv-deck
+    =/  before  (peek-queue core)
+    =^  first  core  (run core act)
+    =/  cmd  (command-for core act)
+    =^  again  core  (on-poke:core %seer-action !>(cmd))
+    =/  receipt  (~(got by receipts.operating:(saved core)) [epoch.cmd operation.cmd])
+    =/  due  (add fixed-now ~m15)
+    =/  timer  -:(arvo (when core due) /review-schedule/s1/c1/(scot %da due) wake)
+    ;:  weld
+      (expect-eq !>(5) !>((lent (peek-queue core))))
+      (expect-queue-facts before first core)
+      (expect-eq !>([%ok %ok %none]) !>([status.receipt reason.receipt effect.receipt]))
+      (expect-eq !>(~) !>((feeds again)))
+      (expect-eq !>(~) !>((feeds timer)))
+    ==
+  ;:  weld
+    (check [%raise-item ~zod %s1 %c1])
+    (check [%review-stack ~zod %s1])
+  ==
+::
 ::  every event that changes the review queue tells /seer-primary and
 ::  /seertile the queue it leaves: adding, deleting, raising and
 ::  answering cards, a review timer, reviewing a stack, rwkv config and
