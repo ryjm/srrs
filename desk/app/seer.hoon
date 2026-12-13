@@ -746,7 +746,11 @@
       %update-stack  del(data (shared-stack data.del))
       %delete-stack  del
     ==
-  (emit [%give %fact ~[feed] %seer-primary-delta !>(public)])
+  =/  event=cage  [%seer-primary-delta !>(public)]
+  ::  A new stack can reuse the name, not the old stack's subscribers.
+  ?:  ?=(%delete-stack -.del)
+    (emil (~(fact-kick agentio bol) feed event))
+  (emit [%give %fact ~[feed] event])
 ::
 ++  emit-action
   |=  =action
