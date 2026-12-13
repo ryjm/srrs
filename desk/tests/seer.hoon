@@ -994,17 +994,47 @@
     (expect-eq !>('Edited') !>(title.content:(~(got by items.copied) %c1)))
   ==
 ::
+++  stack-feed-plan
+  |=  [peer=agent:gall op=state-operation]
+  =/  fences  (capture-preconditions:effects ~nec versions.operating:(saved peer) ~[op])
+  =/  staged  (do peer [%propose-change %plan 'Update' 'Update card' ~[op] fences])
+  =/  digest  (need plan:(~(got by changes:(peek-ai staged)) %plan))
+  (run staged [%apply-change %plan digest])
+::
+++  test-stack-feed-ends-on-delete
+  ^-  tang
+  =/  subs=bitt:gall  (my ~[[~[/one] ~zod /stack/shared] [~[/two] guest-id /stack/shared]])
+  =/  peer  (agent-via stack-feed-peer %*(. bol our ~nec, src ~nec, sup subs))
+  =/  wire  /import/~nec/shared
+  =/  core  +:(on-agent:ag wire [%fact (stack-feed-watch peer ~zod)])
+  =/  check
+    |=  cards=(list card:agent:gall)
+    ^-  tang
+    =/  gifts
+      %+  skim  cards
+      |=  c=card:agent:gall
+      |(?=([%give %kick *] c) ?=([%give %fact [[%stack *] *] *] c))
+    ?>  ?=([[%give %fact [[%stack %shared ~] ~] %seer-primary-delta *] *] gifts)
+    =/  delta  !<(primary-delta q.cage.p.i.gifts)
+    =^  removed  core  (on-agent:core wire [%fact cage.p.i.gifts])
+    ;:  weld
+      (expect-eq !>([%delete-stack ~nec %shared]) !>(delta))
+      (expect-eq !>(~[[%give %kick ~[/stack/shared] ~]]) !>(t.gifts))
+      (expect-eq !>(~[[%pass wire %agent [~nec %seer] %leave ~]]) !>((passes removed)))
+      (expect-eq !>(~) !>((passes -:(on-agent:core wire [%kick ~]))))
+    ==
+  =/  op=state-operation  [%delete-stack %shared '' '' '' '' 'Remote' '' '']
+  ;:  weld
+    (check -:(run peer [%delete-stack ~nec %shared]))
+    (check -:(stack-feed-plan peer op))
+  ==
+::
 ++  test-queue-plan-stays-local
   ^-  tang
   =/  subs=bitt:gall  (my ~[[~[/remote] ~zod /stack/shared]])
   =/  peer  (agent-via stack-feed-peer %*(. bol our ~nec, src ~nec, sup subs))
   =.  peer  (do peer [%answered-item ~nec %shared %c1 %good])
-  =/  apply
-    |=  op=state-operation
-    =/  fences  (capture-preconditions:effects ~nec versions.operating:(saved peer) ~[op])
-    =/  staged  (do peer [%propose-change %plan 'Update' 'Update card' ~[op] fences])
-    =/  digest  (need plan:(~(got by changes:(peek-ai staged)) %plan))
-    (run staged [%apply-change %plan digest])
+  =/  apply  |=(op=state-operation (stack-feed-plan peer op))
   =/  [cards=(list card:agent:gall) queued=agent:gall]
     (apply [%queue-card %shared %c1 '' '' '' 'A' 'one' 'back'])
   =/  edits  -:(apply [%edit-card %shared %c1 'A' 'changed' 'back' 'A' 'one' 'back'])
@@ -2716,10 +2746,12 @@
     |=(c=card:agent:gall ?=([%give %fact [[%seer-primary ~] ~] *] c))
   =/  core  +:(snapshot ag peer)
   =.  peer  (do peer [%edit-item ~nec %shared %c1 'Card' *perm-config 'new front' 'back'])
-  =.  core  +:(on-agent:core /import/~nec/shared [%kick ~])
+  =^  kicked  core  (on-agent:core /import/~nec/shared [%kick ~])
   =^  replaced  core  (snapshot core peer)
   =/  again  -:(snapshot core peer)
   ;:  weld
+    %+  expect-eq  !>(~[[%pass /import/~nec/shared %agent [~nec %seer] %watch /stack/shared]])
+    !>((passes kicked))
     (expect-eq !>('new front') !>((front-of (followed core) %c1)))
     (expect-eq !>(1) !>((lent (primary replaced))))
     (expect-eq !>(~) !>((primary again)))
