@@ -6153,7 +6153,8 @@
           ?@(fyl `(to-wain:format fyl) ((soft wain) fyl))
       ?^  -  (wain-to-tape u)  ~&("could not parse" !!)
     !!
-  =/  filtered  (murn (need items) |*(a=(unit *) a))
+  ?~  items  (fail-action %invalid %invalid-import-row)
+  =/  filtered  (murn u.items |*(a=(unit *) a))
   ::  Refuse here rather than acknowledge a self-poke that cannot fit.
   =/  rows  (molt filtered)
   ?:  (gte (bounded-item-count:effects rows stack-entity-limit) stack-entity-limit)
@@ -6168,20 +6169,21 @@
   |%
   ++  wain-to-tape  |=(a=wain (turn a |=(b=cord (trip b))))
   ++  parse
-    |=  [stack-name=@tas =tape]
-    |^  (rust tape parser)
+    |=  [stack-name=@tas input=tape]
+    |^  (rust input parser)
     ++  parser
       %+  more  ;~(pose (just `@`10) (just `@`13))
+      ::  Only a blank line may omit the tab. A nonempty fragment
+      ::  left unconsumed makes +rust reject the whole file.
+      %-  punt
       %+  cook
-        |=  a=wall
-        ^-  (unit (pair @tas item))
-        ?.  ?=([* * *] a)  ~
-        =/  front  (crip i.a)
-        =/  back  (crip i.t.a)
+        |=  [question=tape answer=tape wall]
+        ^-  (pair @tas item)
+        =/  front  (crip question)
+        =/  back  (crip answer)
         =/  uid
           %-  string-to-symbol
           "{<(sham %seer our.bol front back eny.bol)>}"
-        :-  ~
         :-  uid
         %-  create-item
         =/  act
@@ -6196,7 +6198,8 @@
               `@t`back
           ==
         `action`act
-      (most (just `@`9) (star prn))
+      =/  tab  (just `@`9)
+      ;~(plug (star prn) ;~(pfix tab (most tab (star prn))))
     --
   --
 --
