@@ -303,16 +303,19 @@ impl Replay {
         } = plan(&input)?;
         self.replay(answers);
         let rs = self.engine.retrievability(&queries);
-        let rows: Vec<Prediction> = cards
-            .iter()
-            .zip(rs)
-            .map(|(event, r)| Prediction {
+        let mut rows = Vec::with_capacity(cards.len());
+        for (event, r) in cards.into_iter().zip(rs) {
+            // serde_json would encode a nonfinite score as null.
+            if !(0.0..=1.0).contains(&r) {
+                return Err("invalid recall probability".to_owned());
+            }
+            rows.push(Prediction {
                 owner: &event.owner,
                 stack: &event.stack,
                 item: &event.item,
                 r,
-            })
-            .collect();
+            });
+        }
         serde_json::to_vec(&rows).map_err(|err| err.to_string())
     }
 }
