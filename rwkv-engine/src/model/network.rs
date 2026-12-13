@@ -148,11 +148,16 @@ impl SrsModel {
         let mut x = x;
         // Layer zero saves each module's unnormalized value for its later layers.
         let mut v0 = [[0.0; D_MODEL]; 5];
+        let mut scratch = TimeMixerScratch::default();
         let mut next: [Vec<LayerState>; 5] = std::array::from_fn(|_| Vec::new());
         for &(module_id, layer_id) in LAYER_STEPS {
             let previous = states[module_id].and_then(|state| state.layers.get(layer_id));
-            let (out, layer_state) =
-                self.modules[module_id].layers[layer_id].run(&x, &mut v0[module_id], previous);
+            let (out, layer_state) = self.modules[module_id].layers[layer_id].run(
+                &x,
+                &mut v0[module_id],
+                previous,
+                &mut scratch,
+            );
             x = out;
             next[module_id].push(layer_state);
         }
@@ -273,7 +278,7 @@ struct RwkvLayer {
 
 struct LayerQueryScratch {
     time_output: [f32; D_MODEL],
-    time: TimeMixerQueryScratch,
+    time: TimeMixerScratch,
     channel: ChannelMixerQueryScratch,
 }
 
@@ -281,7 +286,7 @@ impl Default for LayerQueryScratch {
     fn default() -> Self {
         Self {
             time_output: [0.0; D_MODEL],
-            time: TimeMixerQueryScratch::default(),
+            time: TimeMixerScratch::default(),
             channel: ChannelMixerQueryScratch::default(),
         }
     }
@@ -304,10 +309,14 @@ impl RwkvLayer {
         input: &[f32],
         v0: &mut [f32; D_MODEL],
         state: Option<&LayerState>,
+        scratch: &mut TimeMixerScratch,
     ) -> (Vec<f32>, LayerState) {
-        let (x, time_state) =
-            self.time_mixer
-                .run(input, v0, state.and_then(|state| state.time.as_ref()));
+        let (x, time_state) = self.time_mixer.run(
+            input,
+            v0,
+            state.and_then(|state| state.time.as_ref()),
+            scratch,
+        );
         let (x, channel_shift) = match &self.channel_mixer {
             Some(mixer) => {
                 let (x, shift) =
@@ -333,12 +342,13 @@ impl RwkvLayer {
         out: &mut [f32; D_MODEL],
         scratch: &mut LayerQueryScratch,
     ) {
-        self.time_mixer.run_query_into(
+        self.time_mixer.run_into(
             input,
             v0,
             state.and_then(|state| state.time.as_ref()),
             &mut scratch.time_output,
             &mut scratch.time,
+            None,
         );
         let Some(mixer) = &self.channel_mixer else {
             *out = scratch.time_output;
@@ -378,7 +388,7 @@ struct TimeMixer {
     out_group_norm: Norm,
 }
 
-struct TimeMixerQueryScratch {
+struct TimeMixerScratch {
     x: [f32; D_MODEL],
     mixed: [[f32; D_MODEL]; TIME_MIX_INPUTS],
     r: [f32; D_MODEL],
@@ -396,7 +406,7 @@ struct TimeMixerQueryScratch {
     next_row: [f32; HEAD_SIZE],
 }
 
-impl Default for TimeMixerQueryScratch {
+impl Default for TimeMixerScratch {
     fn default() -> Self {
         Self {
             x: [0.0; D_MODEL],
@@ -468,162 +478,29 @@ impl TimeMixer {
         input: &[f32],
         v0: &mut [f32; D_MODEL],
         state: Option<&TimeState>,
+        scratch: &mut TimeMixerScratch,
     ) -> (Vec<f32>, TimeState) {
-        let x = self.layer_norm.apply(input);
-        let (x_shift, state_matrix) = match state {
-            Some(state) => (state.x_shift.as_slice(), state.matrix.as_slice()),
-            None => (x.as_slice(), &[0.0; HEADS * HEAD_SIZE * HEAD_SIZE][..]),
+        let mut out = vec![0.0; D_MODEL];
+        let mut next = TimeState {
+            x_shift: vec![0.0; D_MODEL],
+            matrix: vec![0.0; HEADS * HEAD_SIZE * HEAD_SIZE],
         };
-
-        let parts = self.mix_parts(&x, x_shift, v0);
-
-        let (out, next_matrix) = single_timestep(
-            &parts.r,
-            &parts.k,
-            &parts.v,
-            &parts.w,
-            &parts.a,
-            &parts.k_deformed,
-            state_matrix,
-        );
-        let out = self.mix_output(&parts, out, input);
-
-        (
-            out,
-            TimeState {
-                x_shift: x,
-                matrix: next_matrix,
-            },
-        )
+        self.run_into(input, v0, state, &mut out, scratch, Some(&mut next));
+        (out, next)
     }
 
-    /// `x` must already be layer-normed; `x_shift` is the previous
-    /// timestep's normed input for this stream (or `x` itself when the stream
-    /// has no state yet).
-    fn mix_parts(&self, x: &[f32], x_shift: &[f32], v0: &mut [f32; D_MODEL]) -> TimeMixParts {
-        let mut mixed = [0.0; D_MODEL];
-        let fill_mixed = |mix_id: usize, mixed: &mut [f32; D_MODEL]| {
-            let lerp_offset = mix_id * D_MODEL;
-            for channel in 0..D_MODEL {
-                mixed[channel] = lerp(
-                    x[channel],
-                    x_shift[channel],
-                    self.rkvdag_lerp[lerp_offset + channel],
-                );
-            }
-        };
-
-        fill_mixed(0, &mut mixed);
-        let r = self.w_r.apply(&mixed);
-        fill_mixed(1, &mut mixed);
-        let mut k = self.w_k.apply(&mixed);
-        fill_mixed(6, &mut mixed);
-        let mut k_scale = self.k_scale_linear.apply(&mixed);
-        sigmoid_in_place(&mut k_scale);
-        fill_mixed(7, &mut mixed);
-        let mut v_scale = self.v_scale_linear.apply(&mixed);
-        sigmoid_in_place(&mut v_scale);
-
-        fill_mixed(2, &mut mixed);
-        let mut v = if self.layer_id == 0 {
-            let v = self.w_v.apply(&mixed);
-            v0.copy_from_slice(&v);
-            v
-        } else {
-            let mut v_lerp = self.v_lora.apply_sigmoid(&mixed);
-            let w_v = self.w_v.apply(&mixed);
-            for channel in 0..D_MODEL {
-                v_lerp[channel] = lerp(w_v[channel], v0[channel], v_lerp[channel]);
-            }
-            v_lerp
-        };
-
-        fill_mixed(4, &mut mixed);
-        let a = self.a_lora.apply_sigmoid(&mixed);
-        fill_mixed(5, &mut mixed);
-        let mut g = self.lora_a_g.apply(&mixed);
-        sigmoid_in_place(&mut g);
-        g = self.lora_b_g.apply(&g);
-
-        fill_mixed(3, &mut mixed);
-        let mut w = self.d_lora.apply_tanh(&mixed);
-        for value in &mut w {
-            let d = -0.5 - softplus(-*value);
-            *value = (-d.exp()).exp();
-        }
-
-        normalize_heads_in_place(&mut k);
-        for head in 0..HEADS {
-            for index in 0..HEAD_SIZE {
-                k[head * HEAD_SIZE + index] *= k_scale[head];
-            }
-        }
-
-        normalize_heads_in_place(&mut v);
-        for head in 0..HEADS {
-            for index in 0..HEAD_SIZE {
-                v[head * HEAD_SIZE + index] *= v_scale[head];
-            }
-        }
-
-        let k_deformed = k.clone();
-        for channel in 0..D_MODEL {
-            k[channel] *= a[channel];
-        }
-
-        TimeMixParts {
-            r,
-            k,
-            v,
-            w,
-            a,
-            k_deformed,
-            g,
-        }
-    }
-
-    /// Group norm, bonus, gate, output projection, and the residual add
-    /// against the un-normed layer input.
-    fn mix_output(
-        &self,
-        parts: &TimeMixParts,
-        recurrence_out: Vec<f32>,
-        input: &[f32],
-    ) -> Vec<f32> {
-        let mut out = self.out_group_norm.apply(&recurrence_out);
-
-        let mut bonus = [0.0; D_MODEL];
-        for head in 0..HEADS {
-            let base = head * HEAD_SIZE;
-            let mut bonus_scale = 0.0;
-            for index in 0..HEAD_SIZE {
-                bonus_scale +=
-                    parts.r[base + index] * self.bonus[base + index] * parts.k[base + index];
-            }
-            for index in 0..HEAD_SIZE {
-                bonus[base + index] = bonus_scale * parts.v[base + index];
-            }
-        }
-
-        for channel in 0..D_MODEL {
-            out[channel] = parts.g[channel] * (out[channel] + bonus[channel]);
-        }
-        let mut out = self.w_o.apply(&out);
-        for channel in 0..D_MODEL {
-            out[channel] += input[channel];
-        }
-        out
-    }
-
-    fn run_query_into(
+    /// Answers write the normalized input and recurrence into the next
+    /// state. Queries use scratch only and discard each new matrix row.
+    fn run_into(
         &self,
         input: &[f32],
         v0: &mut [f32; D_MODEL],
         state: Option<&TimeState>,
-        out: &mut [f32; D_MODEL],
-        scratch: &mut TimeMixerQueryScratch,
+        out: &mut [f32],
+        scratch: &mut TimeMixerScratch,
+        next: Option<&mut TimeState>,
     ) {
-        let TimeMixerQueryScratch {
+        let TimeMixerScratch {
             x,
             mixed,
             r,
@@ -641,8 +518,12 @@ impl TimeMixer {
             next_row,
         } = scratch;
 
+        let (x, next_matrix) = match next {
+            Some(next) => (next.x_shift.as_mut_slice(), Some(next.matrix.as_mut_slice())),
+            None => (x.as_mut_slice(), None),
+        };
         self.layer_norm.apply_into(input, x);
-        let x_shift = state.map_or(x.as_slice(), |state| state.x_shift.as_slice());
+        let x_shift = state.map_or(&x[..], |state| state.x_shift.as_slice());
         for (mix_id, mixed_row) in mixed.iter_mut().enumerate() {
             let lerp_offset = mix_id * D_MODEL;
             for channel in 0..D_MODEL {
@@ -703,17 +584,22 @@ impl TimeMixer {
             k[channel] *= a[channel];
         }
 
-        single_timestep_query_into(
-            r,
-            k,
-            v,
-            w,
-            a,
-            k_deformed,
-            state.map(|state| state.matrix.as_slice()),
-            timestep_out,
-            next_row,
-        );
+        let matrix = state.map(|state| state.matrix.as_slice());
+        if let Some(next_matrix) = next_matrix {
+            single_timestep_into(
+                r,
+                k,
+                v,
+                w,
+                a,
+                k_deformed,
+                matrix.unwrap_or(&[0.0; HEADS * HEAD_SIZE * HEAD_SIZE]),
+                timestep_out,
+                next_matrix,
+            );
+        } else {
+            single_timestep_query_into(r, k, v, w, a, k_deformed, matrix, timestep_out, next_row);
+        }
         self.out_group_norm.apply_into(timestep_out, temp);
 
         for head in 0..HEADS {
@@ -733,17 +619,6 @@ impl TimeMixer {
             out[channel] += input[channel];
         }
     }
-}
-
-/// Per-timestep time-mixer coefficients produced ahead of the recurrence.
-struct TimeMixParts {
-    r: Vec<f32>,
-    k: Vec<f32>,
-    v: Vec<f32>,
-    w: Vec<f32>,
-    a: Vec<f32>,
-    k_deformed: Vec<f32>,
-    g: Vec<f32>,
 }
 
 #[derive(Clone)]
@@ -868,25 +743,11 @@ impl LoraSimple {
         })
     }
 
-    fn apply_sigmoid(&self, input: &[f32]) -> Vec<f32> {
-        let mut out = self.b.apply(&self.a.apply(input));
-        sigmoid_in_place(&mut out);
-        out
-    }
-
     fn apply_sigmoid_into(&self, input: &[f32], hidden: &mut [f32], out: &mut [f32]) {
         let hidden = &mut hidden[..self.a.output];
         self.a.apply_into(input, hidden);
         self.b.apply_into(hidden, out);
         sigmoid_in_place(out);
-    }
-
-    fn apply_tanh(&self, input: &[f32]) -> Vec<f32> {
-        let mut hidden = self.a.apply(input);
-        for value in &mut hidden {
-            *value = value.tanh();
-        }
-        self.b.apply(&hidden)
     }
 
     fn apply_tanh_into(&self, input: &[f32], hidden: &mut [f32], out: &mut [f32]) {
@@ -990,21 +851,6 @@ impl Norm {
             }
         }
     }
-}
-
-fn single_timestep(
-    r: &[f32],
-    k: &[f32],
-    v: &[f32],
-    w: &[f32],
-    a: &[f32],
-    k_deformed: &[f32],
-    state: &[f32],
-) -> (Vec<f32>, Vec<f32>) {
-    let mut next_state = vec![0.0; HEADS * HEAD_SIZE * HEAD_SIZE];
-    let mut out = vec![0.0; D_MODEL];
-    single_timestep_into(r, k, v, w, a, k_deformed, state, &mut out, &mut next_state);
-    (out, next_state)
 }
 
 #[allow(clippy::too_many_arguments)]
