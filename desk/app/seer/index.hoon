@@ -156,10 +156,7 @@
       ==
     (add ?:(open 1 0) $(rows t.rows))
   =/  inbox-count=@ud  (add pending-count open-change-count)
-  =/  library-active=?
-    ?|  ?=(%stacks -.page)
-        ?=(%stack -.page)
-    ==
+  =/  library-active=?  ?=(?(%stacks %stack %stack-browse) -.page)
   =/  review-active=?  ?=(%review -.page)
   =/  inbox-active=?  ?=(%inbox -.page)
   =/  shared-active=?  ?=(%subscriptions -.page)

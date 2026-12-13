@@ -4179,6 +4179,24 @@
     (expect-eq !>(%.y) !>(?=(^ (find "href=\"#\"" hostile))))
   ==
 ::
+++  test-library-current-while-browsing-clay
+  ^-  tang
+  =/  stacks  (~(put by *(map @tas stack)) %s1 (create-stack:effects [~zod 'Notes' %s1 %none fixed-now fixed-now] ~))
+  =/  current
+    |=  page=page:index
+    =/  html
+      %-  en-xml:html
+      %:  render:index
+        ~zod  stacks  ~  ~  ~  ~  *evidence-state  ~  ~  ~  ~  ~
+        page  ~  ~  ~  ~  ~  ~  ~  *agent-state  *learning-state  ~  %.n
+      ==
+    ?=(^ (find "aria-current=\"page\" href=\"/apps/seer/stacks\"" html))
+  ;:  weld
+    (expect-eq !>(%.y) !>((current [%stack ~zod %s1])))
+    (expect-eq !>(%.y) !>((current [%stack-browse ~zod %s1 'base' '' '' ''])))
+    (expect-eq !>(%.n) !>((current [%subscriptions ~])))
+  ==
+::
 ++  test-read-observation-dependencies
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'One' ~])
