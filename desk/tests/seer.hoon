@@ -2376,6 +2376,18 @@
     (expect-eq !>([%.y %.n]) !>((check %.y %.n)))
   ==
 
+++  test-import-requires-tab
+  ^-  tang
+  =/  first  'First\09one'
+  =/  last  'Last\09two'
+  =/  refused  [%invalid %invalid-import-row 0 0]
+  ;:  weld
+    (expect-eq !>(refused) !>((import-lines ~[first 'missing tab' last])))
+    (expect-eq !>(refused) !>((import-lines ~['missing tab'])))
+    (expect-eq !>(refused) !>((import-lines ~[first 'bad\09control\01byte'])))
+    (expect-eq !>([%ok %ok 1 2]) !>((import-lines ~['' first '\0d' last ''])))
+  ==
+::
 ++  test-import-distinct-answers
   ^-  tang
   =/  imported  (import-lines ~['Question\09First' 'Question\09Second'])
