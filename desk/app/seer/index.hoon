@@ -4910,6 +4910,7 @@
           who.rev
           stack.rev
           item.rev
+          rows
           "/apps/seer/review"
           'review'
           %.n
@@ -5516,11 +5517,18 @@
       (aor -.a -.b)
     ?~  rows
       ;div.empty: This stack has no cards.
+    ::  Group this stack's questions once. +reel prepends from the
+    ::  right so each card keeps the history order of +card-questions.
+    =/  history=(jar @tas [@tas card-question])
+      %+  reel  ~(tap by questions)
+      |=  [row=[@tas job=card-question] acc=(jar @tas [@tas card-question])]
+      ?.  ?&(=(owner owner.job.row) =(name stack.job.row))  acc
+      (~(add ja acc) card.job.row row)
     ;div.item-list
       ;*
       %+  turn  rows
       |=  [item-name=@tas =item]
-      (item-row owner name item-name item)
+      (item-row owner name item-name item (~(get ja history) item-name))
     ==
   ::
   ++  shared-clay-panel
@@ -5768,7 +5776,7 @@
     ==
   ::
   ++  item-row
-    |=  [owner=@p stack-name=@tas item-name=@tas =item]
+    |=  [owner=@p stack-name=@tas item-name=@tas =item history=(list [@tas card-question])]
     ^-  manx
     =/  card-key=tape
       ;:  weld
@@ -5802,6 +5810,7 @@
           owner
           stack-name
           item-name
+          history
           (stack-url owner stack-name)
           'stack'
           %.y
@@ -6349,13 +6358,12 @@
     |=  $:  owner=@p
             stack-name=@tas
             item-name=@tas
+            rows=(list [@tas card-question])
             poll-url=tape
             return=@t
             chrome=?
         ==
     ^-  manx
-    =/  rows=(list [@tas card-question])
-      (card-questions owner stack-name item-name)
     =/  waiting=?  (questions-waiting rows)
     ?:  waiting
       ;section.ai-card
