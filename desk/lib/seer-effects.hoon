@@ -272,6 +272,13 @@
   ?:  ?=(?(%rename-stack %delete-stack) kind.op)
     ?:  =(original-title.op title.p.info.u.parent)  ~
     `%original-mismatch
+  ::  A copied review slot can still point to a followed card. All
+  ::  four card operations can replace or remove the slot at this key.
+  =/  slot  (~(get by review-items.u.parent) card.op)
+  ?:  ?&  ?=(^ slot)
+          !=([our stack.op card.op] [author.content.u.slot name.u.parent name.u.slot])
+      ==
+    `%review-slot-taken
   =/  card  (~(get by items.u.parent) card.op)
   ?:  =(%create-card kind.op)
     ?~(card ~ `%card-exists)
