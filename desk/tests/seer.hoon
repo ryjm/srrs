@@ -2564,6 +2564,34 @@
     (expect-eq !>(%.y) !>((gth incarnation.recreated incarnation.first)))
   ==
 ::
+++  test-missing-stack-actions
+  ^-  tang
+  =/  core  (do ag [%new-stack %shared 'Local' ~])
+  =/  wire  /import/~nec/shared
+  =.  core  +:(on-agent:core wire [%fact (stack-feed-watch stack-feed-peer ~zod)])
+  =/  deletion=primary-delta  [%delete-stack ~nec %shared]
+  =.  core  +:(on-agent:core wire [%fact %seer-primary-delta !>(deletion)])
+  =/  before  (saved core)
+  =/  check
+    |=  act=action
+    =/  cmd  (command-for core act)
+    =/  result  (on-poke:core %seer-action !>(cmd))
+    =/  receipt  (peek-receipt +.result cmd)
+    =/  after  (saved +.result)
+    ;:  weld
+      (expect-eq !>('blocked') !>((json-text receipt 'status')))
+      (expect-eq !>('missing-stack') !>((json-text receipt 'reason')))
+      (expect-eq !>('none') !>((json-text receipt 'effect')))
+      (expect-eq !>(~) !>((passes -.result)))
+      (expect-eq !>(stacks.before) !>(stacks.after))
+      (expect-eq !>(revision.operating.before) !>(revision.operating.after))
+    ==
+  ;:  weld
+    (check [%copy-stack ~nec %shared %.n])
+    (check [%delete-stack ~nec %shared])
+    (check [%delete-stack ~zod %absent])
+  ==
+::
 ++  test-delete-missing-card
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'Stack' ~])
