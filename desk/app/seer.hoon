@@ -3095,10 +3095,8 @@
     %~  add-item  stack-emit  u.pub
     ::
       %delete-stack
-    =/  stack-to-delete
-      ?:  =(our.bol who.act)
-        (~(got by stacks) stak.act)
-      (~(got by stack-subs) who.act stak.act)
+    =/  stack-to-delete  (context-stack who.act stak.act)
+    ?~  stack-to-delete  (fail-action %blocked %missing-stack)
     =.  state  (archive-context-scope [%stack who.act stak.act ~])
     ::  our stack's cards take their provenance with them, as a deleted
     ::  card does; a followed stack of the same name has none of ours
@@ -3108,7 +3106,7 @@
       %+  skip  ~(tap by provenance.state)
       |=([[stack=@tas card=@tas] *] =(stack stak.act))
     =<  abet
-    (~(delete-stack stack-emit stack-to-delete) who.act)
+    (~(delete-stack stack-emit u.stack-to-delete) who.act)
       %delete-item
     =/  parent  (~(get by stacks) stak.act)
     ?~  parent  (fail-action %blocked %missing-stack)
@@ -3155,10 +3153,10 @@
     %.  item
     %~  add-review-item  stack-emit  stack
       %copy-stack
-    =/  their-stack=stack
-      (~(got by stack-subs) [owner.act stak.act])
+    =/  their-stack  (~(get by stack-subs) [owner.act stak.act])
+    ?~  their-stack  (fail-action %blocked %missing-stack)
     =<  abet
-    =.  ..emit  (~(copy-stack stack-emit their-stack) keep-learned.act)
+    =.  ..emit  (~(copy-stack stack-emit u.their-stack) keep-learned.act)
     ~(update-review stack-emit stak)
       %answered-item
     ::  a refused conditional answer changes nothing, so check first
