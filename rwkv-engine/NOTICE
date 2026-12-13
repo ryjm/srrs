@@ -24,6 +24,9 @@ the %seer revlog mapping (src/seer.rs) and the WebAssembly ABI
 Modified 2026-12-12: clear unused SM98 features in the caller's buffer
 instead of copying each answer and query.
 
+Modified 2026-12-12: check declared weight sizes against the input before
+reserving storage for the tensor table and decoded values.
+
 Corresponding Source. tools/build-rwkv-artifact builds engine.wasm and
 writes, beside it, this NOTICE, LICENSE, THIRD-PARTY-LICENSES (the licenses
 of the crates compiled into engine.wasm, from Cargo.lock) and
