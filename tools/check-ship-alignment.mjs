@@ -114,12 +114,19 @@ async function limitedResponseText(response, maxBytes) {
   } finally { reader.releaseLock(); }
 }
 
-function parseMcpResponse(text) {
-  const payloads = text.split(/\r?\n/)
-    .filter((line) => line.startsWith("data:"))
-    .map((line) => line.slice(5).trim())
-    .filter(Boolean);
-  const rpc = JSON.parse(payloads.at(-1) || text.trim());
+function parseMcpResponse(text, id) {
+  // SSE data lines belong to one event until a blank line. Notifications
+  // can follow the response, so position alone cannot identify the reply.
+  const payloads = text.trimStart().startsWith("{") ? [text]
+    : text.replace(/\r\n?/g, "\n").split("\n\n").map((event) => event.split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5)).join("\n").trim()).filter(Boolean);
+  const replies = payloads.map((payload) => JSON.parse(payload))
+    .filter((message) => message?.id === id && message.method === undefined);
+  if (replies.length !== 1 || replies[0].jsonrpc !== "2.0") {
+    throw new Error("expected one JSON-RPC 2.0 reply matching the request ID");
+  }
+  const [rpc] = replies;
   if (rpc.error || rpc.result?.isError) throw new Error(`MCP rejected the call: ${JSON.stringify(rpc.error || rpc.result.content)}`);
   const result = rpc.result;
   if (result?.structuredContent) return result.structuredContent;
@@ -128,7 +135,8 @@ function parseMcpResponse(text) {
 }
 
 async function rpc(config, cookie, method, params) {
-  const body = JSON.stringify({ jsonrpc: "2.0", id: rpcId++, method, params });
+  const id = rpcId++;
+  const body = JSON.stringify({ jsonrpc: "2.0", id, method, params });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Math.min(config.mcpTimeoutMs || 30_000, 30_000));
   let response, text;
@@ -142,7 +150,7 @@ async function rpc(config, cookie, method, params) {
     throw connectivity(`${method}: ${error.message}`);
   } finally { clearTimeout(timer); }
   if (!response.ok) throw connectivity(`${method}: HTTP ${response.status}`);
-  return parseMcpResponse(text);
+  return parseMcpResponse(text, id);
 }
 
 export async function listServedTools(config, cookie) {
