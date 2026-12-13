@@ -23,13 +23,15 @@
   |%
   ++  mime
     |=  [=mite len=@ tex=@]
+    ::  The final date ends in a digit, never a zero octet.
+    ?>  =(len (met 3 tex))
     ::  Only the title can span lines. Its text may itself include a
     ::  filename line, so locate the start of the footer from the end.
     =/  raw  (trip tex)
     =/  owner-end  (need (find "\0a" raw))
     =/  marker  "\0afilename: "
     =/  after  (need (find (flop marker) (flop raw)))
-    =/  title-end  (sub (met 3 tex) (add after (lent marker)))
+    =/  title-end  (sub len (add after (lent marker)))
     =/  owner  (end [3 owner-end] tex)
     =/  title  (rsh [3 +(owner-end)] (end [3 title-end] tex))
     (txt [owner title (to-wain:format (rsh [3 +(title-end)] tex))])

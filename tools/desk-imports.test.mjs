@@ -56,6 +56,25 @@ test("continued imports check each dependency and resolve hyphenated names in su
   }
 });
 
+test("direct Hoon, raw asset and mark imports require the right file extensions", () => {
+  const dir = mkdtempSync(join(tmpdir(), "desk-imports-"));
+  try {
+    const deps = join(dir, "dep.txt");
+    const marks = { "mar/umd.hoon": ["lib/cram"] };
+    writeFileSync(join(dir, "app.hoon"), "/=  parser  /lib/parser\n/*  tile  %png  /lib/tile/png\n");
+    writeFileSync(deps, "lib/parser\nlib/tile.png.hoon\nlib/cram\n");
+    assert.deepEqual(deskImportProblems(dir, marks), [
+      { file: "app.hoon", line: 1, import: "lib/parser" },
+      { file: "app.hoon", line: 2, import: "lib/tile.png" },
+      { file: "mar/umd.hoon (installed from base-dev)", line: 0, import: "lib/cram" },
+    ]);
+    writeFileSync(deps, "lib/parser.hoon\nlib/tile.png\nlib/cram.hoon\n");
+    assert.deepEqual(deskImportProblems(dir, marks), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a deleted library that a mark imports is reported", () => {
   const dir = mkdtempSync(join(tmpdir(), "desk-imports-"));
   try {

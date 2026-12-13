@@ -18,9 +18,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const desk = new URL("../desk/", import.meta.url);
 const index = (await readFile(new URL("app/seer/index.hoon", desk), "utf8")).split("\n");
-const start = index.findIndex((line) => line.trim() === ";script:'''");
-const end = index.findIndex((line, at) => at > start && line.trim() === "'''");
-const shell = index.slice(start + 1, end).join("\n");
+const shell = index.flatMap((line, start) => {
+  if (line.trim() !== ";script:'''") return [];
+  const end = index.findIndex((row, at) => at > start && row.trim() === "'''");
+  return index.slice(start + 1, end);
+}).join("\n");
 const htmx = await readFile(new URL("lib/web/htmx-min.js", desk), "utf8");
 
 const ANSWER = "/apps/seer/actions/conditional-answer";
@@ -112,6 +114,7 @@ function page(path, revision) {
     <body hx-boost="true" hx-target="#seer-app" hx-select="#seer-app"
       hx-swap="outerHTML show:top"><main id="seer-app">
       <nav><a href="${REVIEW}">Review</a> <a href="${INBOX}">Inbox</a></nav>
+      <div id="request-notice" role="alert"></div>
       ${path === INBOX ? "<section>Inbox</section>" : path === STACK ? fileForm() + stackCards()
         : path === `${STACK}?desk=base` ? clayPicker() : review(revision)}
     </main></body></html>`;
@@ -144,7 +147,7 @@ async function ship(revision) {
         headers["hx-push-url"] = REVIEW;
       }
       res.writeHead(status, headers);
-      res.end(page(req.url, state.revision));
+      res.end(status === 500 ? "internal diagnostic" : page(req.url, state.revision));
     });
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -268,9 +271,9 @@ async function tab(t, exe) {
         true`);
     },
     async press(key) {
-      const code = key === "Enter" ? "Enter" : key === " " ? "Space" : `Digit${key}`;
-      const text = key === "Enter" ? "\r" : key;
-      const keyCode = text.charCodeAt(0);
+      const code = key.length > 1 ? key : key === " " ? "Space" : `Digit${key}`;
+      const text = key === "Escape" ? "" : key === "Enter" ? "\r" : key;
+      const keyCode = key === "Escape" ? 27 : text.charCodeAt(0);
       await send("Input.dispatchKeyEvent", {
         type: "keyDown", key, code, text, windowsVirtualKeyCode: keyCode,
       });
@@ -348,6 +351,31 @@ test("creation and subscription patterns reject malformed IDs in Chromium", asyn
   assert.deepEqual(await allowed(ship, ["~zod", "~sampel-palnet", "zod", "~2"]), ["~zod", "~sampel-palnet"]);
 });
 
+test("an unconfirmed grade raises an alert without exposing the error response", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship("0v1");
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  await browser.open(`${server.origin}${REVIEW}`);
+  await browser.flip();
+  server.answers.push([500, "0v2"]);
+  await browser.run(`new Promise(resolve => {
+    document.addEventListener("htmx:afterRequest", () => resolve(true), { once: true });
+    document.querySelector('[data-grade="hard"] button').click();
+  })`);
+  const alert = () => browser.run(`document.querySelector('[role="alert"]')?.innerText`);
+  const warning = await alert();
+  assert.ok(warning);
+  assert.doesNotMatch(warning, /internal diagnostic/);
+  assert.equal(await browser.revealed(), true);
+  assert.deepEqual(server.posts, ["0v1"]);
+  server.answers.push([409, "0v2"]);
+  await browser.swap(() => browser.press("2"));
+  assert.equal(await browser.shown(), reveal("0v2"));
+  assert.ok(!await alert());
+});
+
 test("a revision that comes back after a refused answer is closed", async (t) => {
   const exe = chromium();
   if (!exe) { t.skip("no Chromium found"); return; }
@@ -381,6 +409,24 @@ test("a revision that comes back after a refused answer is closed", async (t) =>
   await browser.swap(() => browser.press("3"));
   assert.equal(await browser.grades(), 3);
   assert.deepEqual(server.posts, ["0v1", "0v2", "0v1"]);
+});
+
+test("Escape hides a keyboard reveal and disarms grading before and after a swap", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship("0v1");
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  await browser.open(`${server.origin}${REVIEW}`);
+  for (const refresh of [false, true]) {
+    await browser.flip();
+    if (refresh) await browser.refresh();
+    assert.equal(await browser.revealed(), true);
+    await browser.press("Escape");
+    assert.equal(await browser.revealed(), false);
+    await browser.press("3");
+    assert.equal(await browser.grades(), 0);
+  }
 });
 
 test("the same card at the same revision stays revealed across a refresh", async (t) => {

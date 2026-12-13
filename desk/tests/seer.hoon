@@ -1831,6 +1831,18 @@
   ?.  ?=([%give %fact [[%seertile ~] ~] %json *] card)  ~
   `!<(json q.cage.p.card)
 ::
+++  test-card-direction
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c1 'Title' *perm-config 'مرحبا' 'Hello'])
+  =/  page  -:(show core)
+  =/  html  (trip q:(need data.page))
+  ;:  weld
+    (expect-eq !>(%.y) !>(?=(^ (find "dir=\"auto\">Title" html))))
+    (expect-eq !>(%.y) !>(?=(^ (find "dir=\"auto\">مرحبا" html))))
+    (expect-eq !>(%.y) !>(?=(^ (find "dir=\"auto\">Hello" html))))
+  ==
+::
 ++  test-review-count-is-decimal
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'Stack' ~])
@@ -2167,6 +2179,27 @@
     (expect-eq !>(%.n) !>((~(has by provenance:(peek-ai core)) [%planned %card])))
   ==
 ::
+++  test-epoch-scry-follows-retirement
+  ^-  tang
+  =/  read-epoch
+    |=  core=agent:gall
+    =/  res  (on-peek:core /x/idempotency-epoch)
+    ?>  ?=([~ ~ %noun *] res)
+    !<(@da q.u.u.res)
+  =/  before  (read-epoch ag)
+  =/  retire  (make-command before 'retire' [%retire-operation-epoch ~])
+  =/  retired  (do-command ag retire)
+  =/  after  (read-epoch retired)
+  =/  restored  (at-time retired in-one-hour)
+  =/  cmd  (make-command after 'create' [%new-stack %fresh 'Fresh' ~])
+  =/  applied  (do-command restored cmd)
+  ;:  weld
+    (expect-eq !>(%.n) !>(=(before after)))
+    (expect-eq !>((peek-epoch retired)) !>((scot %da after)))
+    (expect-eq !>(after) !>((read-epoch restored)))
+    (expect-eq !>('ok') !>((json-text (peek-receipt applied cmd) 'status')))
+  ==
+::
 ++  test-operation-replay-and-retirement
   ^-  tang
   =/  core  ag
@@ -2303,14 +2336,20 @@
 ::  reads, then deliver the actual %new-stack poke it sends itself.
 ::
 ++  import-lines
-  |=  lines=wain
+  |=  lines=?(@t wain)
+  (import-bulk ag %bulk lines)
+::
+++  import-bulk
+  |=  [initial=agent:gall file=@ta lines=?(@t wain)]
   ^-  [status=@tas reason=@tas pokes=@ud cards=@ud]
   =/  attempt
     |.
-    =/  core  ag
-    =/  cmd  (command-for core [%import-file /bulk/txt])
+    =/  core  initial
+    =/  cmd  (command-for core [%import-file /[file]/txt])
     =^  moves  core  (on-poke:core %seer-action !>(cmd))
     =/  receipt  (~(got by receipts.operating:(saved core)) [epoch.cmd operation.cmd])
+    =/  replay  (on-poke:core %seer-action !>(cmd))
+    ?>  ?&(=(~ (passes -.replay)) =((saved core) (saved +.replay)))
     =/  sent  (passes moves)
     ?~  sent  [status.receipt reason.receipt 0 0]
     ?>  ?=([[%pass [%action ~] %agent [%0 %seer] %poke %seer-action *] ~] sent)
@@ -2327,6 +2366,59 @@
     ==
   ?>  ?=(%0 -.result)
   ;;([@tas @tas @ud @ud] product.result)
+::
+++  test-import-file-name-conflict
+  ^-  tang
+  =/  core  (do ag [%new-stack %bulk 'Existing' ~])
+  =/  lines  ~['Question\09Answer']
+  ;:  weld
+    (expect-eq !>([%ok %ok 1 1]) !>((import-bulk ag 'Bulk' lines)))
+    (expect-eq !>([%conflict %stack-id-in-use 0 0]) !>((import-bulk core 'Bulk' lines)))
+  ==
+::
+::  The file stays readable in Clay. Unsharing must remove it from the
+::  public manifest and deny a ship that already knows the path.
+::
+++  test-unshare-revokes-public-file
+  ^-  tang
+  =/  attempt
+    |.
+    =/  inspect
+      |=  core=agent:gall
+      ^-  [(list path) (unit @t)]
+      =/  peer  ~(. core %*(. bol src ~nec))
+      =/  payload
+        |=  cards=(list card:agent:gall)
+        =/  direct
+          %+  skim  cards
+          |=(c=card:agent:gall ?=([%give ?(%fact %kick) ~ *] c))
+        ?>  ?=([[%give %fact ~ %noun *] [%give %kick ~ ~] ~] direct)
+        q.q.cage.p.i.direct
+      =/  manifest  ;;([%0 (list manifest-entry)] (payload -:(on-watch:peer /shared-context)))
+      :-  (turn +.manifest |=(entry=manifest-entry pax.entry))
+      =/  reply  (mole |.(-:(on-watch:peer /shared-context/file/base/notes/txt)))
+      ?~  reply  ~
+      =/  file  ;;([%1 @t @tas data=acquired-context] (payload u.reply))
+      `content.data.file
+    =/  shared  (do ag [%share-clay-context /base/notes/txt])
+    =/  revoked  (do shared [%unshare-clay-context /base/notes/txt])
+    [(inspect shared) (inspect revoked)]
+  =/  result
+    %+  mock  [attempt %9 2 %0 1]
+    |=  [ref=* pax=*]
+    ^-  (unit (unit))
+    ?+  pax  ~
+      [%cy *]  ``[`0 ~]
+      [%cw *]  ``[1 fixed-now]
+      [%cx *]  ``~['Text']
+    ==
+  ?:  ?=(%2 -.result)  [leaf+"shared watch failed" p.result]
+  ?>  ?=(%0 -.result)
+  =/  reads  ;;([[(list path) (unit @t)] [(list path) (unit @t)]] p.result)
+  ;:  weld
+    (expect-eq !>([~[/base/notes/txt] `'Text']) !>(-.reads))
+    (expect-eq !>([~ ~]) !>(+.reads))
+  ==
 ::
 ++  test-shared-path-must-be-a-file
   ^-  tang
@@ -2361,10 +2453,33 @@
     (expect-eq !>([%.y %.n]) !>((check %.y %.n)))
   ==
 
+++  test-import-requires-tab
+  ^-  tang
+  =/  first  'First\09one'
+  =/  last  'Last\09two'
+  =/  refused  [%invalid %invalid-import-row 0 0]
+  ;:  weld
+    (expect-eq !>(refused) !>((import-lines ~[first 'missing tab' last])))
+    (expect-eq !>(refused) !>((import-lines ~['missing tab'])))
+    (expect-eq !>(refused) !>((import-lines ~[first 'bad\09control\01byte'])))
+    (expect-eq !>([%ok %ok 1 2]) !>((import-lines ~['' first '\0d' last ''])))
+  ==
+::
 ++  test-import-distinct-answers
   ^-  tang
   =/  imported  (import-lines ~['Question\09First' 'Question\09Second'])
   (expect-eq !>([%ok %ok 1 2]) !>(imported))
+::
+++  test-import-file-bytes
+  ^-  tang
+  =/  bad  (cat 3 'Question\09' 0xc3)
+  =/  nul  (import-lines 'First\09one\00\0aSecond\09two')
+  ;:  weld
+    (expect-eq !>([%ok %ok 1 2]) !>((import-lines 'Café\09un\0d\0aThé\09deux')))
+    (expect-eq !>([%invalid %invalid-utf8 0 0]) !>((import-lines bad)))
+    (expect-eq !>([%invalid %invalid-utf8 0 0]) !>((import-lines ~['First\09one' bad])))
+    (expect-eq !>([%invalid 0 0]) !>([status.nul pokes.nul cards.nul]))
+  ==
 ::
 ++  test-stack-budget-file
   ^-  tang
@@ -2562,6 +2677,34 @@
     (expect-eq !>(%.n) !>(present.deleted))
     (expect-eq !>(%.y) !>(present.recreated))
     (expect-eq !>(%.y) !>((gth incarnation.recreated incarnation.first)))
+  ==
+::
+++  test-missing-stack-actions
+  ^-  tang
+  =/  core  (do ag [%new-stack %shared 'Local' ~])
+  =/  wire  /import/~nec/shared
+  =.  core  +:(on-agent:core wire [%fact (stack-feed-watch stack-feed-peer ~zod)])
+  =/  deletion=primary-delta  [%delete-stack ~nec %shared]
+  =.  core  +:(on-agent:core wire [%fact %seer-primary-delta !>(deletion)])
+  =/  before  (saved core)
+  =/  check
+    |=  act=action
+    =/  cmd  (command-for core act)
+    =/  result  (on-poke:core %seer-action !>(cmd))
+    =/  receipt  (peek-receipt +.result cmd)
+    =/  after  (saved +.result)
+    ;:  weld
+      (expect-eq !>('blocked') !>((json-text receipt 'status')))
+      (expect-eq !>('missing-stack') !>((json-text receipt 'reason')))
+      (expect-eq !>('none') !>((json-text receipt 'effect')))
+      (expect-eq !>(~) !>((passes -.result)))
+      (expect-eq !>(stacks.before) !>(stacks.after))
+      (expect-eq !>(revision.operating.before) !>(revision.operating.after))
+    ==
+  ;:  weld
+    (check [%copy-stack ~nec %shared %.n])
+    (check [%delete-stack ~nec %shared])
+    (check [%delete-stack ~zod %absent])
   ==
 ::
 ++  test-delete-missing-card
@@ -2826,6 +2969,34 @@
     (expect-eq !>(%.n) !>(retryable.job))
     (expect-eq !>(~) !>((requests cards)))
     (expect-eq !>(%.n) !>(=(~ artifacts.learning:(peek-ai core))))
+  ==
+::
+::  Deliver the same edit after a grade and after changing the title
+::  away and back. Only the latter invalidates the editorial grant.
+::
+++  test-card-edit-rechecks-content-revision
+  ^-  tang
+  =/  core  (connect rwkv-deck %codex)
+  =/  profile  (~(got by models:(peek-ai core)) %codex-test)
+  =^  cards  core
+    (run core [%ask-card %q1 ~zod %s1 %c2 %edit profile 'Revise' ~ 65.536 32.768])
+  =/  wire  (need (wire-headed cards %seer-request))
+  =/  text  '{"title":"New","front":"Question","back":"Answer","answer":"Revised","citations":[]}'
+  =/  body  (sse-body ~[(codex-message text) (codex-completed 10 5)])
+  =/  deliver
+    |=  pending=agent:gall
+    =/  done  +:(arvo pending wire (finished 200 ~ body))
+    =/  question  (~(got by questions:(peek-ai done)) %q1)
+    =/  card  (~(got by items:(need (peek-stack done %s1))) %c2)
+    [status.question response.question (item-text:effects card) last-review.card]
+  =/  graded  (do core [%answered-item ~zod %s1 %c2 %good])
+  =/  edited  (do core [%edit-item ~zod %s1 %c2 'Other' *perm-config 'front' 'back'])
+  =/  reverted  (do edited [%edit-item ~zod %s1 %c2 'Card' *perm-config 'front' 'back'])
+  ;:  weld
+    %+  expect-eq  !>([%answered 'Revised' ['New' 'Question' 'Answer'] `fixed-now])
+    !>((deliver graded))
+    %+  expect-eq  !>([%failed 'content-conflict' ['Card' 'front' 'back'] ~])
+    !>((deliver reverted))
   ==
 ::
 ::  Every provider failure is a named reason and leaves the work retryable.
@@ -4216,6 +4387,17 @@
     (expect-eq !>(`expected) !>((de:json:html q:(need data))))
   ==
 ::
+++  test-context-source-form-without-js
+  ^-  tang
+  =/  stack  (create-stack:effects [~zod 'Notes' %s1 %none fixed-now fixed-now] ~)
+  =/  html
+    %-  en-xml:html
+    %:  render:index
+      ~zod  (malt ~[[%s1 stack]])  ~  ~  ~  ~  *evidence-state  ~  ~  ~  ~  ~
+      [%stack ~zod %s1]  ~  ~  ~  ~  ~  ~  ~  *agent-state  *learning-state  ~  %.n
+    ==
+  (expect-eq !>(%.y) !>(?=(^ (find "<option value=\"file\" disabled" html))))
+::
 ++  test-failed-source-recovery
   ^-  tang
   =/  stacks  (~(put by *(map @tas stack)) %s1 (create-stack:effects [~zod 'Notes' %s1 %none fixed-now fixed-now] ~))
@@ -4973,6 +5155,12 @@
   ^-  [simple-payload:http agent:gall]
   =/  sent  (send core owner %'GET' '/apps/seer/review' ~ ~)
   [-.sent (agent-via +.sent bol)]
+::
+++  test-page-language
+  ^-  tang
+  =/  page  -:(show ag)
+  =/  html  (trip q:(need data.page))
+  (expect-eq !>(%.y) !>(?=(^ (find "<html lang=\"en\"" html))))
 ::
 ::  HTMX preserves a draft by textarea ID. It may follow a refresh,
 ::  but not another stack's card with the same local name.

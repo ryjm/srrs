@@ -339,6 +339,15 @@
 ++  total-build-to-json
   |=  stack=stack
   ^-  json
+  ::  Keep the bare ship spelling on the wire, but give native JSON
+  ::  readers strings, not prequoted tokens tagged as numbers.
+  =/  members
+    |=  ships=(set @p)
+    ^-  json
+    :-  %a
+    %+  turn  ~(tap in ships)
+    |=  who=@p
+    [%s (rsh [3 1] (scot %p who))]
   %-  pairs:enjs:format
   :~  info+(stack-build-to-json info.stack)
       ::
@@ -358,17 +367,10 @@
       :-  %contributors
       %-  pairs:enjs:format
       :~  mod+s+mod.contributors.stack
-          :+  %who  %a
-          %+  turn  ~(tap in who.contributors.stack)
-          |=  who=@p
-          (ship:enjs:format who)
+          who+(members who.contributors.stack)
       ==
       ::
-      :+  %subscribers  %a
-      %+  turn  ~(tap in subscribers.stack)
-      |=  who=@p
-      ^-  json
-      (ship:enjs:format who)
+      subscribers+(members subscribers.stack)
       ::
       [%last-update (date-json last-update.stack)]
   ==

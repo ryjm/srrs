@@ -1107,7 +1107,7 @@
         " === '/apps/seer/actions/conditional-answer') "
         "location.reload()"
       ==
-    :-  [%html ~]
+    :-  [%html ~[[%lang "en"]]]
     :~
       ;head
         ;meta(charset "utf-8");
@@ -1581,6 +1581,8 @@
                   function syncContextForm(form) {
                     var select = form.querySelector("[data-context-type]");
                     if (!select) { return; }
+                    var file = select.querySelector('option[value="file"]');
+                    if (file) { file.disabled = false; }
                     var kind = select.value || "note";
                     form.querySelectorAll(
                       "[data-context-kind]"
@@ -2011,25 +2013,23 @@
                       }
                       return;
                     }
-                    if (key === "h") {
-                      if (setFold("close")) { e.preventDefault(); return; }
-                      var shown = flip();
-                      if (shown && shown.open) {
-                        e.preventDefault();
-                        shown.open = false;
-                      }
-                      return;
-                    }
-                    if (key === "Escape") {
+                    if (key === "h" || key === "Escape") {
                       var ae = document.activeElement;
-                      var host = keyItem(ae);
+                      var host = key === "Escape" && keyItem(ae);
                       if (host && ae !== host) {
                         e.preventDefault();
                         focusTarget(host, true);
                         return;
                       }
-                      if (setFold("close")) { e.preventDefault(); }
-                      else {
+                      if (setFold("close")) { e.preventDefault(); return; }
+                      var shown = flip();
+                      if (shown && shown.open) {
+                        e.preventDefault();
+                        shown.open = false;
+                        if (shown.contains(ae)) {
+                          focusTarget(shown.querySelector("summary"));
+                        }
+                      } else if (key === "Escape") {
                         var selected = q("[data-vim-active]");
                         if (selected) { clearTarget(); selected.blur(); }
                       }
@@ -2084,6 +2084,22 @@
                     sync();
                   }
                 })();
+                '''
+        ;script:'''
+                document.addEventListener("htmx:afterRequest", function (e) {
+                  var d = e.detail;
+                  // Transport errors have status zero and no failed flag.
+                  // A lost reply does not mean the action was rejected.
+                  if (d.requestConfig.verb !== "post"
+                    || (!d.failed && d.xhr.status !== 0)) { return; }
+                  var notice = document.getElementById("request-notice");
+                  if (!notice) { return; }
+                  notice.className = "flash";
+                  notice.setAttribute("role", "alert");
+                  notice.textContent =
+                    "Action not confirmed. Check Activity before trying again.";
+                  notice.scrollIntoView({ block: "center" });
+                });
                 '''
         ;style:'''
                :root {
@@ -4216,8 +4232,8 @@
             ;div.content
               ;+
               ?~  notice
-                ;div.hidden;
-              ;div.flash(role "status")
+                ;div#request-notice(role "alert");
+              ;div#request-notice.flash(role "status")
                 ;p: {(trip u.notice)}
                 ;+  ?:  activity-active  ;span.hidden;
                     ;a.quiet-link(href "/apps/seer/activity"): View activity
@@ -4859,12 +4875,12 @@
         =aria-label        (trip title.content.current)
         ;header.review-top
           ;div.review-origin
-            ;strong.review-title: {(trip title.content.current)}
+            ;strong.review-title(dir "auto"): {(trip title.content.current)}
             ;span.review-stack: {origin}
           ==
           ;span.pill: box {<box.learn.current>}
         ==
-        ;div.review-prompt: {(trip (clean-body:effects front.content.current))}
+        ;div.review-prompt(dir "auto"): {(trip (clean-body:effects front.content.current))}
         ;details.flip
           =data-persist  "reveal|{card-key}|{(trip revision)}"
           ;summary.flip-bar
@@ -4872,7 +4888,7 @@
             ;span.flip-hide: Hide answer
             ;kbd.key-hint: space
           ==
-          ;div.review-answer: {(trip (clean-body:effects back.content.current))}
+          ;div.review-answer(dir "auto"): {(trip (clean-body:effects back.content.current))}
           ;div.grade-row
             ;+  (grade-form rev revision "again" "Again" "1")
             ;+  (grade-form rev revision "hard" "Hard" "2")
@@ -4917,6 +4933,7 @@
           who.rev
           stack.rev
           item.rev
+          rows
           "/apps/seer/review"
           'review'
           %.n
@@ -5523,11 +5540,18 @@
       (aor -.a -.b)
     ?~  rows
       ;div.empty: This stack has no cards.
+    ::  Group this stack's questions once. +reel prepends from the
+    ::  right so each card keeps the history order of +card-questions.
+    =/  history=(jar @tas [@tas card-question])
+      %+  reel  ~(tap by questions)
+      |=  [row=[@tas job=card-question] acc=(jar @tas [@tas card-question])]
+      ?.  ?&(=(owner owner.job.row) =(name stack.job.row))  acc
+      (~(add ja acc) card.job.row row)
     ;div.item-list
       ;*
       %+  turn  rows
       |=  [item-name=@tas =item]
-      (item-row owner name item-name item)
+      (item-row owner name item-name item (~(get ja history) item-name))
     ==
   ::
   ++  shared-clay-panel
@@ -5775,7 +5799,7 @@
     ==
   ::
   ++  item-row
-    |=  [owner=@p stack-name=@tas item-name=@tas =item]
+    |=  [owner=@p stack-name=@tas item-name=@tas =item history=(list [@tas card-question])]
     ^-  manx
     =/  card-key=tape
       ;:  weld
@@ -5788,7 +5812,7 @@
       ;summary.item-summary
         ;span.item-copy
           ;span.item-id: /{(tas-tape item-name)}
-          ;span.item-title: {(trip title.content.item)}
+          ;span.item-title(dir "auto"): {(trip title.content.item)}
         ==
         ;span.item-toggle(aria-hidden "true");
       ==
@@ -5796,11 +5820,11 @@
         ;div.card-content
           ;section.card-face
             ;p.diff-label: Front
-            ;div.prompt: {(trip (clean-body:effects front.content.item))}
+            ;div.prompt(dir "auto"): {(trip (clean-body:effects front.content.item))}
           ==
           ;section.card-face
             ;p.diff-label: Back
-            ;div.answer: {(trip (clean-body:effects back.content.item))}
+            ;div.answer(dir "auto"): {(trip (clean-body:effects back.content.item))}
           ==
         ==
         ;+  (context-panel owner stack-name `item-name)
@@ -5809,6 +5833,7 @@
           owner
           stack-name
           item-name
+          history
           (stack-url owner stack-name)
           'stack'
           %.y
@@ -6233,11 +6258,6 @@
           [%disabled ""]
           [%accept accept-types]
       ==
-    =/  noscript-copy=tape
-      ;:  weld
-        "File upload needs JavaScript. "
-        "You can paste the text as a note instead."
-      ==
     =/  hidden-locator-attrs=mart
       :~  [%type "hidden"]
           [%name "locator"]
@@ -6280,7 +6300,7 @@
               ;+  ?.  clay-active
                     ;option(value "clay"): Ship file
                   ;option(value "clay", selected ""): Ship file
-              ;option(value "file"): Local file
+              ;option(value "file", disabled ""): Local file
               ;option(value "web"): Web page
             ==
           ==
@@ -6288,6 +6308,9 @@
             ;span: name · optional
             ;input(name "label", maxlength "240", placeholder "Research notes");
           ==
+        ==
+        ;noscript
+          ;p.muted: Local files need JavaScript. Paste text as a note.
         ==
         ;div.context-fields(data-context-kind "note")
           ;label
@@ -6323,9 +6346,6 @@
             ;+  [[%input file-attrs] ~]
             ;span(data-context-file-status "", aria-live "polite");
           ==
-          ;noscript
-            ;p.muted: {noscript-copy}
-          ==
           ;+  [[%input hidden-locator-attrs] ~]
           ;+  [[%textarea hidden-content-attrs] ~]
         ==
@@ -6337,7 +6357,7 @@
           ==
           ;p.muted: {web-copy}
         ==
-        ;button(type "submit", data-context-submit ""): Add note
+        ;button(type "submit", data-context-submit ""): Add source
       ==
     ?:  clay-active
       ;details.context-add
@@ -6356,13 +6376,12 @@
     |=  $:  owner=@p
             stack-name=@tas
             item-name=@tas
+            rows=(list [@tas card-question])
             poll-url=tape
             return=@t
             chrome=?
         ==
     ^-  manx
-    =/  rows=(list [@tas card-question])
-      (card-questions owner stack-name item-name)
     =/  waiting=?  (questions-waiting rows)
     ?:  waiting
       ;section.ai-card

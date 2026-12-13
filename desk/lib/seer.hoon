@@ -118,6 +118,8 @@
       'Another card of the same name is due for review, so this answer was not recorded. Recording it would have taken that card out of the review queue.'
     ?(%missing-precondition %duplicate-precondition %precondition-domain %unversioned-entity %subject-version-unavailable)
       'Seer could not verify the current card or library version. Open the current item and prepare a fresh preview before approving changes.'
+    %invalid-import-row
+      'Use one line per card, with a tab between the front and back and no control characters in either field.'
     ?(%stack-id-in-use %stack-exists)
       'A stack already uses this identifier. Open that stack, or choose a different identifier for the new stack.'
     ?(%card-id-in-use %card-exists)

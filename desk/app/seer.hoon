@@ -136,11 +136,12 @@
 ++  rwkv-queue
   |=  [cfg=rwkv-config r=(map card-key @rd) cards=(list review) sm2=(list review)]
   ^-  (list review)
+  ?:  =(0 max-daily.cfg)  ~
   ::  +sort pivots on a list's first element, so a run of equal scores,
   ::  as a collapsed model gives every card, costs it a pass per card.
-  ::  it sorts the distinct scores instead, each keeping its cards in
-  ::  .cards order, the order a stable sort gives. -0 and 0 are equal
-  ::  scores with different bits, so they share one run
+  ::  partition distinct scores instead, keeping each run in .cards
+  ::  order. -0 and 0 are equal scores with different bits, so they
+  ::  share one run.
   ::
   =/  runs=(map @rd (list review))
     %+  roll  (flop cards)
@@ -149,18 +150,31 @@
     ?~  p  runs
     =/  k=@rd  ?:(=(.~-0 u.p) .~0 u.p)
     (~(put by runs) k [rev (~(gut by runs) k ~)])
-  =/  scored=(list [rev=review p=@rd])
-    %-  zing
-    %+  turn  (sort ~(tap in ~(key by runs)) lth:rd)
-    |=  p=@rd
-    (turn (~(got by runs) p) |=(rev=review [rev p]))
-  =/  low  |=([rev=review p=@rd] (lth:rd p target.cfg))
+  ::  Take the lowest .limit cards. Like +sort, partition around the
+  ::  first score, but never sort a higher partition we won't reach.
+  ::
+  =/  lowest
+    |=  [limit=@ud rows=(list [score=@rd run=(list review)])]
+    ^-  (list review)
+    ?~  rows  ~
+    =/  sides  (skid t.rows |=([p=@rd *] (lth:rd p score.i.rows)))
+    =/  lower  $(rows p.sides)
+    =/  left  (sub limit (lent lower))
+    ?:  =(0 left)  lower
+    =/  size  (lent run.i.rows)
+    %+  weld  lower
+    ?:  (gte size left)  (scag left run.i.rows)
+    (weld run.i.rows $(rows q.sides, limit (sub left size)))
+  =/  groups  (skid ~(tap by runs) |=([p=@rd *] (lth:rd p target.cfg)))
+  =/  predicted  (lowest max-daily.cfg p.groups)
+  ?:  =(max-daily.cfg (lent predicted))  predicted
   =/  due=(list review)
-    %+  weld  (turn (skim scored low) head)
+    %+  weld  predicted
     (skip sm2 |=(rev=review (~(has by r) `card-key`[who.rev stack.rev item.rev])))
-  =/  short  (sub (max min-daily.cfg (lent due)) (lent due))
+  =/  count  (lent due)
   %+  scag  max-daily.cfg
-  (weld due (turn (scag short (skip scored low)) head))
+  ?:  (gte count min-daily.cfg)  due
+  (weld due (lowest (sub min-daily.cfg count) q.groups))
 ::  +from-eyre: whether Eyre carries the request .eyre-id.
 ::
 ::    Gall keeps a deal's provenance only when the deal names this ship
@@ -2155,12 +2169,9 @@
   |=  pax=path
   ^-  @t
   =/  value  .^(noun %cx pax)
-  =/  maybe-lines=(unit wain)
-    ?@(value `(to-wain:format value) ((soft wain) value))
-  ?~  maybe-lines  !!
-  =/  lines=wall
-    (turn u.maybe-lines |=(line=cord (trip line)))
-  (crip (zing (join "\0a" lines)))
+  ::  Splitting an atom into lines drops NUL bytes immediately before LF.
+  ?@  value  value
+  (of-wain:format (need ((soft wain) value)))
 ::
 ::  +clay-collection-files: every text-mark file under a locator's
 ::  prefix, sorted. an empty prefix names the whole desk.
@@ -2486,16 +2497,19 @@
           observed=[stacks=@ud cards=@ud]
       ==
   =/  words  (prompt-tokens prompt)
-  =/  ranked=(list [score=@ud id=@tas =stack])
+  ::  Keep the scores used for each stack total. Ranking its cards
+  ::  then needs no second tokenization of their titles and fronts.
+  =/  ranked=(list [score=@ud id=@tas rows=(list [score=@ud name=@tas =item])])
     %+  sort
       %+  turn  ~(tap by stacks.state)
       |=  [id=@tas =stack]
       =/  base  (overlap-score words (stack-title stack))
       =/  cards
-        %+  roll  ~(tap by items.stack)
-        |=  [[name=@tas =item] acc=@ud]
-        (add acc (overlap-score words (rap 3 title.content.item ' ' front.content.item ~)))
-      [(add (mul 4 base) cards) id stack]
+        %^  spin  ~(tap by items.stack)  (mul 4 base)
+        |=  [row=[name=@tas =item] total=@ud]
+        =/  score  (overlap-score words (rap 3 title.content.item.row ' ' front.content.item.row ~))
+        [[score row] (add total score)]
+      [q.cards id p.cards]
     |=  [a=[score=@ud id=@tas *] b=[score=@ud id=@tas *]]
     ?:  =(score.a score.b)  (aor id.a id.b)
     (gth score.a score.b)
@@ -2514,17 +2528,14 @@
       |=  [reason=@tas count=@ud]
       (pairs:enjs:format ~[['reason' s+reason] ['ref' ~] ['count' (numb:enjs:format count)]])
     [(flop fences) (weld (flop rows.gaps) summary) stacks cards]
-  =/  [score=@ud id=@tas =stack]  i.ranked
+  =/  id  id.i.ranked
   ?:  (gte stacks 6)
     $(ranked t.ranked, gaps (omit-library-ref gaps %stack-limit id))
   =/  stack-key=entity-key  [%stack our.bol %root id]
   =.  fences  [[stack-key (~(get by versions.operating.state) stack-key) %.y %.n] fences]
   =.  stacks  +(stacks)
-  =/  card-rows=(list [score=@ud name=@tas =item])
-    %+  sort
-      %+  turn  ~(tap by items.stack)
-      |=  [name=@tas =item]
-      [(overlap-score words (rap 3 title.content.item ' ' front.content.item ~)) name item]
+  =/  card-rows
+    %+  sort  rows.i.ranked
     |=  [a=[score=@ud name=@tas *] b=[score=@ud name=@tas *]]
     ?:  =(score.a score.b)  (aor name.a name.b)
     (gth score.a score.b)
@@ -3084,10 +3095,8 @@
     %~  add-item  stack-emit  u.pub
     ::
       %delete-stack
-    =/  stack-to-delete
-      ?:  =(our.bol who.act)
-        (~(got by stacks) stak.act)
-      (~(got by stack-subs) who.act stak.act)
+    =/  stack-to-delete  (context-stack who.act stak.act)
+    ?~  stack-to-delete  (fail-action %blocked %missing-stack)
     =.  state  (archive-context-scope [%stack who.act stak.act ~])
     ::  our stack's cards take their provenance with them, as a deleted
     ::  card does; a followed stack of the same name has none of ours
@@ -3097,7 +3106,7 @@
       %+  skip  ~(tap by provenance.state)
       |=([[stack=@tas card=@tas] *] =(stack stak.act))
     =<  abet
-    (~(delete-stack stack-emit stack-to-delete) who.act)
+    (~(delete-stack stack-emit u.stack-to-delete) who.act)
       %delete-item
     =/  parent  (~(get by stacks) stak.act)
     ?~  parent  (fail-action %blocked %missing-stack)
@@ -3144,10 +3153,10 @@
     %.  item
     %~  add-review-item  stack-emit  stack
       %copy-stack
-    =/  their-stack=stack
-      (~(got by stack-subs) [owner.act stak.act])
+    =/  their-stack  (~(get by stack-subs) [owner.act stak.act])
+    ?~  their-stack  (fail-action %blocked %missing-stack)
     =<  abet
-    =.  ..emit  (~(copy-stack stack-emit their-stack) keep-learned.act)
+    =.  ..emit  (~(copy-stack stack-emit u.their-stack) keep-learned.act)
     ~(update-review stack-emit stak)
       %answered-item
     ::  a refused conditional answer changes nothing, so check first
@@ -6143,45 +6152,40 @@
   |=  px=path
   =/  pax=path  (welp our-beak px)
   =/  name  `@t`+<:(flop pax)
-  =/  items
-    %+  parse  name
-    %-  of-wall:format
-    =+  ark=.^(arch %cy pax)
-    ?^  fil.ark
-      =/  fyl  .^(noun %cx pax)
-      =+  ^-  (unit wain)
-          ?@(fyl `(to-wain:format fyl) ((soft wain) fyl))
-      ?^  -  (wain-to-tape u)  ~&("could not parse" !!)
-    !!
-  =/  filtered  (murn (need items) |*(a=(unit *) a))
+  =/  id  (string-to-symbol (trip name))
+  ?:  (~(has by stacks) id)  (fail-action %conflict %stack-id-in-use)
+  =/  ark  .^(arch %cy pax)
+  ?>  ?=(^ fil.ark)
+  =/  text  (clay-file-text pax)
+  ?.  ?&((utf8-valid:ev name) (utf8-valid:ev text))
+    (fail-action %invalid %invalid-utf8)
+  =/  items  (parse name (trip text))
+  ?~  items  (fail-action %invalid %invalid-import-row)
+  =/  filtered  (murn u.items |*(a=(unit *) a))
   ::  Refuse here rather than acknowledge a self-poke that cannot fit.
   =/  rows  (molt filtered)
   ?:  (gte (bounded-item-count:effects rows stack-entity-limit) stack-entity-limit)
     (fail-action %budget-exhausted %affected-limit)
   =<  abet
   %-  emit-action
-  :*  %new-stack
-      (string-to-symbol (trip name))
-      name
-      rows
-  ==
+  [%new-stack id name rows]
   |%
-  ++  wain-to-tape  |=(a=wain (turn a |=(b=cord (trip b))))
   ++  parse
-    |=  [stack-name=@tas =tape]
-    |^  (rust tape parser)
+    |=  [stack-name=@tas input=tape]
+    |^  (rust input parser)
     ++  parser
       %+  more  ;~(pose (just `@`10) (just `@`13))
+      ::  Only a blank line may omit the tab. A nonempty fragment
+      ::  left unconsumed makes +rust reject the whole file.
+      %-  punt
       %+  cook
-        |=  a=wall
-        ^-  (unit (pair @tas item))
-        ?.  ?=([* * *] a)  ~
-        =/  front  (crip i.a)
-        =/  back  (crip i.t.a)
+        |=  [question=tape answer=tape wall]
+        ^-  (pair @tas item)
+        =/  front  (crip question)
+        =/  back  (crip answer)
         =/  uid
           %-  string-to-symbol
           "{<(sham %seer our.bol front back eny.bol)>}"
-        :-  ~
         :-  uid
         %-  create-item
         =/  act
@@ -6196,7 +6200,8 @@
               `@t`back
           ==
         `action`act
-      (most (just `@`9) (star prn))
+      =/  tab  (just `@`9)
+      ;~(plug (star prn) ;~(pfix tab (most tab (star prn))))
     --
   --
 --
