@@ -4,7 +4,7 @@
 
 ## Configuration
 
-`%set-rwkv-config` on the `%seer-action` mark sets:
+The `%seer-action` mark takes a `command` envelope, not a bare action. Its `payload` for configuration is `[%set-rwkv-config config]` (see [`command` and `rwkv-config`](desk/sur/seer.hoon)). The config fields are:
 
 | field | default | meaning |
 | --- | --- | --- |
@@ -51,7 +51,8 @@ The ship keeps every answer in its revlog. The replay uses only the answers of l
 2. Stop if disabled, unconfigured, `head` is `null`, or `fresh` is true. Disabled or unconfigured also ends the page's engine (step 5).
 3. Fetch the manifest and check its SHA-256 against `artifact_hash`. Skipped while the page's engine was loaded under this `artifact_hash`.
 4. Fetch the engine and weights named in the manifest and check each against its listed SHA-256. Skipped while the page's engine was loaded from files with these SHA-256s.
-5. Run the engine in a Web Worker: the first run on a page starts `/apps/seer/rwkv-loader.js` itself as a worker and hands it the bytes checked in steps 3 and 4; each run hands it the revlog. The page keeps that worker, and in it the engine and its last replay (see [Replay](#replay)), for later runs. It ends the worker, and the next run loads a new one, when the manifest names other files, when RWKV is disabled or unconfigured, or when a predict fails. The replay never runs on the page thread. If any output row lacks a string `owner` starting with `~`, a non-empty `stack` or `item`, or an `r` in `[0, 1]`, or repeats an earlier row's card, drop the whole output.
+5. Run the engine in a Web Worker: the first run on a page starts `/apps/seer/rwkv-loader.js` itself as a worker and hands it the bytes checked in steps 3 and 4; each run hands it the revlog. The page keeps that worker, and in it the engine and its last replay (see [Replay](#replay)), for later runs. It ends the worker, and the next run loads a new one, when the manifest names other files, when RWKV is disabled or unconfigured, or when a predict fails. The replay never runs on the page thread.
+   The loader requires exactly one row per distinct card in the replay, keyed by `(owner, stack, item)`. A missing, extra, or duplicate card invalidates the whole output. Each row must have an `owner` string starting with `~`, nonempty `stack` and `item` strings, and a numeric `r` in `[0, 1]`.
 6. POST the result to `/apps/seer/actions/rwkv-predictions`, with the `head` and `artifact_hash` of step 1. The ship rejects the batch if either is no longer current.
 
 When `fresh` is true the scry sends `revlog` as the empty list: the run stops at step 2 and never reads it.
