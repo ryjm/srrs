@@ -1080,12 +1080,12 @@
     =/  operation  (fall (get-arg args.request-line 'operation-id') '')
     =/  expected  (get-arg args.request-line 'digest')
     =/  digest=(unit @ux)  ?~(expected ~ (slaw %ux u.expected))
-    ?:  ?|  =('' operation)
+    ?:  ?|  ?=(~ epoch)
+            =('' operation)
             !(bounded-text:ev operation 128)
             ?&(?=(^ expected) ?=(~ digest))
         ==
-      (respond-payload eyre-id (json-response:gen (error-json 'invalid-query' 'operation receipt')))
-    ?~  epoch  (respond-payload eyre-id (json-response:gen (error-json 'invalid-query' 'operation receipt')))
+      (respond-payload eyre-id (json-status 400 (error-json 'invalid-query' 'operation receipt')))
     =/  receipt  (operation-receipt-at:effects operating.state u.epoch operation digest)
     (respond-payload eyre-id (json-response:gen (receipt-json:effects receipt 32.768)))
   ::

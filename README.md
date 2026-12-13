@@ -34,7 +34,10 @@ Reviews use SM-2 by default. With [RWKV scheduling](RWKV.md) enabled and configu
   The deletion picker lists the newest 100 saved copies. Use “Delete a copy that
   is not listed” to delete a copy by its exact reference.
 
-The machine-readable `/apps/seer/operation-result` endpoint is unchanged.
+`GET /apps/seer/operation-result` takes `idempotency-epoch`, `operation-id`
+(1–128 UTF-8 bytes) and an optional `digest` in `0x` notation. A valid lookup
+returns HTTP 200 with a JSON receipt, even for `conflict` or `outcome-unknown`.
+Invalid lookup fields return HTTP 400 with JSON code `invalid-query`.
 
 ## Documentation and planning
 

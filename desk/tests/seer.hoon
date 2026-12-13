@@ -2269,6 +2269,34 @@
     (expect-eq !>('ok') !>((json-text (peek-receipt applied cmd) 'status')))
   ==
 ::
+++  test-http-operation-result
+  ^-  tang
+  =/  core  ag
+  =/  epoch  (peek-epoch core)
+  =/  cmd  (make-command (slav %da epoch) 'deck+one &' [%new-stack %once 'Original' ~])
+  =.  core  (do-command core cmd)
+  =/  lookup
+    |=  [query=@t field=@t]
+    =/  url  (cat 3 '/apps/seer/operation-result?' query)
+    =/  res  -:(send core owner %'GET' url ~ ~)
+    =/  body  (need (de:json:html q:(need data.res)))
+    :+  (status res)
+      (fall (get-header:http 'content-type' headers.response-header.res) '')
+    (json-text body field)
+  =/  prefix  (crip "idempotency-epoch={(trip epoch)}&operation-id=")
+  =/  query  (cat 3 prefix 'deck%2Bone+%26')
+  =/  matched  (cat 3 query (cat 3 '&digest=' (scot %ux digest.cmd)))
+  =/  invalid  [400 'application/json' 'invalid-query']
+  ;:  weld
+    (expect-eq !>([200 'application/json' 'ok']) !>((lookup matched 'status')))
+    (expect-eq !>([200 'application/json' 'conflict']) !>((lookup (cat 3 query '&digest=0x0') 'status')))
+    (expect-eq !>([200 'application/json' 'outcome-unknown']) !>((lookup (cat 3 prefix 'absent') 'status')))
+    (expect-eq !>(invalid) !>((lookup 'operation-id=once' 'code')))
+    (expect-eq !>(invalid) !>((lookup prefix 'code')))
+    (expect-eq !>(invalid) !>((lookup (cat 3 query '&digest=bad') 'code')))
+    (expect-eq !>(invalid) !>((lookup (cat 3 prefix (crip (reap 129 'a'))) 'code')))
+  ==
+::
 ++  test-operation-replay-and-retirement
   ^-  tang
   =/  core  ag
