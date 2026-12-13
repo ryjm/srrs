@@ -2328,6 +2328,50 @@
   ?>  ?=(%0 -.result)
   ;;([@tas @tas @ud @ud] product.result)
 ::
+::  The file stays readable in Clay. Unsharing must remove it from the
+::  public manifest and deny a ship that already knows the path.
+::
+++  test-unshare-revokes-public-file
+  ^-  tang
+  =/  attempt
+    |.
+    =/  inspect
+      |=  core=agent:gall
+      ^-  [(list path) (unit @t)]
+      =/  peer  ~(. core %*(. bol src ~nec))
+      =/  payload
+        |=  cards=(list card:agent:gall)
+        =/  direct
+          %+  skim  cards
+          |=(c=card:agent:gall ?=([%give ?(%fact %kick) ~ *] c))
+        ?>  ?=([[%give %fact ~ %noun *] [%give %kick ~ ~] ~] direct)
+        q.q.cage.p.i.direct
+      =/  manifest  ;;([%0 (list manifest-entry)] (payload -:(on-watch:peer /shared-context)))
+      :-  (turn +.manifest |=(entry=manifest-entry pax.entry))
+      =/  reply  (mole |.(-:(on-watch:peer /shared-context/file/base/notes/txt)))
+      ?~  reply  ~
+      =/  file  ;;([%1 @t @tas data=acquired-context] (payload u.reply))
+      `content.data.file
+    =/  shared  (do ag [%share-clay-context /base/notes/txt])
+    =/  revoked  (do shared [%unshare-clay-context /base/notes/txt])
+    [(inspect shared) (inspect revoked)]
+  =/  result
+    %+  mock  [attempt %9 2 %0 1]
+    |=  [ref=* pax=*]
+    ^-  (unit (unit))
+    ?+  pax  ~
+      [%cy *]  ``[`0 ~]
+      [%cw *]  ``[1 fixed-now]
+      [%cx *]  ``~['Text']
+    ==
+  ?:  ?=(%2 -.result)  [leaf+"shared watch failed" p.result]
+  ?>  ?=(%0 -.result)
+  =/  reads  ;;([[(list path) (unit @t)] [(list path) (unit @t)]] p.result)
+  ;:  weld
+    (expect-eq !>([~[/base/notes/txt] `'Text']) !>(-.reads))
+    (expect-eq !>([~ ~]) !>(+.reads))
+  ==
+::
 ++  test-shared-path-must-be-a-file
   ^-  tang
   =/  check
