@@ -5226,6 +5226,12 @@
     ?.  (gte now.bol deadline.q.i.catalogs)  $(catalogs t.catalogs)
     =^  moves  state  (take-catalog-deadline p.i.catalogs serial.q.i.catalogs)
     $(catalogs t.catalogs, cards (weld cards moves))
+  =/  browses  ~(tap by remote-manifests.state)
+  |-
+  ?^  browses
+    ?:  !=(0 rev.q.i.browses)  $(browses t.browses)
+    =^  moves  state  (remote-manifest-timeout p.i.browses)
+    $(browses t.browses, cards (weld cards moves))
   [cards state]
 ::
 ::  Recreating a deleted question or change can reuse its attempt

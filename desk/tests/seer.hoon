@@ -4342,6 +4342,29 @@
     (expect-eq !>(~) !>((passes later)))
   ==
 ::
+++  test-reload-expires-only-overdue-browses
+  ^-  tang
+  =/  core  (do ag [%fetch-remote-manifest ~nec])
+  =.  core  (do (when core (add fixed-now ~s10)) [%fetch-remote-manifest ~bud])
+  =/  pending  remote-manifests:(saved core)
+  =/  shell  (when ag (add fixed-now ~s45))
+  =^  moves  shell  (on-load:shell on-save:core)
+  =/  restored  (saved shell)
+  =^  again  shell  (on-load:shell on-save:shell)
+  =/  twice  (saved shell)
+  =^  delayed  shell  (arvo shell /shared-manifest-timeout/~nec wake)
+  =/  binds  (passes -:on-init:ag)
+  =/  leave=card:agent:gall  [%pass /shared-manifest/~nec %agent [~nec %seer] %leave ~]
+  ;:  weld
+    %+  expect-eq
+      !>((~(put by pending) ~nec [0 *@da ~]))
+    !>(remote-manifests.restored)
+    (expect-eq !>((weld binds ~[leave])) !>((passes moves)))
+    (expect-eq !>(binds) !>((passes again)))
+    (expect-eq !>(~) !>((passes delayed)))
+    (expect-eq !>(restored) !>(twice))
+  ==
+::
 ++  test-manifest-timeout-follows-current-browse
   ^-  tang
   =/  core  (do ag [%fetch-remote-manifest ~nec])
@@ -4352,7 +4375,7 @@
   =.  core  (at-time core (add fixed-now ~s45))
   =^  old  core  (arvo core /shared-manifest-timeout/~nec wake)
   =/  kept  (~(got by remote-manifests:(saved core)) ~nec)
-  =.  core  (at-time core (add fixed-now ~s55))
+  =.  core  (when core (add fixed-now ~s55))
   =^  expired  core  (arvo core /shared-manifest-timeout/~nec wake)
   =/  failed  (~(got by remote-manifests:(saved core)) ~nec)
   =^  late  core  (arvo core /shared-manifest-timeout/~nec wake)
