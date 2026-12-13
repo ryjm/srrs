@@ -1,5 +1,6 @@
 /-  *seer, mcp
 /+  *test, effects=seer-effects, codec=seer-json, api=seer-mcp
+/=  action-mark  /mar/seer/action
 /=  info-mark  /mar/seer/info
 |%
 ++  fixed-now  ~2026.9.2
@@ -390,6 +391,40 @@
     (expect-eq !>(%missing-stack) !>(reason.absent))
     (expect-eq !>(*(map @tas stack)) !>(candidate.absent))
     (expect-eq !>(~) !>(diffs.absent))
+  ==
+::
+++  test-json-action-ships
+  ^-  tang
+  =/  check
+    |=  [act=action data=json]
+    =/  envelope
+      %-  pairs:enjs:format
+      :~  ['schema_version' n+'3']
+          ['idempotency_epoch' s+(scot %da fixed-now)]
+          ['operation_id' s+'card']
+          ['payload' data]
+      ==
+    =/  got  (mole |.((json:grab:action-mark envelope)))
+    =/  actual  (bind got |=(cmd=command [payload.cmd digest.cmd]))
+    (expect-eq !>(`[act (shax (jam act))]) !>(actual))
+  =/  raise=action  [%raise-item ~nec %s1 %c1]
+  =/  perm=perm-config  [[%white (silt ~[[%.y ~nec] [%.y ~bud]])] [%black ~]]
+  =/  fields=(list [@t json])
+    :~  who+s+'~zod'
+        stak+s+'s1'
+        name+s+'c1'
+        title+s+'A'
+        perm+(need (de:json:html '{"read":{"mod":"white","who":["~nec","bud"]},"write":{"mod":"black","who":[]}}'))
+        front+s+'front'
+        back+s+'back'
+    ==
+  ;:  weld
+    (check raise (need (de:json:html '{"raise-item":{"who":"~nec","stak":"s1","item":"c1"}}')))
+    (check raise (need (de:json:html '{"raise-item":{"who":"nec","stak":"s1","item":"c1"}}')))
+    %+  check  [%edit-item ~zod %s1 %c1 'A' perm 'front' 'back']
+    (frond:enjs:format 'edit-item' (pairs:enjs:format fields))
+    %+  check  [%new-item ~zod ~zod %s1 %c1 'A' perm 'front' 'back']
+    (frond:enjs:format 'new-item' (pairs:enjs:format [stack-owner+s+'~zod' fields]))
   ==
 ::
 ++  test-json-command-schema

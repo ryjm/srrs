@@ -119,10 +119,13 @@
         items+item
     ==
   ::
+  ::  Older clients omit the sigil on these fields.
+  ++  ship-name  (su ;~(pfix (punt sig) fed:ag))
+  ::
   ++  new-item
     %-  ot
     :~  stack-owner+(su ;~(pfix sig fed:ag))
-        who+(su fed:ag)
+        who+ship-name
         stak+so
         name+so
         title+so
@@ -140,7 +143,7 @@
   ::
   ++  raise-item
     %-  ot
-    :~  who+(su fed:ag)
+    :~  who+ship-name
         stak+so
         item+so
     ==
@@ -179,7 +182,7 @@
   ::
   ++  edit-item
     %-  ot
-    :~  who+(su fed:ag)
+    :~  who+ship-name
         stak+so
         name+so
         title+so
@@ -227,7 +230,7 @@
   ++  whoms
     |=  jon=json
     ^-  (set whom:clay)
-    =/  x  ((ar (su fed:ag)) jon)
+    =/  x  ((ar ship-name) jon)
     %-  (set whom:clay)
     %-  ~(run in (sy x))
     |=(w=@ [& w])
