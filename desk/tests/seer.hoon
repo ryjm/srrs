@@ -2303,7 +2303,7 @@
 ::  reads, then deliver the actual %new-stack poke it sends itself.
 ::
 ++  import-lines
-  |=  lines=wain
+  |=  lines=?(@t wain)
   ^-  [status=@tas reason=@tas pokes=@ud cards=@ud]
   =/  attempt
     |.
@@ -2365,6 +2365,17 @@
   ^-  tang
   =/  imported  (import-lines ~['Question\09First' 'Question\09Second'])
   (expect-eq !>([%ok %ok 1 2]) !>(imported))
+::
+++  test-import-file-bytes
+  ^-  tang
+  =/  bad  (cat 3 'Question\09' 0xc3)
+  =/  nul  (import-lines 'First\09one\00\0aSecond\09two')
+  ;:  weld
+    (expect-eq !>([%ok %ok 1 2]) !>((import-lines 'Café\09un\0d\0aThé\09deux')))
+    (expect-eq !>([%invalid %invalid-utf8 0 0]) !>((import-lines bad)))
+    (expect-eq !>([%invalid %invalid-utf8 0 0]) !>((import-lines ~['First\09one' bad])))
+    (expect-eq !>([%invalid 0 0]) !>([status.nul pokes.nul cards.nul]))
+  ==
 ::
 ++  test-stack-budget-file
   ^-  tang
