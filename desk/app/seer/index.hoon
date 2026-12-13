@@ -1748,6 +1748,13 @@
                   // open back included. A back is open there only if the
                   // page before had the same card at the same revision open.
                   document.addEventListener("htmx:historyRestore", function () {
+                    // Cached markup keeps disabled fields and file status,
+                    // not the live selection or the file itself.
+                    qa("[data-context-form]").forEach(function (form) {
+                      var input = form.querySelector("[data-context-file]");
+                      if (input) { loadContextFile(input); }
+                      else { syncContextForm(form); }
+                    });
                     forgetReveals();
                     var flips = qa('details[data-persist^="reveal|"]');
                     flips.forEach(function (d) {
