@@ -11,8 +11,8 @@ const app = await readFile(new URL("../desk/app/seer.hoon", import.meta.url), "u
 // owner: only this ship (`?>` on `our.bol`); eyre: only Eyre carrying the
 // request (`?>` on `from-eyre`); public: any ship
 const POLICY = {
-  "[%seertile *]": "owner",
-  "[%seer-primary *]": "owner",
+  "[%seertile ~]": "owner",
+  "[%seer-primary ~]": "owner",
   "[%http-response @ ~]": "eyre",
   "[%stack @ ~]": "public",
   "[%shared-context ~]": "public",

@@ -276,8 +276,8 @@
       ?+  path  (on-watch:def path)
         ::  local feeds: /seer-primary carries every library delta and
         ::  /seertile the due count, so no other ship may watch them
-        [%seertile *]                ?>(=(our.bol src.bol) (peer-seertile:sc t.path))
-        [%seer-primary *]            ?>(=(our.bol src.bol) [~ state])
+        [%seertile ~]                ?>(=(our.bol src.bol) peer-seertile:sc)
+        [%seer-primary ~]            ?>(=(our.bol src.bol) [~ state])
         ::  Eyre watches for its response as the request's identity, a
         ::  guest's included; no other watcher may read a response
         [%http-response @ ~]         ?>((from-eyre bol i.t.path) [~ state])
@@ -5748,10 +5748,9 @@
   [[(leave-manifest who) cards] state]
 ::
 ++  peer-seertile
-  |=  wir=wire
   ^-  (quip card _state)
   :_  state
-  [%give %fact ~[/seertile] %json !>((make-tile-json all-reviews))]~
+  [%give %fact ~ %json !>((make-tile-json all-reviews))]~
 ::
 ++  peer-stack
   |=  stack-name=@tas
