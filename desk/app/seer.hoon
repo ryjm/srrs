@@ -1340,9 +1340,7 @@
   ::
       [[~ [%apps %seer %actions %request-change ~]] ~]
     =/  prompt  (form-got fields 'prompt')
-    =/  target-name  (slav %tas (form-got fields 'target'))
-    =/  target=change-target
-      ?:(=(%desk target-name) %desk %library)
+    =/  target  (need ((soft change-target) (form-got fields 'target')))
     =/  model-id  (slav %tas (form-got fields 'model'))
     =/  maybe-profile  (~(get by models.state) model-id)
     ?~  maybe-profile
@@ -1498,9 +1496,7 @@
     =/  stack-name     (slug-reference (form-got fields 'stack'))
     =/  item-name      (slug-reference (form-got fields 'item'))
     =/  prompt         (form-got fields 'question')
-    =/  mode-name      (slav %tas (form-got fields 'mode'))
-    =/  mode=assistant-mode
-      ?:(=(%edit mode-name) %edit %ask)
+    =/  mode           (need ((soft assistant-mode) (form-got fields 'mode')))
     =/  target-page=page:index
       ?:  =('review' (form-got fields 'return'))
         [%review ~]
