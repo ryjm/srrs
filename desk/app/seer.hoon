@@ -136,11 +136,12 @@
 ++  rwkv-queue
   |=  [cfg=rwkv-config r=(map card-key @rd) cards=(list review) sm2=(list review)]
   ^-  (list review)
+  ?:  =(0 max-daily.cfg)  ~
   ::  +sort pivots on a list's first element, so a run of equal scores,
   ::  as a collapsed model gives every card, costs it a pass per card.
-  ::  it sorts the distinct scores instead, each keeping its cards in
-  ::  .cards order, the order a stable sort gives. -0 and 0 are equal
-  ::  scores with different bits, so they share one run
+  ::  partition distinct scores instead, keeping each run in .cards
+  ::  order. -0 and 0 are equal scores with different bits, so they
+  ::  share one run.
   ::
   =/  runs=(map @rd (list review))
     %+  roll  (flop cards)
@@ -149,18 +150,31 @@
     ?~  p  runs
     =/  k=@rd  ?:(=(.~-0 u.p) .~0 u.p)
     (~(put by runs) k [rev (~(gut by runs) k ~)])
-  =/  scored=(list [rev=review p=@rd])
-    %-  zing
-    %+  turn  (sort ~(tap in ~(key by runs)) lth:rd)
-    |=  p=@rd
-    (turn (~(got by runs) p) |=(rev=review [rev p]))
-  =/  low  |=([rev=review p=@rd] (lth:rd p target.cfg))
+  ::  Take the lowest .limit cards. Like +sort, partition around the
+  ::  first score, but never sort a higher partition we won't reach.
+  ::
+  =/  lowest
+    |=  [limit=@ud rows=(list [score=@rd run=(list review)])]
+    ^-  (list review)
+    ?~  rows  ~
+    =/  sides  (skid t.rows |=([p=@rd *] (lth:rd p score.i.rows)))
+    =/  lower  $(rows p.sides)
+    =/  left  (sub limit (lent lower))
+    ?:  =(0 left)  lower
+    =/  size  (lent run.i.rows)
+    %+  weld  lower
+    ?:  (gte size left)  (scag left run.i.rows)
+    (weld run.i.rows $(rows q.sides, limit (sub left size)))
+  =/  groups  (skid ~(tap by runs) |=([p=@rd *] (lth:rd p target.cfg)))
+  =/  predicted  (lowest max-daily.cfg p.groups)
+  ?:  =(max-daily.cfg (lent predicted))  predicted
   =/  due=(list review)
-    %+  weld  (turn (skim scored low) head)
+    %+  weld  predicted
     (skip sm2 |=(rev=review (~(has by r) `card-key`[who.rev stack.rev item.rev])))
-  =/  short  (sub (max min-daily.cfg (lent due)) (lent due))
+  =/  count  (lent due)
   %+  scag  max-daily.cfg
-  (weld due (turn (scag short (skip scored low)) head))
+  ?:  (gte count min-daily.cfg)  due
+  (weld due (lowest (sub min-daily.cfg count) q.groups))
 ::  +from-eyre: whether Eyre carries the request .eyre-id.
 ::
 ::    Gall keeps a deal's provenance only when the deal names this ship
