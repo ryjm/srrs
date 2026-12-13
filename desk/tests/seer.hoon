@@ -4369,6 +4369,35 @@
     (expect-eq !>(~) !>((passes reply)))
   ==
 ::
+++  test-reload-settles-shared-file-deadline
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%add-context-source %file [%stack ~zod %s1 ~] %clay 'File' '/~nec/base/fixture/txt' ''])
+  =/  gen  (scot %ud generation:(~(got by contexts:(peek-ai core)) %file))
+  =/  due  (add fixed-now ~m2)
+  =/  early  (at-time core (sub due ~s1))
+  =/  wire  /shared-timeout/file/[gen]
+  =/  timely  +:(arvo (when core due) wire wake)
+  =/  shell  (when ag due)
+  =^  moves  shell  (on-load:shell on-save:early)
+  =/  restored  (saved shell)
+  =/  job  (need (peek-work shell %context %root %file))
+  =^  again  shell  (on-load:shell on-save:shell)
+  =^  delayed  shell  (arvo shell wire wake)
+  =/  binds  (passes -:on-init:ag)
+  =/  leave=card:agent:gall  [%pass /shared-fetch/file/[gen] %agent [~nec %seer] %leave ~]
+  ;:  weld
+    (expect-eq !>((saved core)) !>((saved early)))
+    (expect-eq !>(%failed) !>(status:(~(got by contexts.restored) %file)))
+    (expect-eq !>(%failed) !>(execution.job))
+    (expect-eq !>(~) !>(outstanding-keens.restored))
+    ::  The wake updates versions, summaries and scoped indexes too.
+    (expect-eq !>(%.y) !>(=(restored (saved timely))))
+    (expect-eq !>((weld binds ~[leave])) !>((passes moves)))
+    (expect-eq !>(binds) !>((passes again)))
+    (expect-eq !>(~) !>((passes delayed)))
+  ==
+::
 ++  test-shared-file-fact-at-deadline
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'Stack' ~])
