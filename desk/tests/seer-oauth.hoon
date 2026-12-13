@@ -191,6 +191,18 @@
     (expect-eq !>(%.n) !>((accepted 'x' '' '' (rep 3 (reap 1.025 'a')))))
   ==
 ::
+++  test-json-is-not-a-bare-credential
+  ^-  tang
+  =/  accepted  |=(text=@t ?=(^ (parse-pasted:oa %claude fixed-now text)))
+  ;:  weld
+    (expect-eq !>(%.n) !>((accepted '{"tokens":{"access_token":"opaque"}')))
+    (expect-eq !>(%.n) !>((accepted '[{"OPENAI_API_KEY":"opaque"}]')))
+    (expect-eq !>(%.n) !>((accepted '"sk-proj-test"')))
+    (expect-eq !>(%.n) !>((accepted '"refresh_token":"opaque"}')))
+    (expect-eq !>(%.y) !>((accepted 'opaque')))
+    (expect-eq !>(%.y) !>((accepted '{"access_token":"opaque"}')))
+  ==
+::
 ++  test-parse-pasted
   ^-  tang
   =/  auth-json
