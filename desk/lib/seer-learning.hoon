@@ -42,6 +42,9 @@
   ?.  =(%card kind.key)  store
   =?  store  ?=(^ old)
     ?>  ?=(^ old)
+    ::  A review leaves the fingerprint unchanged. Still insert below
+    ::  so a missing index entry is repaired.
+    ?:  ?&(?=(^ current) =(content.u.old content.u.current))  store
     =/  mark
       (card-fingerprint owner.key scope.key title.content.u.old front.content.u.old back.content.u.old)
     =/  bucket  (fall (~(get by library-index.store) mark) *(set entity-key))
