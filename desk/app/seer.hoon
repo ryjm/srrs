@@ -1001,8 +1001,17 @@
 ++  poke-handle-http-request
   |=  [eyre-id=@ta =inbound-request:eyre]
   ^-  (quip card _state)
-  =/  request-line
-    (parse-request-line url.request.inbound-request)
+  ::  +crip drops decoded NULs even inside a path or field. Check the
+  ::  encoded bytes before dispatch so distinct inputs cannot alias.
+  =/  raw-url  (trip url.request.inbound-request)
+  =/  =request-line
+    (fall (rust raw-url ;~(plug apat:de-purl:html yque:de-purl:html)) *request-line)
+  ?^  (find "%00" raw-url)
+    ?:  ?&  =(%'GET' method.request.inbound-request)
+            ?=([[~ [%apps %seer %operation-result ~]] ^] request-line)
+        ==
+      (respond-payload eyre-id invalid-operation-query)
+    (respond-payload eyre-id not-found:gen)
   ?+  method.request.inbound-request
     (respond-payload eyre-id [[405 ~] ~])
   ::
@@ -1010,7 +1019,7 @@
     =/  result=(each (quip card _state) tang)
       (mule |.((web-get eyre-id request-line)))
     ?:  ?=(%| -.result)
-      %-  (slog leaf+"seer: page failed {(trip url.request.inbound-request)}" p.result)
+      %-  (slog leaf+"seer: page failed {raw-url}" p.result)
       (respond-payload eyre-id [[500 ['content-type' 'text/plain']~] `(as-octs:mimes:html 'Seer could not render this page.')])
     p.result
   ::
@@ -1019,10 +1028,9 @@
       =/  body  (fall body.request.inbound-request *octs)
       ::  A form is text. Its atom must represent every declared byte.
       ?.  =(p.body (met 3 q.body))  ~
-      %-  malt
-      %-  fall  :_  ~
-      %+  rush  q.body
-      yquy:de-purl:html
+      =/  raw  (trip q.body)
+      ?^  (find "%00" raw)  ~
+      (malt (fall (rust raw yquy:de-purl:html) ~))
     =/  result=(each (quip card _state) tang)
       (mule |.((web-post(form-fields fields) eyre-id request-line fields)))
     ?:  ?=(%| -.result)
@@ -1096,7 +1104,7 @@
             !(bounded-text:ev operation 128)
             ?&(?=(^ expected) ?=(~ digest))
         ==
-      (respond-payload eyre-id (json-status 400 (error-json 'invalid-query' 'operation receipt')))
+      (respond-payload eyre-id invalid-operation-query)
     =/  receipt  (operation-receipt-at:effects operating.state u.epoch operation digest)
     (respond-payload eyre-id (json-response:gen (receipt-json:effects receipt 32.768)))
   ::
@@ -1827,6 +1835,9 @@
   ::
   ?.  =(~(wyt by r) (lent u.rows))  ~
   `[%rwkv-predictions u.top u.artifact r]
+::
+++  invalid-operation-query
+  (json-status 400 (error-json 'invalid-query' 'operation receipt'))
 ::
 ++  json-status
   |=  [status=@ud body=json]

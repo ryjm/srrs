@@ -39,6 +39,9 @@ Reviews use SM-2 by default. With [RWKV scheduling](RWKV.md) enabled and configu
 returns HTTP 200 with a JSON receipt, even for `conflict` or `outcome-unknown`.
 Invalid lookup fields return HTTP 400 with JSON code `invalid-query`.
 
+Seer rejects percent-encoded NUL (`%00`) in request paths, query fields
+and URL-encoded forms. To send the literal text `%00`, use `%2500`.
+
 ## Documentation and planning
 
 - This README is the operating guide for the shipped system. Start with the [agent operating guide](#agent-operating-guide) when driving Seer through MCP.
