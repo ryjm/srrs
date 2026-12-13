@@ -143,6 +143,37 @@
     (expect-eq !>(`'no completion') !>(text.truncated))
   ==
 ::
+++  test-tool-calls-beside-answers
+  ^-  tang
+  =/  answer  '{"answer":"yes","citations":[]}'
+  =/  message  (message-item ~[answer])
+  =/  call  (json-object ~[['type' s+'web_search_call']])
+  =/  streamed
+    |=  kind=@t
+    =/  event  (json-object ~[['type' s+kind] ['item' call]])
+    tool-call:(responses-result:net ~[event message (completed-event 1 1)])
+  =/  summary
+    %-  json-object
+    :~  ['type' s+'response.completed']
+        ['response' (json-object ~[['output' a+~[call]]])]
+    ==
+  =/  claude
+    |=  kind=@t
+    =/  text  (json-object ~[['type' s+'text'] ['text' s+answer]])
+    =/  block  (json-object ~[['type' s+kind]])
+    =/  body
+      %-  en:json:html
+      (json-object ~[['type' s+'message'] ['content' a+~[block text]] ['stop_reason' s+'end_turn']])
+    tool-call:(messages-result:net body)
+  ;:  weld
+    (expect-eq !>(%.y) !>((streamed 'response.output_item.added')))
+    (expect-eq !>(%.y) !>((streamed 'response.output_item.done')))
+    (expect-eq !>(%.y) !>(tool-call:(responses-result:net ~[message summary])))
+    (expect-eq !>(%.y) !>((claude 'server_tool_use')))
+    (expect-eq !>(%.y) !>((claude 'mcp_tool_use')))
+    (expect-eq !>(%.n) !>((claude 'thinking')))
+  ==
+::
 ++  test-messages-result
   ^-  tang
   =/  reply

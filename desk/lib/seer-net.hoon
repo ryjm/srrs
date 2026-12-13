@@ -284,6 +284,11 @@
 ++  responses-result
   |=  events=(list json)
   ^-  provider-result
+  ::  Hosted tools and client functions both produce *_call items.
+  =/  is-call
+    |=  kind=@t
+    =/  size  (met 3 kind)
+    ?&((gth size 5) =('_call' (rsh [3 (sub size 5)] kind)))
   =/  out=provider-result  [~ ~ %.n %.n %.n ~]
   =/  parts=(list @t)  ~
   |-
@@ -291,10 +296,12 @@
     out(text ?~(parts ~ `(rap 3 (flop parts))))
   =/  event  i.events
   =/  kind  (string-or event 'type' '')
-  ?:  =('response.output_item.done' kind)
+  ?:  ?|(=('response.output_item.added' kind) =('response.output_item.done' kind))
     =/  item  (fall (get event 'item') ~)
     =/  item-kind  (string-or item 'type' '')
-    ?:  =('message' item-kind)
+    ?:  (is-call item-kind)
+      $(events t.events, out out(tool-call %.y))
+    ?:  ?&(=('response.output_item.done' kind) =('message' item-kind))
       =/  content  (get-array item 'content')
       =/  texts
         %+  murn  content
@@ -305,8 +312,6 @@
       =/  refused
         (lien content |=(part=json =('refusal' (string-or part 'type' ''))))
       $(events t.events, parts (weld (flop texts) parts), out out(refusal |(refusal.out refused)))
-    ?:  ?=(?(%'function_call' %'tool_call' %'custom_tool_call' %'local_shell_call' %'computer_call' %'apply_patch_call') item-kind)
-      $(events t.events, out out(tool-call %.y))
     $(events t.events)
   ?:  =('response.completed' kind)
     =/  response  (fall (get event 'response') ~)
@@ -317,7 +322,10 @@
       =/  input  (fall (get-number usage 'input_tokens') 0)
       =/  output  (fall (get-number usage 'output_tokens') 0)
       ?:(&(=(0 input) =(0 output)) ~ `(add input output))
-    $(events t.events, out out(completed %.y, usage total))
+    =/  tool
+      %+  lien  (get-array response 'output')
+      |=(item=json (is-call (string-or item 'type' '')))
+    $(events t.events, out out(completed %.y, usage total, tool-call |(tool-call.out tool)))
   ?:  ?|(=('response.failed' kind) =('response.incomplete' kind) =('error' kind))
     =/  response  (fall (get event 'response') ~)
     =/  err  (fall (get response 'error') (fall (get event 'error') ~))
@@ -343,7 +351,10 @@
     |=  part=json
     ?:  =('text' (string-or part 'type' ''))  (get-string part 'text')
     ~
-  =/  tool  (lien content |=(part=json =('tool_use' (string-or part 'type' ''))))
+  =/  tool
+    %+  lien  content
+    |=  part=json
+    ?=(?(%'tool_use' %'server_tool_use' %'mcp_tool_use') (string-or part 'type' ''))
   =/  usage  (fall (get u.jon 'usage') ~)
   =/  input  (fall (get-number usage 'input_tokens') 0)
   =/  output  (fall (get-number usage 'output_tokens') 0)
