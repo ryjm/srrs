@@ -301,6 +301,37 @@ async function tab(t, exe) {
   };
 }
 
+test("creation and subscription patterns reject malformed IDs in Chromium", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const browser = await tab(t, exe);
+  // An invalid HTML pattern silently accepts every value. Exercise the
+  // literal constraints in the form arms with the browser's own parser.
+  const patterns = (arm) => {
+    const from = index.findIndex(line => line.trim() === `++  ${arm}`);
+    const to = index.findIndex((line, at) => at > from && line.trim().startsWith("++"));
+    return index.slice(from, to).flatMap(line => {
+      const attr = line.match(/\[%pattern (".*")\]/);
+      return attr ? [JSON.parse(attr[1])] : [];
+    });
+  };
+  const allowed = (pattern, values) => browser.run(`(() => {
+    const input = document.createElement("input");
+    input.pattern = ${JSON.stringify(pattern)};
+    return ${JSON.stringify(values)}.filter(value => {
+      input.value = value;
+      return input.checkValidity();
+    });
+  })()`);
+  const [ship, stack] = patterns("subscription-form");
+  const [created] = patterns("new-stack-form");
+  const [card] = patterns("add-card-form");
+  for (const pattern of [created, card, stack]) {
+    assert.deepEqual(await allowed(pattern, ["a", "a-2", "2a", "A", "a/b"]), ["a", "a-2"]);
+  }
+  assert.deepEqual(await allowed(ship, ["~zod", "~sampel-palnet", "zod", "~2"]), ["~zod", "~sampel-palnet"]);
+});
+
 test("a revision that comes back after a refused answer is closed", async (t) => {
   const exe = chromium();
   if (!exe) { t.skip("no Chromium found"); return; }
