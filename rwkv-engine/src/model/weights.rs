@@ -47,7 +47,7 @@ impl WeightMap {
             match kind {
                 0 => {
                     for _ in 0..len {
-                        values.push(cursor.f32()?);
+                        values.push(finite_weight(cursor.f32()?)?);
                     }
                 }
                 1 if shape.len() == 2 && shape[0] > 0 && shape[1] > 0 => {
@@ -65,7 +65,7 @@ impl WeightMap {
                                 "invalid int8 weight",
                             ));
                         }
-                        values.push(code as f32 * scales[index / shape[1]]);
+                        values.push(finite_weight(code as f32 * scales[index / shape[1]])?);
                     }
                 }
                 _ => {
@@ -165,6 +165,14 @@ impl WeightMap {
             ));
         }
         Ok(tensor)
+    }
+}
+
+fn finite_weight(value: f32) -> io::Result<f32> {
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err(io::Error::new(io::ErrorKind::InvalidData, "nonfinite weight"))
     }
 }
 
