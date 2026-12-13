@@ -42,6 +42,9 @@ without overflowing the difference of two millisecond timestamps.
 Modified 2026-12-12: check declared weight sizes against the input before
 reserving storage for the tensor table and decoded values.
 
+Modified 2026-12-12: specialize matrix-vector products for the four
+SM98 output widths, preserving the accumulation order for every score.
+
 Modified 2026-12-12: decode quantized weights one row at a time and
 validate the shared scale once per row instead of once per code.
 
