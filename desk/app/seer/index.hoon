@@ -2078,6 +2078,22 @@
                   }
                 })();
                 '''
+        ;script:'''
+                document.addEventListener("htmx:afterRequest", function (e) {
+                  var d = e.detail;
+                  // Transport errors have status zero and no failed flag.
+                  // A lost reply does not mean the action was rejected.
+                  if (d.requestConfig.verb !== "post"
+                    || (!d.failed && d.xhr.status !== 0)) { return; }
+                  var notice = document.getElementById("request-notice");
+                  if (!notice) { return; }
+                  notice.className = "flash";
+                  notice.setAttribute("role", "alert");
+                  notice.textContent =
+                    "Action not confirmed. Check Activity before trying again.";
+                  notice.scrollIntoView({ block: "center" });
+                });
+                '''
         ;style:'''
                :root {
                  color-scheme: light dark;
@@ -4209,8 +4225,8 @@
             ;div.content
               ;+
               ?~  notice
-                ;div.hidden;
-              ;div.flash(role "status")
+                ;div#request-notice(role "alert");
+              ;div#request-notice.flash(role "status")
                 ;p: {(trip u.notice)}
                 ;+  ?:  activity-active  ;span.hidden;
                     ;a.quiet-link(href "/apps/seer/activity"): View activity
