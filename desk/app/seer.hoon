@@ -2169,12 +2169,9 @@
   |=  pax=path
   ^-  @t
   =/  value  .^(noun %cx pax)
-  =/  maybe-lines=(unit wain)
-    ?@(value `(to-wain:format value) ((soft wain) value))
-  ?~  maybe-lines  !!
-  =/  lines=wall
-    (turn u.maybe-lines |=(line=cord (trip line)))
-  (crip (zing (join "\0a" lines)))
+  ::  Splitting an atom into lines drops NUL bytes immediately before LF.
+  ?@  value  value
+  (of-wain:format (need ((soft wain) value)))
 ::
 ::  +clay-collection-files: every text-mark file under a locator's
 ::  prefix, sorted. an empty prefix names the whole desk.
@@ -6157,16 +6154,12 @@
   |=  px=path
   =/  pax=path  (welp our-beak px)
   =/  name  `@t`+<:(flop pax)
-  =/  items
-    %+  parse  name
-    %-  of-wall:format
-    =+  ark=.^(arch %cy pax)
-    ?^  fil.ark
-      =/  fyl  .^(noun %cx pax)
-      =+  ^-  (unit wain)
-          ?@(fyl `(to-wain:format fyl) ((soft wain) fyl))
-      ?^  -  (wain-to-tape u)  ~&("could not parse" !!)
-    !!
+  =/  ark  .^(arch %cy pax)
+  ?>  ?=(^ fil.ark)
+  =/  text  (clay-file-text pax)
+  ?.  ?&((utf8-valid:ev name) (utf8-valid:ev text))
+    (fail-action %invalid %invalid-utf8)
+  =/  items  (parse name (trip text))
   =/  filtered  (murn (need items) |*(a=(unit *) a))
   ::  Refuse here rather than acknowledge a self-poke that cannot fit.
   =/  rows  (molt filtered)
@@ -6180,7 +6173,6 @@
       rows
   ==
   |%
-  ++  wain-to-tape  |=(a=wain (turn a |=(b=cord (trip b))))
   ++  parse
     |=  [stack-name=@tas =tape]
     |^  (rust tape parser)
