@@ -4974,6 +4974,12 @@
   =/  sent  (send core owner %'GET' '/apps/seer/review' ~ ~)
   [-.sent (agent-via +.sent bol)]
 ::
+++  test-page-language
+  ^-  tang
+  =/  page  -:(show ag)
+  =/  html  (trip q:(need data.page))
+  (expect-eq !>(%.y) !>(?=(^ (find "<html lang=\"en\"" html))))
+::
 ::  HTMX preserves a draft by textarea ID. It may follow a refresh,
 ::  but not another stack's card with the same local name.
 ::
