@@ -31,10 +31,11 @@
   // inStore: url is the ship's store entry for hex on this page's origin.
   // Only that request carries the session cookie, which the store needs,
   // and it may not redirect; every other host or path gets no cookies.
+  // Outside the store, a new pin can reuse a still-cached URL.
   async function fetchVerified(fetchFn, url, hex, inStore) {
     var res = await fetchFn(url, inStore
       ? { credentials: "same-origin", redirect: "error" }
-      : { credentials: "omit" });
+      : { credentials: "omit", cache: "no-cache" });
     if (!res.ok) throw new Error("rwkv: fetch " + url + " " + res.status);
     var bytes = new Uint8Array(await res.arrayBuffer());
     var got = await sha256Hex(bytes);
