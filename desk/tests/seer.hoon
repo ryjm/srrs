@@ -5580,6 +5580,29 @@
   ^-  @t
   (clean-body:effects front.content:(~(got by items.stack) name))
 ::
+++  test-learn-route-lookups
+  ^-  tang
+  =/  core  rwkv-deck
+  =/  fetch
+    |=  suffix=@t
+    -:(send core owner %'GET' (cat 3 '/seer/learn/' suffix) ~ ~)
+  =/  collection  (fetch 's1.json')
+  =/  single  (fetch 's1/c1.json')
+  =/  states  (need (de:json:html q:(need data.collection)))
+  =/  learned  (need (de:json:html q:(need data.single)))
+  ;:  weld
+    (expect-eq !>(200) !>((status collection)))
+    (expect-eq !>(200) !>((status single)))
+    (expect-eq !>(`'application/json') !>((get-header:http 'content-type' headers.response-header.single)))
+    (expect-eq !>((json-field states 'c1')) !>(learned))
+    (expect-eq !>(404) !>((status (fetch 'gone.json'))))
+    (expect-eq !>(404) !>((status (fetch 'gone/c1.json'))))
+    (expect-eq !>(404) !>((status (fetch 's1/gone.json'))))
+    (expect-eq !>(404) !>((status (fetch 'Bad.json'))))
+    (expect-eq !>(404) !>((status (fetch 's1/bad%2Fname.json'))))
+    (expect-eq !>(404) !>((status (fetch 's1/c1/extra.json'))))
+  ==
+::
 ++  test-imported-stack-references
   ^-  tang
   =/  name  (string-to-symbol "1Deck")

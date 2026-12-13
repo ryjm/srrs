@@ -1155,19 +1155,16 @@
     %+  respond-payload  eyre-id
     %-  json-response:gen
     [%a (turn all-reviews review-to-json)]
-      [[[~ %json] [%seer %learn @t ~]] ~]
-    =/  stack-name  (slug-reference i.t.t.site.request-line)
-    %+  respond-payload  eyre-id
-    %-  json-response:gen
-    (stack-status-to-json (~(got by stacks) stack-name))
-      [[[~ %json] [%seer %learn @t @t ~]] ~]
-    =/  stack-name  (slug-reference i.t.t.site.request-line)
-    =/  item-name   (slug-reference i.t.t.t.site.request-line)
-    =/  =stack      (~(got by stacks) stack-name)
-    =/  =item       (~(got by items.stack) item-name)
-    %+  respond-payload  eyre-id
-    %-  json-response:gen
-    (status-to-json learn.item)
+      [[[~ %json] [%seer %learn @t ?(~ [@t ~])]] ~]
+    =/  ids  t.t.site.request-line
+    ?.  (levy `(list @t)`ids valid-slug)  (respond-payload eyre-id not-found:gen)
+    =/  deck  (~(get by stacks) (@tas i.ids))
+    ?~  deck  (respond-payload eyre-id not-found:gen)
+    ?~  t.ids
+      (respond-payload eyre-id (json-response:gen (stack-status-to-json u.deck)))
+    =/  row  (~(get by items.u.deck) (@tas i.t.ids))
+    ?~  row  (respond-payload eyre-id not-found:gen)
+    (respond-payload eyre-id (json-response:gen (status-to-json learn.u.row)))
       [[[~ %json] [%seer %stacks ~]] ~]
     %+  respond-payload  eyre-id
     (json-response:gen (state-to-json state))
