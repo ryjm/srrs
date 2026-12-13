@@ -5382,8 +5382,8 @@
           ;p.muted: Stacks stored on this ship.
         ==
         ;div.stat
-          ;div.count: {<(lent stack-list)>}
-          ;div.meta: stacks
+          ;div.count: {<stack-count>}
+          ;div.meta: {?:(=(stack-count 1) "stack" "stacks")}
         ==
       ==
       ;div.stack-list
@@ -5430,8 +5430,8 @@
           ;p.muted: Stacks followed from other ships.
         ==
         ;div.stat
-          ;div.count: {<(lent sub-list)>}
-          ;div.meta: subscriptions
+          ;div.count: {<subscription-count>}
+          ;div.meta: {?:(=(subscription-count 1) "subscription" "subscriptions")}
         ==
       ==
       ;div.stack-list
@@ -5477,11 +5477,17 @@
           ;div.meta: /{(tas-tape name)}
         ==
         ;div.row-end
-          ;span: {<(lent ~(tap by `(map @tas item)`items.stack))>} cards
+          ;span: {(card-count (lent ~(tap by `(map @tas item)`items.stack)))}
           ;span: Open
         ==
       ==
     ==
+  ::
+  ++  card-count
+    |=  n=@ud
+    ^-  tape
+    ?:  =(n 1)  "1 card"
+    "{<n>} cards"
   ::
   ++  stack-page
     |=  [owner=@p name=@tas]
@@ -5501,7 +5507,7 @@
       ;div.stack-head
         ;div.page-copy
           ;h1: {(stack-title selected)}
-          ;p.muted: {<item-count>} cards · owned by {(scow %p owner)}
+          ;p.muted: {(card-count item-count)} · owned by {(scow %p owner)}
         ==
         ;div.action-row
           ;+  (stack-actions owner name has-cards)

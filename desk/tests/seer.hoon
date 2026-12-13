@@ -1843,6 +1843,42 @@
     (expect-eq !>(%.y) !>(?=(^ (find "dir=\"auto\">Hello" html))))
   ==
 ::
+++  test-stack-count-labels
+  ^-  tang
+  =/  render
+    |=  [core=agent:gall page=page:index]
+    =/  st  (saved core)
+    %-  en-xml:html
+    %:  render:index
+      ~zod  stacks.st  stack-subs.st  ~  ~  ~  *evidence-state  ~  ~  ~  ~  ~
+      page  ~  ~  ~  ~  ~  ~  ~  *agent-state  *learning-state  ~  %.n
+    ==
+  =/  check
+    |=  [body=tape text=tape]
+    ^-  tang
+    ?^  (find text body)  ~
+    [leaf+"Missing count: {text}" ~]
+  =/  one  core:followed-head
+  =/  library  (render one [%stacks ~])
+  =/  shared  (render one [%subscriptions ~])
+  =/  two  (do one [%new-item ~zod ~zod %shared %extra 'Extra' *perm-config 'front' 'back'])
+  =.  two  (do two [%new-stack %empty 'Empty' ~])
+  =/  rows  (render two [%stacks ~])
+  =/  review  -:(show one)
+  ;:  weld
+    (check library ">stack<")
+    (check library ">1 card<")
+    (check shared ">subscription<")
+    (check shared ">1 card<")
+    (check (render one [%stack ~zod %shared]) ">1 card · owned by ~zod<")
+    (check (render one [%stack-browse ~nec %shared 'base' '' '' '']) ">1 card · owned by ~nec<")
+    (check rows ">stacks<")
+    (check rows ">0 cards<")
+    (check rows ">2 cards<")
+    (check (render ag [%subscriptions ~]) ">subscriptions<")
+    (check (trip q:(need data.review)) ">1 to go<")
+  ==
+::
 ++  test-review-count-is-decimal
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'Stack' ~])
