@@ -752,7 +752,7 @@
   =/  best=(unit @ud)  ~
   =/  offset=@ud  0
   |-
-  =/  hit  (find needle (slag offset haystack))
+  =/  hit  (find needle haystack)
   ?~  hit
     ?~  best  citation
     citation(start u.best, end (add u.best length))
@@ -760,9 +760,12 @@
   =/  closer
     ?~  best  %.y
     (lth (dist at start.citation) (dist u.best start.citation))
+  ::  Advance the suffix by one byte past the match start so overlapping
+  ::  quotes remain candidates without walking the consumed prefix again.
   %=  $
-    offset  +(at)
-    best    ?:(closer `at best)
+    haystack  (slag +(u.hit) haystack)
+    offset    +(at)
+    best      ?:(closer `at best)
   ==
 ::
 ++  dist
