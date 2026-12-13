@@ -1539,9 +1539,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %request-login ~]] ~]
-    =/  provider-raw  (form-got fields 'provider')
-    =/  provider=ai-provider
-      ?:(=('claude' provider-raw) %claude %codex)
+    =/  provider  form-provider
     =/  login-id=@tas
       ?:(=(%claude provider) %login-claude %login-codex)
     =/  target-page=page:index
@@ -1558,15 +1556,10 @@
     ==
   ::
       [[~ [%apps %seer %actions %request-logout ~]] ~]
-    =/  provider-raw  (form-got fields 'provider')
-    =/  provider=ai-provider
-      ?:(=('claude' provider-raw) %claude %codex)
-    (apply-web-action eyre-id [%clear-account provider] [%settings ~] `'Signed out on this ship. The provider account itself is unchanged.')
+    (apply-web-action eyre-id [%clear-account form-provider] [%settings ~] `'Signed out on this ship. The provider account itself is unchanged.')
   ::
       [[~ [%apps %seer %actions %import-account ~]] ~]
-    =/  provider-raw  (form-got fields 'provider')
-    =/  provider=ai-provider
-      ?:(=('claude' provider-raw) %claude %codex)
+    =/  provider  form-provider
     =/  parsed  (parse-pasted:oa provider now.bol (form-got fields 'credentials'))
     ?~  parsed
       (respond-page eyre-id [%settings ~] `'Seer could not read those credentials. Paste the complete credential JSON, a setup token, or an API key.')
@@ -1578,10 +1571,7 @@
     ==
   ::
       [[~ [%apps %seer %actions %refresh-catalog ~]] ~]
-    =/  provider-raw  (form-got fields 'provider')
-    =/  provider=ai-provider
-      ?:(=('claude' provider-raw) %claude %codex)
-    (apply-web-action eyre-id [%refresh-catalog provider] [%settings ~] `'Model list requested from the provider.')
+    (apply-web-action eyre-id [%refresh-catalog form-provider] [%settings ~] `'Model list requested from the provider.')
   ::
       [[~ [%apps %seer %actions %submit-login-code ~]] ~]
     =/  login-id  (slug-reference (form-got fields 'login-id'))
@@ -1714,6 +1704,10 @@
   ^-  @tas
   =/  suffix  (scot %uv (shax (jam [(form-got form-fields 'idempotency-epoch') (form-got form-fields 'operation-id')])))
   (slav %tas (crip "{(trip prefix)}-{(skip (trip suffix) |=(ch=@ =('.' ch)))}"))
+::
+++  form-provider
+  ^-  ai-provider
+  (need ((soft ai-provider) (form-got form-fields 'provider')))
 ::
 ++  optional-form-text
   |=  [fields=(map @t @t) key=@t]

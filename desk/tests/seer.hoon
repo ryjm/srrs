@@ -2107,6 +2107,33 @@
     !>(learn:(~(got by items.kept) %queued))
   ==
 ::
+++  test-provider-form-selection
+  ^-  tang
+  =/  both  (connect (connect ag %codex) %claude)
+  =/  post
+    |=  [core=agent:gall route=@t fields=@t]
+    =/  url  (cat 3 '/apps/seer/actions/' route)
+    =/  body  (crip "idempotency-epoch={(trip (peek-epoch core))}&operation-id=submit{(trip fields)}")
+    (exchange core owner %'POST' url ~ `(as-octs:mimes:html body))
+  =/  remaining
+    |=  fields=@t
+    =/  sent  (post both 'request-logout' fields)
+    =/  kept  (peek-accounts core.sent)
+    [(~(has by kept) %codex) (~(has by kept) %claude)]
+  =/  login  (post ag 'request-login' '&provider=other')
+  =/  refresh  (post both 'refresh-catalog' '&provider=other')
+  =/  fixture  (~(got by accounts:(saved both)) %codex)
+  =/  pasted  (post ag 'import-account' (cat 3 '&credentials=' access.fixture))
+  ;:  weld
+    (expect-eq !>([%.n %.y]) !>((remaining '&provider=codex')))
+    (expect-eq !>([%.y %.n]) !>((remaining '&provider=claude')))
+    (expect-eq !>([%.y %.y]) !>((remaining '')))
+    (expect-eq !>([%.y %.y]) !>((remaining '&provider=other')))
+    (expect-eq !>(0) !>((lent (requests cards.login))))
+    (expect-eq !>(0) !>((lent (requests cards.refresh))))
+    (expect-eq !>(0) !>(~(wyt by (peek-accounts core.pasted))))
+  ==
+::
 ::  A catalog response replaces one provider's models; an empty response
 ::  withdraws nothing, and a signed-out provider cannot be refreshed.
 ::
