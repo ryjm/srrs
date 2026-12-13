@@ -942,7 +942,12 @@
       rwkv-blobs=rwkv-store
       operating=agent-state
   ==
-+$  seer-state-2
+::  The first %2 writer saved scores without an artifact hash.
+::
++$  seer-state-2  (pre-store-state rwkv-predictions)
++$  seer-state-2-unpinned  (pre-store-state [head=@ud computed-at=@da r=(map card-key @rd)])
+++  pre-store-state
+  |$  [batch]
   $:  stacks=(map @tas stack)
       paths=(list path)
       stack-subs=(map [ship @tas] stack)
@@ -970,7 +975,7 @@
       next-review-id=@ud
       pending-show=(map card-key @da)
       rwkv=rwkv-config
-      predictions=(unit rwkv-predictions)
+      predictions=(unit batch)
       operating=agent-state
   ==
 +$  seer-state-1

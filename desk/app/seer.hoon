@@ -470,6 +470,12 @@
         ^-  (unit seer-state-2)
         =/  v2  ((soft ,[%2 seer-state-2]) q.old)
         ?^  v2  `+.u.v2
+        ::  A configured pin is not proof of which artifact made
+        ::  the old batch. Keep the library and let the browser rescore.
+        =/  early  ((soft ,[%2 seer-state-2-unpinned]) q.old)
+        ?^  early
+          =/  prev  +.u.early
+          `prev(predictions ~)
         =/  v1  ((soft ,[%1 seer-state-1]) q.old)
         ?^  v1  `(migrate-1-to-2 +.u.v1)
         =/  bare  ((soft seer-state-1) q.old)

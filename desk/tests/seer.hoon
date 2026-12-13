@@ -455,6 +455,47 @@
     (expect-eq !>(%.y) !>(?=([%3 *] saved)))
   ==
 ::
+::  Both %2 writers used this field order. The batch itself changed
+::  shape before the tag did, so take it as a noun, not today's mold.
+::
+++  save-v2
+  |=  [cur=seer-state batch=*]
+  ^-  *
+  :*  %2
+      stacks.cur  paths.cur  stack-subs.cur  captures.cur
+      provenance.cur  questions.cur  models.cur  changes.cur
+      logins.cur  accounts.cur  catalog-pending.cur  catalog-active.cur
+      catalog-serial.cur  contexts.cur  context-count.cur  evidence.cur
+      learning.cur  shared-context.cur  shared-manifest-rev.cur
+      outstanding-keens.cur  remote-manifests.cur  recent-clay.cur
+      context-revs.cur  review-log.cur  next-review-id.cur
+      pending-show.cur  rwkv.cur  batch  operating.cur
+  ==
+::
+++  test-on-load-unpinned-v2
+  ^-  tang
+  =/  ready  (finish-card-plan pending-card-plan %c1)
+  =/  core  (do ready [%set-rwkv-config (rwkv-on 200)])
+  =/  cur  (saved core)
+  =/  scores  (my ~[[(card-in %c3) .~0.99]])
+  =/  snapshot  (save-v2 cur [~ 0 fixed-now scores])
+  =/  result  (mule |.((on-load:ag !>(snapshot))))
+  ?:  ?=(%| -.result)  [leaf+"rejected the early %2 save" p.result]
+  =/  loaded  +.p.result
+  =/  again  (on-load:ag on-save:loaded)
+  =/  bad  (mule |.((on-load:ag !>((save-v2 cur [~ 0 fixed-now 42])))))
+  =/  unknown  (mule |.((on-load:ag !>([%4 cur]))))
+  ;:  weld
+    (expect-eq !>(%ready) !>(status:(~(got by changes.cur) %plan)))
+    (expect-eq !>(cur) !>((saved loaded)))
+    (expect-eq !>(cur) !>((saved +.again)))
+    (expect-eq !>((peek-queue core)) !>((peek-queue loaded)))
+    (expect-eq !>((passes -:on-init:ag)) !>((passes -.p.result)))
+    (expect-eq !>((passes -:on-init:ag)) !>((passes -.again)))
+    (expect-eq !>(%.y) !>(?=(%| -.bad)))
+    (expect-eq !>(%.y) !>(?=(%| -.unknown)))
+  ==
+::
 ::  on-load: a [%2 ...] save keeps every field it holds, the operating
 ::  record included, and starts with an empty rwkv store. the save is a
 ::  bare noun laid out as the base desk saved it, in the field order of
@@ -470,22 +511,15 @@
   ::  distinct values in the @ud fields, so a swap between them shows
   =.  cur  cur(catalog-serial 11, context-count 12, shared-manifest-rev 13)
   =.  operating.cur  operating.cur(revision 21, catalog-revision 22, next-incarnation 23)
-  =/  save=*
-    :*  %2
-        stacks.cur  paths.cur  stack-subs.cur  captures.cur
-        provenance.cur  questions.cur  models.cur  changes.cur
-        logins.cur  accounts.cur  catalog-pending.cur  catalog-active.cur
-        catalog-serial.cur  contexts.cur  context-count.cur  evidence.cur
-        learning.cur  shared-context.cur  shared-manifest-rev.cur
-        outstanding-keens.cur  remote-manifests.cur  recent-clay.cur
-        context-revs.cur  review-log.cur  next-review-id.cur
-        pending-show.cur  rwkv.cur  predictions.cur  operating.cur
-    ==
-  =/  loaded  +:(on-load:ag !>(save))
+  =/  restored  (on-load:ag !>((save-v2 cur predictions.cur)))
+  =/  loaded  +.restored
   =/  saved=seer-state  +:(need ((soft ,[%3 seer-state]) q:on-save:loaded))
   =/  kept=agent-state  operating.saved
   ;:  weld
     (expect-eq !>(%.y) !>(?=(^ predictions.cur)))
+    %+  expect-eq
+      !>(~[[/rwkv-expiry/(scot %da fixed-now) (add fixed-now rwkv-max-age)]])
+    !>((waits -.restored))
     (expect-eq !>(%.y) !>(?=(^ review-log.cur)))
     (expect-eq !>(%.y) !>(?=(^ receipts.operating.cur)))
     (expect-eq !>(`rwkv-store`~) !>(rwkv-blobs.saved))
