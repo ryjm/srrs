@@ -197,6 +197,9 @@ test("a fresh config stops at the config read, needing no revlog", async () => {
   assert.deepEqual(warnings, []);
 });
 
+const CONFIG = ["/~/scry/seer/rwkv.json", "same-origin", "error"];
+const POST = ["/apps/seer/actions/rwkv-predictions", "same-origin", "error"];
+
 // the request init of each fetch, POST bodies left out
 const inits = (requests) => requests.map(({ url, init }) =>
   [url, init?.credentials, ...(init?.redirect ? [init.redirect] : [])]);
@@ -206,11 +209,11 @@ test("artifacts off the ship's store are fetched without cookies", async () => {
   const { fetch, requests } = stubFetch(await files(hash));
   await run({ fetch, engine: stubEngine, base: "http://ship/" });
   assert.deepEqual(inits(requests), [
-    ["/~/scry/seer/rwkv.json", "same-origin"],
+    CONFIG,
     ["https://cdn.example/rwkv/manifest.json", "omit"],
     ["https://cdn.example/rwkv/engine.wasm", "omit"],
     ["https://cdn.example/rwkv/weights.bin", "omit"],
-    ["/apps/seer/actions/rwkv-predictions", "same-origin", "error"],
+    POST,
   ]);
   // same-origin paths that are not the manifest's own store entry
   for (const artifactUrl of [
@@ -258,11 +261,11 @@ test("a manifest in the ship's store loads each file from the store by sha-256, 
   assert.notEqual(body, null);
   assert.equal(ship.posts.length, 1);
   assert.deepEqual(inits(ship.requests), [
-    ["/~/scry/seer/rwkv.json", "same-origin"],
+    CONFIG,
     [`http://ship/apps/seer/rwkv/${ship.hash}`, "same-origin", "error"],
     [`http://ship/apps/seer/rwkv/${await sha256Hex(engineBytes)}`, "same-origin", "error"],
     [`http://ship/apps/seer/rwkv/${await sha256Hex(weightBytes)}`, "same-origin", "error"],
-    ["/apps/seer/actions/rwkv-predictions", "same-origin", "error"],
+    POST,
   ]);
 });
 
@@ -321,30 +324,39 @@ async function scheduled({ status = 200, fields = {}, failLoads = 0 } = {}) {
   return { request, did, requests: stub.requests };
 }
 
-test("a login redirect is not an accepted prediction batch", async () => {
+async function checkRedirect(path, destination, content) {
   const stub = stubFetch(await files(await sha256Hex(await manifestBytes())));
   const paths = [];
   const server = createServer((req, res) => {
     paths.push(req.url);
     req.resume();
-    if (req.url === "/login") return res.end("Sign in");
-    res.writeHead(307, { Location: "/login" }).end();
+    if (req.url === destination) return res.end(content);
+    res.writeHead(307, { Location: destination }).end();
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {
     const base = `http://127.0.0.1:${server.address().port}/`;
     const [body] = await quiet(() => run({
       base, engine: stubEngine,
-      fetch: (url, init) => init?.method === "POST"
+      fetch: (url, init) => url === path
         ? fetch(new URL(url, base), init)
         : stub.fetch(url, init),
     }));
-    assert.deepEqual(paths, ["/apps/seer/actions/rwkv-predictions"]);
+    assert.equal(stub.posts.length, 0);
+    assert.deepEqual(paths, [path]);
     assert.equal(body, null);
   } finally {
     server.close();
   }
+}
+
+test("a config redirect cannot supply a replacement manifest pin", async () => {
+  const replacement = config(await sha256Hex(await manifestBytes()));
+  await checkRedirect("/~/scry/seer/rwkv.json", "/other.json", JSON.stringify(replacement));
 });
+
+test("a login redirect is not an accepted prediction batch", () =>
+  checkRedirect("/apps/seer/actions/rwkv-predictions", "/login", "Sign in"));
 
 test("a run the ship refuses refreshes nothing", async () => {
   for (const status of [400, 409]) {
@@ -358,7 +370,7 @@ test("a run the ship refuses refreshes nothing", async () => {
 test("fresh predictions load nothing, post nothing and refresh nothing", async () => {
   const page = await scheduled({ fields: { fresh: true } });
   await page.request({ isConnected: true });
-  assert.deepEqual(inits(page.requests), [["/~/scry/seer/rwkv.json", "same-origin"]]);
+  assert.deepEqual(inits(page.requests), [CONFIG]);
   assert.deepEqual(page.did, { loads: 0, posts: 0, refreshes: 0 });
 });
 
@@ -569,8 +581,6 @@ async function page({ fail } = {}) {
   };
 }
 
-const CONFIG = ["/~/scry/seer/rwkv.json", "same-origin"];
-const POST = ["/apps/seer/actions/rwkv-predictions", "same-origin", "error"];
 const CDN = (path) => [`https://cdn.example/rwkv/${path}`, "omit"];
 
 test("a page loads the engine once; later runs fetch only the config", async () => {

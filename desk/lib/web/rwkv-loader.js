@@ -218,7 +218,7 @@
   async function run(deps, kept) {
     var held = kept || {};
     try {
-      var configRes = await deps.fetch(CONFIG_URL, { credentials: "same-origin" });
+      var configRes = await deps.fetch(CONFIG_URL, { credentials: "same-origin", redirect: "error" });
       if (!configRes.ok) throw new Error("rwkv: config " + configRes.status);
       var config = await configRes.json();
       if (!config.enabled || !config.artifact_url || !config.artifact_hash) {
