@@ -100,10 +100,10 @@ validators and packet builders in `desk/lib/seer.hoon`, `seer-evidence.hoon`,
 
 ## Conventions & Patterns
 
-- Pre-release: keep exactly one state shape and no migration chain. When the
-  shape changes, `|nuke %seer, =hard &`, `|commit %seer`, `|revive %seer` on the
-  development ship, then reimport the MCP tools and prompts. Same-shape reloads
-  keep state.
+- When `seer-state` changes, add a new save tag, keep the previous mold,
+  migrate it in `on-load`, and test loading the old save. Do not reset
+  recognized saves. See [Develop Seer](README.md#develop-seer) for recovery
+  from an unrecognized save. The MCP schema version is independent.
 - Every mutation, from the browser or MCP, is a `command` with an epoch,
   operation id, and digest, and produces a receipt; do not add side doors.
 - Tool names, parameters, and the orientation's capability fields are a

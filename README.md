@@ -110,8 +110,8 @@ Gall reloads an installed `%seer` agent. For the first installation, run `|insta
 
 The reload keeps the saved state; upgrading over a save `%seer` recognizes
 never needs a nuke. `on-save` tags the state with its version, currently
-`%3`. `on-load` reads saves tagged `%3`, `%2`, `%1`, and `%0`, and the untagged
-saves from before tags, and migrates each older one forward to `%3`. Every
+`%3`. `on-load` reads saves tagged `%3`, `%2`, `%1`, and `%0`, plus untagged
+`seer-state-1` and `seer-state-0` saves. It migrates older saves to `%3`. Every
 field the older save has carries over, among them stacks, items,
 subscriptions, and provider accounts. Fields added after that save start at
 their defaults: a `%0` save starts with an empty review log, a `%1` save with
@@ -508,9 +508,10 @@ Do not store the Cookie header in the repository. You can also run `claude mcp a
 
 Schema 3 moves provider execution onto the ship; the schema-2 local bridge and
 its worker tools no longer exist. Stop any such process still running against
-the ship before upgrading. For this pre-release state-shape cutover, follow
-the explicit [nuke/commit/revive procedure](#develop-seer); there is no
-migration chain or fallback wire format. Then import both definitions:
+the ship before upgrading. The MCP schema does not determine whether a saved
+state can load. Follow [Develop Seer](#develop-seer) to reload the desk.
+`on-load` migrates recognized saves. Only consider a reset if the agent reports
+an unrecognized save, and back up the pier first. Then import both definitions:
 
 ```text
 mcp/poke-our-agent {"agent":"mcp-server","mark":"import-tools","data":"'seer'"}
@@ -529,8 +530,8 @@ On a development ship, reset the MCP server if stale tools remain:
 **This discards MCP-server state, including definitions from every desk.**
 Reimport tools and prompts for Seer and every other desk you use, restore any
 other required MCP configuration, reconnect clients, and rerun the canary.
-Do not bypass the failure with cached tools. Sign in to each provider again
-from Settings; accounts do not survive the `%seer` nuke.
+Do not bypass the failure with cached tools. Resetting the MCP server does
+not remove Seer accounts. If you reset `%seer` itself, sign in again from Settings.
 
 The MCP definitions are in `desk/lib/seer-mcp.hoon`. Tool threads use typed Gall pokes for changes and scries for reads.
 
