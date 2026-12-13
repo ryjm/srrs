@@ -4620,8 +4620,8 @@
     (expect-eq !>(%.n) !>((current [%subscriptions ~])))
   ==
 ::
-++  test-read-observation-dependencies
-  ^-  tang
+++  staged-proposal
+  ^-  [core=agent:gall digest=@ux]
   =/  core  (do ag [%new-stack %s1 'One' ~])
   =.  core  (connect core %codex)
   =/  profile  (~(got by models:(peek-ai core)) %codex-test)
@@ -4636,9 +4636,34 @@
     ~[[[%stack ~zod %root %s1] (peek-version core %stack ~zod %root %s1) %.n %.n] [[%card ~zod %s1 %c1] ~ %.y %.y]]
   =.  core
     (do core [%stage-card %cap %p1 %s1 %c1 'Card' 'front' 'back' 'Reason' 'Source' 'Owner' 'Goal' 'Claim' 'New' 'Caveat' packet.session ~[[(need snapshot.source) 0 6 'Source']] fences])
-  =.  session  (~(got by captures:(peek-ai core)) %cap)
-  =/  draft  (~(got by proposals.session) %p1)
   =/  digest  (shax (jam [~zod ~[[%create-card %s1 %c1 'Card' 'front' 'back' '' '' '']] fences]))
+  [core digest]
+::
+++  test-preview-proposal-scry
+  ^-  tang
+  =/  [core=agent:gall digest=@ux]  staged-proposal
+  =/  lookup
+    |=  [cap=@tas id=@tas]
+    ^-  json
+    =/  res  (on-peek:core /x/preview-proposal/[cap]/[id]/[(scot %ud 32.768)])
+    ?>  ?=([~ ~ %json *] res)
+    (need ((soft json) q.q.u.u.res))
+  =/  preview  (lookup %cap %p1)
+  =/  diff  (snag 0 (json-rows preview 'diffs'))
+  ;:  weld
+    (expect-eq !>('ok') !>((json-text preview 'status')))
+    (expect-eq !>((scot %ux digest)) !>((json-text preview 'digest')))
+    (expect-eq !>('create-card') !>((json-text diff 'operation')))
+    (expect-eq !>('s1') !>((json-text diff 'stack_id')))
+    (expect-eq !>('c1') !>((json-text diff 'card_id')))
+    (expect-eq !>('front') !>((json-text (json-field diff 'after') 'front')))
+    (expect-eq !>('not-found') !>((json-text (lookup %other %p1) 'reason')))
+    (expect-eq !>('not-found') !>((json-text (lookup %cap %other) 'reason')))
+  ==
+::
+++  test-read-observation-dependencies
+  ^-  tang
+  =/  [core=agent:gall digest=@ux]  staged-proposal
   =.  core  (do core [%approve-proposal %cap %p1 digest])
   =/  origin  (~(got by provenance:(peek-ai core)) [%s1 %c1])
   =/  query  read-query
