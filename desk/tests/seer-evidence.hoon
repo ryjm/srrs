@@ -140,6 +140,24 @@
     (expect-eq !>(`%unselected-citation) !>((validate-citations:ev packet.limited ~[[id 1 3 'é']] store.limited)))
     (expect-eq !>(`%unselected-citation) !>((validate-citations:ev packet.full ~[[0x0 0 1 'a']] store.full)))
   ==
+::  A prefix needs omission metadata that the full excerpt does not.
+++  test-complete-excerpt-fits
+  ^-  tang
+  =/  first  published
+  =/  sources  (~(put by *(map @tas context-source)) %note source.first)
+  ::  Keep max_bytes the same decimal width in the prompt.
+  =/  req  %*(. request max-bytes 8.192)
+  =/  roomy  (build-packet:ev ~zod fixed-now req sources store.first)
+  =/  limit  prompt-bytes.packet.roomy
+  =/  exact  (build-packet:ev ~zod fixed-now req(max-bytes limit) sources store.first)
+  =/  short  (build-packet:ev ~zod fixed-now req(max-bytes (dec limit)) sources store.first)
+  =/  entry  (snag 0 entries.packet.exact)
+  ;:  weld
+    (expect-eq !>(~) !>(blocked.packet.exact))
+    (expect-eq !>([0 4 ~]) !>([start end reason]:entry))
+    (expect-eq !>(limit) !>(prompt-bytes.packet.exact))
+    (expect-eq !>(`%budget-omitted) !>(reason:(snag 0 entries.packet.short)))
+  ==
 ++  test-citation-byte-length
   ^-  tang
   =/  first  (publish-snapshot:ev ~zod fixed-now source 'a\00b' %full '' ~ %note *evidence-state)

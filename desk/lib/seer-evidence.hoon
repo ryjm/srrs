@@ -614,7 +614,9 @@
     =/  best  i.pending
     |-
     ?:  (gth low high)  best
-    =/  middle  (div (add low high) 2)
+    ::  Completing the range can drop enough omission metadata to fit
+    ::  even when a shorter prefix would not. Try it before bisecting.
+    =/  middle  ?:(=(high ceiling) ceiling (div (add low high) 2))
     =/  end  (floor-boundary text middle)
     =/  candidate
       entry(end end, reason ?:(=(end end.entry) reason.entry `%budget-omitted))
