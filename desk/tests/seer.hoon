@@ -2828,6 +2828,34 @@
     (expect-eq !>(%.n) !>(=(~ artifacts.learning:(peek-ai core))))
   ==
 ::
+::  Deliver the same edit after a grade and after changing the title
+::  away and back. Only the latter invalidates the editorial grant.
+::
+++  test-card-edit-rechecks-content-revision
+  ^-  tang
+  =/  core  (connect rwkv-deck %codex)
+  =/  profile  (~(got by models:(peek-ai core)) %codex-test)
+  =^  cards  core
+    (run core [%ask-card %q1 ~zod %s1 %c2 %edit profile 'Revise' ~ 65.536 32.768])
+  =/  wire  (need (wire-headed cards %seer-request))
+  =/  text  '{"title":"New","front":"Question","back":"Answer","answer":"Revised","citations":[]}'
+  =/  body  (sse-body ~[(codex-message text) (codex-completed 10 5)])
+  =/  deliver
+    |=  pending=agent:gall
+    =/  done  +:(arvo pending wire (finished 200 ~ body))
+    =/  question  (~(got by questions:(peek-ai done)) %q1)
+    =/  card  (~(got by items:(need (peek-stack done %s1))) %c2)
+    [status.question response.question (item-text:effects card) last-review.card]
+  =/  graded  (do core [%answered-item ~zod %s1 %c2 %good])
+  =/  edited  (do core [%edit-item ~zod %s1 %c2 'Other' *perm-config 'front' 'back'])
+  =/  reverted  (do edited [%edit-item ~zod %s1 %c2 'Card' *perm-config 'front' 'back'])
+  ;:  weld
+    %+  expect-eq  !>([%answered 'Revised' ['New' 'Question' 'Answer'] `fixed-now])
+    !>((deliver graded))
+    %+  expect-eq  !>([%failed 'content-conflict' ['Card' 'front' 'back'] ~])
+    !>((deliver reverted))
+  ==
+::
 ::  Every provider failure is a named reason and leaves the work retryable.
 ::
 ++  test-provider-failures-are-named
