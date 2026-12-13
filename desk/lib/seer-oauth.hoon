@@ -360,9 +360,10 @@
   ^-  (unit pasted)
   =/  trimmed  (crip (trim-tape (trip text)))
   ?:  =('' trimmed)  ~
+  ?.  =('{' (end [3 1] trimmed))  (parse-bare provider trimmed)
   =/  jon  (decode:net trimmed)
-  ?~  jon  (parse-bare provider trimmed)
-  ?.  ?=([%o *] u.jon)  (parse-bare provider trimmed)
+  ?~  jon  ~
+  ?.  ?=([%o *] u.jon)  ~
   =/  tokens  (fall (get:net u.jon 'tokens') ~)
   =/  claude  (fall (get:net u.jon 'claudeAiOauth') ~)
   ::  Catalog discovery immediately uses the imported account. Never
@@ -439,9 +440,14 @@
 ++  parse-bare
   |=  [provider=ai-provider token=@t]
   ^-  (unit pasted)
-  ?:  (lien (trip token) |=(ch=@ ?|(=(' ' ch) =('\0a' ch) =('\0d' ch) =('\09' ch))))
-    ~
   ?:  (gth (met 3 token) 8.192)  ~
+  ::  A quoted key or a fragment of a credential file is not a bearer.
+  ?:  %+  lien  (trip token)
+      |=  ch=@
+      ?|  (lte ch 32)  =('"' ch)
+          =('{' ch)  =('}' ch)  =('[' ch)  =(']' ch)
+      ==
+    ~
   =/  method=account-method
     ?:  (is-api-key provider token)  %api-key
     ?:  (is-setup-token token)  %setup-token
