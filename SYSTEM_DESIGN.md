@@ -320,7 +320,7 @@ Establish the schema-3 contracts and state shape first (slice 1). Accounts (2) a
 
 ### Cutover rules
 
-- Seer is pre-release: keep one current state definition and no migration chain. Explicitly nuke and revive the development agent when its state shape changes, discarding its state, subscriptions, and accounts. Same-shape reloads preserve state. Introduce a migration strategy before official release, not during this development cutover.
+- Version saved state independently of the MCP schema. When the state shape changes, keep the previous mold, migrate it in `on-load`, and test loading the old save. For an unrecognized save, follow [Develop Seer](README.md#develop-seer) and back up before considering a reset.
 - The alignment canary negotiates `capabilities_revision: 3` and rejects a catalogue that still lists any worker tool; tool-name coverage alone cannot establish schema or semantic compatibility. It is a developer verification tool, not a runtime component.
 - Update MCP definitions, prompt text, browser routes, and documentation together. Remove worker tools, worker actions, nonce/secret state, and bridge copy in the same cutover; no compatibility aliases, no dormant worker path.
 - Unsupported clients fail before writing and receive reimport/upgrade instructions. Do not guess schema compatibility or auto-fallback to a less constrained tool.
@@ -344,7 +344,7 @@ Establish the schema-3 contracts and state shape first (slice 1). Accounts (2) a
 | Web fetch to a private literal, disallowed port, credentialed URL, redirect chain, oversized or slow body | Rejected at the agent with the exact reason; five redirects at most; cap and deadline enforced from progress signs. |
 | Repeated capture, rejected proposal, misleading model output, or changing review performance | Evidence-linked reuse without duplicate learning work, truth laundering, inferred approval, or fabricated grades. |
 | Browser/MCP inspection and approval | Equivalent non-secret state; exact diff and disclosure visible; keyboard, compact layout, and native-form fallback work. |
-| Pre-release state reset, old clients, and mixed desk/MCP versions | Explicit nuke/revive starts clean; same-shape reloads preserve state; a schema-2 client or bridge fails at discovery, before any effect. |
+| Saved-state upgrades, old clients, and mixed desk/MCP versions | Same-shape reloads preserve state. Older recognized saves migrate without a reset. An unrecognized save stops the reload. A schema-2 client or bridge fails at discovery, before any effect. |
 
 Use the existing [Hoon tests](desk/tests/seer.hoon), new pure tests for the renewal reducer, destination policy, SSE and output parsers, and login state machine, the [alignment canary](bridge/check-ship-alignment.mjs) in its developer-tool location, plus actual browser and installed-ship scenarios. Retain regression tests for plausible boundary failures, not tests that pin wording or merely echo submitted fields.
 
