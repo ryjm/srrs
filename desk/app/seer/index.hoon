@@ -2094,6 +2094,17 @@
                   notice.scrollIntoView({ block: "center" });
                 });
                 '''
+        ;script:'''
+                document.addEventListener("htmx:beforeSwap", function (e) {
+                  var d = e.detail;
+                  // A poll would remove the modal and its focused control.
+                  // The next poll after close can replace the page.
+                  if (d.requestConfig.elt.matches('[hx-trigger^="every "]')
+                    && d.target.querySelector("[data-key-help][open]")) {
+                    e.preventDefault();
+                  }
+                });
+                '''
         ;style:'''
                :root {
                  color-scheme: light dark;

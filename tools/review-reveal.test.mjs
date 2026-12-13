@@ -44,7 +44,9 @@ function review(revision) {
       <button type="submit" class="grade-btn grade-${grade}">${grade}</button>
     </form>`;
   return revision === null
-    ? `<section class="review-session" data-review="" data-remaining="0"></section>`
+    ? `<section class="review-session" data-review="" data-remaining="0"
+         hx-get="${REVIEW}" hx-trigger="every 500ms" hx-swap="outerHTML"></section>
+       <dialog data-key-help><form method="dialog"><button>Close</button></form></dialog>`
     : `<section class="review-session" data-review="" data-remaining="1">
         <div><article class="review-card" data-review-card="" tabindex="-1"
           data-key-item="review|${CARD}">
@@ -468,6 +470,24 @@ test("a back left open is closed when Back brings its page back", async (t) => {
   await browser.swap(() => browser.press("3"));
   assert.equal(await browser.grades(), 1);
   assert.deepEqual(server.posts, ["0v1"]);
+});
+
+test("review polls leave keyboard help open and resume swaps after close", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  await browser.open(`${server.origin}${REVIEW}`);
+  await browser.press("?");
+  const focused = () => browser.run(`document.activeElement.matches("dialog[open] button")`);
+  assert.equal(await focused(), true);
+  server.revision = "0v1";
+  await browser.run(`new Promise(resolve => document.addEventListener(
+    "htmx:afterRequest", () => resolve(true), { once: true }))`);
+  assert.equal(await focused(), true);
+  await browser.swap(() => browser.press("Enter"));
+  assert.equal(await browser.shown(), reveal("0v1"));
 });
 
 test("a revision revealed before Back is closed when a 409 brings it back", async (t) => {
