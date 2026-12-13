@@ -82,6 +82,19 @@ function stackCards() {
   </div>`;
 }
 
+function clayPicker() {
+  const names = ["needle", ...Array.from({ length: 100 }, (_, i) => `f${i}`)];
+  const links = names.map(name =>
+    `<li><a class="clay-file" data-locator="/~zod/base/${name}/txt">${name}</a></li>`);
+  return `<div class="clay-picker">
+    <form class="clay-search"><input name="q"></form>
+    <ul class="clay-results">
+      <li class="clay-results-meta">showing 101 of 101 matches</li>
+      ${links.join("")}
+    </ul>
+  </div>`;
+}
+
 // The review is at /apps/seer and /apps/seer/review; the inbox has no card.
 function page(path, revision) {
   return `<!doctype html><html><head><script src="/htmx.js"></script>
@@ -89,7 +102,8 @@ function page(path, revision) {
     <body hx-boost="true" hx-target="#seer-app" hx-select="#seer-app"
       hx-swap="outerHTML show:top"><main id="seer-app">
       <nav><a href="${REVIEW}">Review</a> <a href="${INBOX}">Inbox</a></nav>
-      ${path === INBOX ? "<section>Inbox</section>" : path === STACK ? fileForm() + stackCards() : review(revision)}
+      ${path === INBOX ? "<section>Inbox</section>" : path === STACK ? fileForm() + stackCards()
+        : path === `${STACK}?desk=base` ? clayPicker() : review(revision)}
     </main></body></html>`;
 }
 
@@ -471,4 +485,31 @@ test("clearing a local file discards its bytes and any pending read", async (t) 
     return [ready, cleared, values()];
   })()`);
   assert.deepEqual(states, [["notes.txt", "first", false], ["", "", true], ["", "", true]]);
+});
+
+test("clearing a Clay filter restores all loaded rows and their summary", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  await browser.open(`${server.origin}${STACK}?desk=base`);
+  const result = await browser.run(`(() => {
+    const input = document.querySelector('.clay-search input');
+    const meta = document.querySelector('.clay-results-meta');
+    const visible = () => Array.from(document.querySelectorAll('li:not([hidden]) .clay-file'),
+      link => link.textContent);
+    const original = visible();
+    const summary = meta.textContent;
+    const search = value => {
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      return visible();
+    };
+    const hits = search("needle");
+    const restored = search("");
+    return [hits, restored.length, original.every((name, i) => name === restored[i]),
+      meta.textContent === summary];
+  })()`);
+  assert.deepEqual(result, [["needle"], 101, true, true]);
 });

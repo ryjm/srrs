@@ -1542,24 +1542,32 @@
                       .filter(function (li) {
                         return !li.classList.contains("clay-results-meta");
                       });
-                    var scored = rows.map(function (li) {
+                    // Keep the server order and summary on this result set,
+                    // including when HTMX caches the filtered markup.
+                    var scored = rows.map(function (li, index) {
+                      if (!li.dataset.order) { li.dataset.order = index; }
+                      if (!q) { return [0, Number(li.dataset.order), li]; }
                       var a = li.querySelector("a.clay-file");
                       var loc = a ? (a.getAttribute("data-locator") || "") : "";
-                      return [q ? fuzzyScore(q, loc) : 0, loc.length, li];
+                      return [fuzzyScore(q, loc), loc.length, li];
                     });
                     scored.sort(function (x, y) {
                       return (y[0] - x[0]) || (x[1] - y[1]);
                     });
                     var shown = 0;
                     scored.forEach(function (p) {
-                      var vis = p[0] >= 0 && shown < 100;
+                      var vis = !q || (p[0] >= 0 && shown < 100);
                       p[2].hidden = !vis;
                       if (vis) { shown += 1; list.appendChild(p[2]); }
                     });
                     var meta = list.querySelector(".clay-results-meta");
-                    if (meta && q) {
-                      meta.textContent =
-                        shown + " of " + rows.length + " loaded files match";
+                    if (meta) {
+                      if (!meta.dataset.summary) {
+                        meta.dataset.summary = meta.textContent;
+                      }
+                      meta.textContent = q
+                        ? shown + " of " + rows.length + " loaded files match"
+                        : meta.dataset.summary;
                     }
                   }
                   function contextFormStatus(form, message, state) {
