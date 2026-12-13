@@ -5415,7 +5415,7 @@
         ==
         ;div.stat
           ;div.count: {<stack-count>}
-          ;div.meta: stacks
+          ;div.meta: {?:(=(stack-count 1) "stack" "stacks")}
         ==
       ==
       ;div.stack-list
@@ -5463,7 +5463,7 @@
         ==
         ;div.stat
           ;div.count: {<subscription-count>}
-          ;div.meta: subscriptions
+          ;div.meta: {?:(=(subscription-count 1) "subscription" "subscriptions")}
         ==
       ==
       ;div.stack-list
@@ -5510,11 +5510,17 @@
           ;div.meta: /{(tas-tape name)}
         ==
         ;div.row-end
-          ;span: {<item-count>} cards
+          ;span: {(card-count item-count)}
           ;span: Open
         ==
       ==
     ==
+  ::
+  ++  card-count
+    |=  n=@ud
+    ^-  tape
+    ?:  =(n 1)  "1 card"
+    "{<n>} cards"
   ::
   ++  stack-page
     |=  [owner=@p name=@tas]
@@ -5534,7 +5540,7 @@
       ;div.stack-head
         ;div.page-copy
           ;h1: {(stack-title selected)}
-          ;p.muted: {<item-count>} cards · owned by {(scow %p owner)}
+          ;p.muted: {(card-count item-count)} · owned by {(scow %p owner)}
         ==
         ;div.action-row
           ;+  (stack-actions owner name has-cards)
