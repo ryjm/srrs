@@ -1,5 +1,5 @@
 /-  mcp, seer-types=seer
-/+  *server, *seer, *seer-json, *seer-mcp, reader=seer-read, ev=seer-evidence, effects=seer-effects, memory=seer-learning, oa=seer-oauth, net=seer-net, default-agent, verb, agentio
+/+  *server, *seer, *seer-json, *seer-mcp, reader=seer-read, ev=seer-evidence, effects=seer-effects, memory=seer-learning, oa=seer-oauth, net=seer-net, default-agent, agentio
 /=  index  /app/seer/index
 /*  seer-tile  %png  /lib/web/seer-tile/png
 ::  htmx 2.0.2 dist/htmx.min.js, pinned from unpkg;
@@ -208,7 +208,6 @@
 =*  state  -
 ^-  agent:gall
 =<
-  %+  verb  |
   |_  bol=bowl:gall
   +*  this       .
       seer-core  +>
