@@ -47,7 +47,7 @@ The ship keeps every answer in its revlog. The replay uses only the answers of l
 
 ## Loader
 
-1. `GET /~/scry/seer/rwkv.json`. Fields: `enabled`, `target_ppm`, `max_daily`, `min_daily`, `artifact_url`, `artifact_hash` (64 hex chars), `head` (names the live revlog, or `null` when it is empty), `fresh`, `idempotency_epoch`, `now_ms` (the ship's time), and `revlog`, the [live revlog](#live-revlog): a list of `{id, owner, stack, item, grade, kind, shown_at, answered_at}` in id order, with times in Unix milliseconds. A non-2xx response stops the run.
+1. `GET /~/scry/seer/rwkv.json`. Fields: `enabled`, `target_ppm`, `max_daily`, `min_daily`, `artifact_url`, `artifact_hash` (64 hex chars), `head` (names the live revlog, or `null` when it is empty), `fresh`, `idempotency_epoch`, `now_ms` (the ship's time), and `revlog`, the [live revlog](#live-revlog): a list of `{id, owner, stack, item, grade, kind, shown_at, answered_at}` in id order, with times in Unix milliseconds. A non-2xx response stops the run. The loader refuses redirects so another endpoint cannot supply the manifest pin.
 2. Stop if disabled, unconfigured, `head` is `null`, or `fresh` is true. Disabled or unconfigured also ends the page's engine (step 5).
 3. Fetch the manifest and check its SHA-256 against `artifact_hash`. Skipped while the page's engine was loaded under this `artifact_hash`.
 4. Fetch the engine and weights named in the manifest and check each against its listed SHA-256. Skipped while the page's engine was loaded from files with these SHA-256s.
