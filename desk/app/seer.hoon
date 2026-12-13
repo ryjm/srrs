@@ -6143,6 +6143,8 @@
   |=  px=path
   =/  pax=path  (welp our-beak px)
   =/  name  `@t`+<:(flop pax)
+  =/  id  (string-to-symbol (trip name))
+  ?:  (~(has by stacks) id)  (fail-action %conflict %stack-id-in-use)
   =/  items
     %+  parse  name
     %-  of-wall:format
@@ -6160,11 +6162,7 @@
     (fail-action %budget-exhausted %affected-limit)
   =<  abet
   %-  emit-action
-  :*  %new-stack
-      (string-to-symbol (trip name))
-      name
-      rows
-  ==
+  [%new-stack id name rows]
   |%
   ++  wain-to-tape  |=(a=wain (turn a |=(b=cord (trip b))))
   ++  parse

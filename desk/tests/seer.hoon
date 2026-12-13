@@ -2304,13 +2304,19 @@
 ::
 ++  import-lines
   |=  lines=wain
+  (import-bulk ag %bulk lines)
+::
+++  import-bulk
+  |=  [initial=agent:gall file=@ta lines=wain]
   ^-  [status=@tas reason=@tas pokes=@ud cards=@ud]
   =/  attempt
     |.
-    =/  core  ag
-    =/  cmd  (command-for core [%import-file /bulk/txt])
+    =/  core  initial
+    =/  cmd  (command-for core [%import-file /[file]/txt])
     =^  moves  core  (on-poke:core %seer-action !>(cmd))
     =/  receipt  (~(got by receipts.operating:(saved core)) [epoch.cmd operation.cmd])
+    =/  replay  (on-poke:core %seer-action !>(cmd))
+    ?>  ?&(=(~ (passes -.replay)) =((saved core) (saved +.replay)))
     =/  sent  (passes moves)
     ?~  sent  [status.receipt reason.receipt 0 0]
     ?>  ?=([[%pass [%action ~] %agent [%0 %seer] %poke %seer-action *] ~] sent)
@@ -2327,6 +2333,15 @@
     ==
   ?>  ?=(%0 -.result)
   ;;([@tas @tas @ud @ud] product.result)
+::
+++  test-import-file-name-conflict
+  ^-  tang
+  =/  core  (do ag [%new-stack %bulk 'Existing' ~])
+  =/  lines  ~['Question\09Answer']
+  ;:  weld
+    (expect-eq !>([%ok %ok 1 1]) !>((import-bulk ag 'Bulk' lines)))
+    (expect-eq !>([%conflict %stack-id-in-use 0 0]) !>((import-bulk core 'Bulk' lines)))
+  ==
 ::
 ++  test-shared-path-must-be-a-file
   ^-  tang
