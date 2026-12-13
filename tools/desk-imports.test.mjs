@@ -30,6 +30,32 @@ test("import lines name the files Clay will look for", () => {
   assert.deepEqual(importedFiles("=/  x  y"), []);
 });
 
+test("continued imports check each dependency and resolve hyphenated names in subdirectories", () => {
+  const dir = mkdtempSync(join(tmpdir(), "desk-imports-"));
+  try {
+    writeFileSync(join(dir, "dep.txt"), "lib/verb.hoon\nlib/language-server/complete.hoon\nsur/a.hoon\n");
+    writeFileSync(join(dir, "app.hoon"), [
+      "/+  verb,",
+      "    auto=language-server-complete,",
+      "    shoe",
+      "/-  a,",
+      "    *missing",
+      "/=  direct  /lib/language-server-complete",
+    ].join("\n"));
+    assert.deepEqual(deskImportProblems(dir), [
+      { file: "app.hoon", line: 3, import: "lib/shoe" },
+      { file: "app.hoon", line: 5, import: "sur/missing" },
+      { file: "app.hoon", line: 6, import: "lib/language-server-complete" },
+    ]);
+    writeFileSync(join(dir, "dep.txt"), "lib/verb.hoon\nsur/a.hoon\n");
+    assert.deepEqual(deskImportProblems(dir)[0], {
+      file: "app.hoon", line: 2, import: "lib/language-server-complete",
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a deleted library that a mark imports is reported", () => {
   const dir = mkdtempSync(join(tmpdir(), "desk-imports-"));
   try {
