@@ -502,18 +502,20 @@
   ^-  tang
   =/  ready  (finish-card-plan pending-card-plan %c1)
   =/  core  (do ready [%set-rwkv-config (rwkv-on 200)])
-  =/  cur  (saved core)
+  =/  cur  (saved +:(show core))
   =/  scores  (my ~[[(card-in %c3) .~0.99]])
   =/  snapshot  (save-v2 cur [~ 0 fixed-now scores])
   =/  result  (mule |.((on-load:ag !>(snapshot))))
   ?:  ?=(%| -.result)  [leaf+"rejected the early %2 save" p.result]
   =/  loaded  +.p.result
+  =/  after  (saved loaded)
   =/  again  (on-load:ag on-save:loaded)
   =/  bad  (mule |.((on-load:ag !>((save-v2 cur [~ 0 fixed-now 42])))))
   =/  unknown  (mule |.((on-load:ag !>([%4 cur]))))
   ;:  weld
     (expect-eq !>(%ready) !>(status:(~(got by changes.cur) %plan)))
-    (expect-eq !>(cur) !>((saved loaded)))
+    (expect-eq !>(`(list @da)`~[fixed-now]) !>(~(val by pending-show.after)))
+    (expect-eq !>(cur) !>(after))
     (expect-eq !>(cur) !>((saved +.again)))
     (expect-eq !>((peek-queue core)) !>((peek-queue loaded)))
     (expect-eq !>((passes -:on-init:ag)) !>((passes -.p.result)))
@@ -533,14 +535,13 @@
   ^-  tang
   =/  core  (do rwkv-deck [%set-rwkv-config (rwkv-on 200)])
   =.  core  (do core (predict (head-of core) ~[[%c2 .~0.1]]))
-  =/  cur=seer-state  +:(need ((soft ,[%3 seer-state]) q:on-save:core))
+  =/  cur  (saved +:(show core))
   ::  distinct values in the @ud fields, so a swap between them shows
   =.  cur  cur(catalog-serial 11, context-count 12, shared-manifest-rev 13)
   =.  operating.cur  operating.cur(revision 21, catalog-revision 22, next-incarnation 23)
   =/  restored  (on-load:ag !>((save-v2 cur predictions.cur)))
-  =/  loaded  +.restored
-  =/  saved=seer-state  +:(need ((soft ,[%3 seer-state]) q:on-save:loaded))
-  =/  kept=agent-state  operating.saved
+  =/  after  (saved +.restored)
+  =/  kept  operating.after
   ;:  weld
     (expect-eq !>(%.y) !>(?=(^ predictions.cur)))
     %+  expect-eq
@@ -548,7 +549,8 @@
     !>((waits -.restored))
     (expect-eq !>(%.y) !>(?=(^ review-log.cur)))
     (expect-eq !>(%.y) !>(?=(^ receipts.operating.cur)))
-    (expect-eq !>(`rwkv-store`~) !>(rwkv-blobs.saved))
+    (expect-eq !>(`fixed-now) !>((~(get by pending-show.after) (card-in %c2))))
+    (expect-eq !>(`rwkv-store`~) !>(rwkv-blobs.after))
     (expect-eq !>(`@ud`21) !>(revision.kept))
     (expect-eq !>(`@ud`22) !>(catalog-revision.kept))
     (expect-eq !>(`@ud`23) !>(next-incarnation.kept))
@@ -557,7 +559,7 @@
     (expect-eq !>(receipt-count.operating.cur) !>(receipt-count.kept))
     (expect-eq !>(versions.operating.cur) !>(versions.kept))
     (expect-eq !>(jobs.operating.cur) !>(jobs.kept))
-    (expect-eq !>(cur(rwkv-blobs ~)) !>(saved))
+    (expect-eq !>(cur(rwkv-blobs ~)) !>(after))
   ==
 ::
 ::  rwkv artifact store over eyre
