@@ -132,29 +132,23 @@
           loader=?
       ==
   ^-  manx
-  =/  stack-count=@ud  (lent ~(tap by stacks))
-  =/  subscription-count=@ud  (lent ~(tap by subscriptions))
+  =/  stack-count=@ud  ~(wyt by stacks)
+  =/  subscription-count=@ud  ~(wyt by subscriptions)
   =/  pending-count=@ud
     =/  tree=(map @tas capture)  captures
     |-
     ?~  tree  0
     ;:  add
-      (lent ~(tap by proposals.q.n.tree))
+      ~(wyt by proposals.q.n.tree)
       $(tree l.tree)
       $(tree r.tree)
     ==
   =/  open-change-count=@ud
-    =/  rows=(list [@tas change-request])  ~(tap by changes)
+    =/  tree  changes
     |-
-    ?~  rows  0
-    =/  open=?
-      ?|  =(%pending status.+.i.rows)
-          =(%working status.+.i.rows)
-          =(%ready status.+.i.rows)
-          =(%failed status.+.i.rows)
-          =(%draft status.+.i.rows)
-      ==
-    (add ?:(open 1 0) $(rows t.rows))
+    ?~  tree  0
+    =/  open  ?=(?(%pending %working %ready %failed %draft) status.q.n.tree)
+    (add ?:(open 1 0) (add $(tree l.tree) $(tree r.tree)))
   =/  inbox-count=@ud  (add pending-count open-change-count)
   =/  library-active=?  ?=(?(%stacks %stack %stack-browse) -.page)
   =/  review-active=?  ?=(%review -.page)
@@ -519,15 +513,28 @@
           ==
     ==
   ::
+  ::  Same stable partition as +sort: exact ties stay behind the pivot.
+  ::  Stop before ordering a suffix the page won't display.
+  ++  recent-receipts
+    |=  [limit=@ud rows=(list operation-receipt)]
+    ^-  (list operation-receipt)
+    ?~  rows  ~
+    ?:  =(0 limit)  ~
+    =/  sides
+      %+  skid  t.rows
+      |=  row=operation-receipt
+      ?:  =(at.row at.i.rows)  (gth revision.row revision.i.rows)
+      (gth at.row at.i.rows)
+    =/  newer  $(rows p.sides)
+    =/  left  (sub limit (lent newer))
+    ?:  =(0 left)  newer
+    (weld newer [i.rows $(rows q.sides, limit (dec left))])
+  ::
   ++  activity-page
     ^-  manx
-    =/  rows
-      %+  sort  ~(val by receipts.control)
-      |=  [a=operation-receipt b=operation-receipt]
-      ?:  =(at.a at.b)  (gth revision.a revision.b)
-      (gth at.a at.b)
-    =/  background  (skim rows operation-background:seer)
-    =/  actions  (skip rows operation-background:seer)
+    =/  groups  (skid ~(val by receipts.control) operation-background:seer)
+    =/  background  p.groups
+    =/  actions  q.groups
     ;section.activity-page
       ;header.page-head
         ;div.page-copy
@@ -561,7 +568,7 @@
               ;a.quiet-link(href "/apps/seer/stacks"): Go to your library
             ==
         ;div.activity-list
-          ;*  (turn (scag 20 ^-((list operation-receipt) actions)) receipt-row)
+          ;*  (turn (recent-receipts 20 actions) receipt-row)
         ==
         ;+  ?.  (gth (lent actions) 20)  ;span.hidden;
             ;p.muted: Showing your latest 20 actions.
@@ -601,7 +608,7 @@
             ;div.disclosure-body
               ;p.muted: Routine study activity, model checks, and assistant progress. Showing the latest 20.
               ;div.activity-list
-                ;*  (turn (scag 20 ^-((list operation-receipt) background)) receipt-row)
+                ;*  (turn (recent-receipts 20 background) receipt-row)
               ==
             ==
           ==
@@ -5382,7 +5389,7 @@
           ;p.muted: Stacks stored on this ship.
         ==
         ;div.stat
-          ;div.count: {<(lent stack-list)>}
+          ;div.count: {<stack-count>}
           ;div.meta: stacks
         ==
       ==
@@ -5397,7 +5404,7 @@
           ;*
           %+  turn  stack-list
           |=  [name=@tas =stack]
-          (stack-card our name stack %.y)
+          (stack-card our name stack)
         ==
       ==
       ;section.panel.form-panel.desktop-only
@@ -5430,7 +5437,7 @@
           ;p.muted: Stacks followed from other ships.
         ==
         ;div.stat
-          ;div.count: {<(lent sub-list)>}
+          ;div.count: {<subscription-count>}
           ;div.meta: subscriptions
         ==
       ==
@@ -5445,7 +5452,7 @@
           ;*
           %+  turn  sub-list
           |=  [[owner=@p name=@tas] =stack]
-          (stack-card owner name stack %.n)
+          (stack-card owner name stack)
         ==
       ==
       ;section.panel.form-panel.desktop-only
@@ -5468,8 +5475,9 @@
     ==
   ::
   ++  stack-card
-    |=  [owner=@p name=@tas =stack owned=?]
+    |=  [owner=@p name=@tas =stack]
     ^-  manx
+    =/  item-count=@ud  ~(wyt by items.stack)
     ;article.stack-row
       ;a.stack-link(href (stack-url owner name), data-key-item "stack|{(scow %p owner)}|{(tas-tape name)}")
         ;div.stack-name
@@ -5477,7 +5485,7 @@
           ;div.meta: /{(tas-tape name)}
         ==
         ;div.row-end
-          ;span: {<(lent ~(tap by `(map @tas item)`items.stack))>} cards
+          ;span: {<item-count>} cards
           ;span: Open
         ==
       ==
@@ -5494,7 +5502,7 @@
         ;a.button.secondary(href "/apps/seer/stacks"): Back to library
       ==
     =/  selected=stack  u.maybe-stack
-    =/  item-count=@ud  (lent ~(tap by `(map @tas item)`items.selected))
+    =/  item-count=@ud  ~(wyt by items.selected)
     =/  has-cards=?  (gth item-count 0)
     ;section
       ;a.breadcrumb(href "/apps/seer/stacks"): Library / {(tas-tape name)}
