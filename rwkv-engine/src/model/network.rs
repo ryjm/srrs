@@ -146,14 +146,14 @@ impl SrsModel {
             state.global,
         ];
         let mut x = x;
-        let mut v0 = [const { Vec::new() }; 5];
+        // Layer zero saves each module's unnormalized value for its later layers.
+        let mut v0 = [[0.0; D_MODEL]; 5];
         let mut next: [Vec<LayerState>; 5] = std::array::from_fn(|_| Vec::new());
         for &(module_id, layer_id) in LAYER_STEPS {
             let previous = states[module_id].and_then(|state| state.layers.get(layer_id));
-            let (out, value, layer_state) =
-                self.modules[module_id].layers[layer_id].run(&x, &v0[module_id], previous);
+            let (out, layer_state) =
+                self.modules[module_id].layers[layer_id].run(&x, &mut v0[module_id], previous);
             x = out;
-            v0[module_id] = value;
             next[module_id].push(layer_state);
         }
         let [card, deck, note, preset, global] = std::array::from_fn(|id| ModuleState {
@@ -302,10 +302,10 @@ impl RwkvLayer {
     fn run(
         &self,
         input: &[f32],
-        v0: &[f32],
+        v0: &mut [f32; D_MODEL],
         state: Option<&LayerState>,
-    ) -> (Vec<f32>, Vec<f32>, LayerState) {
-        let (x, v0, time_state) =
+    ) -> (Vec<f32>, LayerState) {
+        let (x, time_state) =
             self.time_mixer
                 .run(input, v0, state.and_then(|state| state.time.as_ref()));
         let (x, channel_shift) = match &self.channel_mixer {
@@ -318,7 +318,6 @@ impl RwkvLayer {
         };
         (
             x,
-            v0,
             LayerState {
                 time: Some(time_state),
                 channel_shift,
@@ -467,9 +466,9 @@ impl TimeMixer {
     fn run(
         &self,
         input: &[f32],
-        v0: &[f32],
+        v0: &mut [f32; D_MODEL],
         state: Option<&TimeState>,
-    ) -> (Vec<f32>, Vec<f32>, TimeState) {
+    ) -> (Vec<f32>, TimeState) {
         let x = self.layer_norm.apply(input);
         let (x_shift, state_matrix) = match state {
             Some(state) => (state.x_shift.as_slice(), state.matrix.as_slice()),
@@ -491,7 +490,6 @@ impl TimeMixer {
 
         (
             out,
-            parts.next_v0,
             TimeState {
                 x_shift: x,
                 matrix: next_matrix,
@@ -502,7 +500,7 @@ impl TimeMixer {
     /// `x` must already be layer-normed; `x_shift` is the previous
     /// timestep's normed input for this stream (or `x` itself when the stream
     /// has no state yet).
-    fn mix_parts(&self, x: &[f32], x_shift: &[f32], v0: &[f32]) -> TimeMixParts {
+    fn mix_parts(&self, x: &[f32], x_shift: &[f32], v0: &mut [f32; D_MODEL]) -> TimeMixParts {
         let mut mixed = [0.0; D_MODEL];
         let fill_mixed = |mix_id: usize, mixed: &mut [f32; D_MODEL]| {
             let lerp_offset = mix_id * D_MODEL;
@@ -527,16 +525,17 @@ impl TimeMixer {
         sigmoid_in_place(&mut v_scale);
 
         fill_mixed(2, &mut mixed);
-        let (v, next_v0) = if self.layer_id == 0 {
+        let mut v = if self.layer_id == 0 {
             let v = self.w_v.apply(&mixed);
-            (v.clone(), v)
+            v0.copy_from_slice(&v);
+            v
         } else {
             let mut v_lerp = self.v_lora.apply_sigmoid(&mixed);
             let w_v = self.w_v.apply(&mixed);
             for channel in 0..D_MODEL {
                 v_lerp[channel] = lerp(w_v[channel], v0[channel], v_lerp[channel]);
             }
-            (v_lerp, v0.to_vec())
+            v_lerp
         };
 
         fill_mixed(4, &mut mixed);
@@ -560,7 +559,6 @@ impl TimeMixer {
             }
         }
 
-        let mut v = v;
         normalize_heads_in_place(&mut v);
         for head in 0..HEADS {
             for index in 0..HEAD_SIZE {
@@ -581,7 +579,6 @@ impl TimeMixer {
             a,
             k_deformed,
             g,
-            next_v0,
         }
     }
 
@@ -747,7 +744,6 @@ struct TimeMixParts {
     a: Vec<f32>,
     k_deformed: Vec<f32>,
     g: Vec<f32>,
-    next_v0: Vec<f32>,
 }
 
 #[derive(Clone)]

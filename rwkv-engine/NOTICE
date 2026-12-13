@@ -30,6 +30,9 @@ while loading the checkpoint.
 Modified 2026-12-12: check the dimensions of the time and channel mixer
 tensors when loading SM98 weights.
 
+Modified 2026-12-12: keep the first layer's value in a fixed buffer per
+module during answer replay instead of copying a vector at every layer.
+
 Corresponding Source. tools/build-rwkv-artifact builds engine.wasm and
 writes, beside it, this NOTICE, LICENSE, THIRD-PARTY-LICENSES (the licenses
 of the crates compiled into engine.wasm, from Cargo.lock) and
