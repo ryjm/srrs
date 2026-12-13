@@ -399,32 +399,39 @@
   ^-  [cards=(list card:agent:gall) core=agent:gall]
   (run core [%add-context-source id [%stack ~zod %s1 ~] %web 'Web' url ''])
 ::
-::  on-load: a bare pre-revlog save keeps its stacks and starts an empty revlog.
+::  Bare and tagged %0 saves predate the revlog, not contexts or receipts.
 ::
 ++  test-on-load-migrates-pre-revlog-state
   ^-  tang
-  =/  core  ag
-  =.  core  (do core [%new-stack %s1 'Stack one' ~])
-  =.  core
-    %+  do  core
-    :*  %new-item  ~zod  ~zod  %s1  %c1
-        'Card'  *perm-config  'front'  'back'
-    ==
-  =/  before=stack  (need (peek-stack core %s1))
+  =/  note
+    |=  [c=agent:gall id=@tas]
+    (do c [%add-context-source id [%stack ~zod %s1 ~] %note 'Note' '' id])
+  =/  core  (do ag [%new-stack %s1 'Stack one' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c1 'Card' *perm-config 'front' 'back'])
+  =/  before  (saved (note core %first))
   =/  old=seer-state-0
     %*  .  *seer-state-0
-      stacks  (my [%s1 before]~)
+      stacks         stacks.before
+      contexts       contexts.before
+      context-count  context-count.before
+      evidence       evidence.before
+      learning       learning.before
+      operating      operating.before
     ==
-  =.  core  +:(on-load:core !>(old))
-  =/  after=stack  (need (peek-stack core %s1))
-  =/  res  (on-peek:core /x/revlog)
-  ?>  ?=([~ ~ *] res)
-  =/  log=(list (pair @ud review-event))
-    (need ((soft (list (pair @ud review-event))) q.q.u.u.res))
-  ;:  weld
-    (expect-eq !>(items.before) !>(items.after))
-    (expect-eq !>(`(list (pair @ud review-event))`~) !>(log))
-  ==
+  =/  check
+    |=  snapshot=*
+    =/  loaded  +:(on-load:ag !>(snapshot))
+    =/  res  (on-peek:loaded /x/revlog)
+    ?>  ?=([~ ~ *] res)
+    =/  log  (need ((soft (list (pair @ud review-event))) q.q.u.u.res))
+    ::  Add the second note after reloading the upgraded %3 save.
+    =/  next  (saved (note (at-time loaded in-one-hour) %second))
+    ;:  weld
+      (expect-eq !>(`(list (pair @ud review-event))`~) !>(log))
+      (expect-eq !>([2 4]) !>([context-count receipt-count.operating]:next))
+      (expect-eq !>(before) !>((saved loaded)))
+    ==
+  (weld (check old) (check [%0 old]))
 ::
 ::  on-load: a [%1 ...] save keeps its stacks and starts with rwkv off.
 ::
