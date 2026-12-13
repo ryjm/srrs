@@ -19,10 +19,13 @@ const plannerTools = [
   "seer/propose-change", "seer/attach-context-source", "seer/refresh-context-source",
   "seer/archive-context-source", "seer/rename-context-source",
 ];
+const operatorRoutes = [
+  "/apps/seer/review", "/apps/seer/activity", "/apps/seer/settings", "/apps/seer/inbox",
+];
 const capabilities = {
   capabilities_revision: 3, authority: "owner-trusted", scoped_delegation: false, mutation_receipts: true,
   execution: "ship-native; outbound requests are the ship's own events, no paired worker",
-  operations: { planner: plannerTools, operator: ["/apps/seer/inbox", "/apps/seer/settings"] },
+  operations: { planner: plannerTools, operator: operatorRoutes },
 };
 
 function catalog() {
@@ -263,17 +266,27 @@ test("read definitions must advertise a numeric schema envelope, not only curren
   assert.deepEqual(ship.calls, ["tools/list"]);
 });
 
+test("operator routes must match the browser controls even with a valid planner list", async (t) => {
+  for (const operator of [
+    undefined, [], operatorRoutes.slice(1), [...operatorRoutes, operatorRoutes[0]],
+    [...operatorRoutes.slice(1), "seer/ask-card"],
+  ]) {
+    const ship = await localShip(t, { orientation: { operations: { planner: plannerTools, operator } } });
+    await assert.rejects(checkAlignment(ship.config, cookie), /live orientation/);
+    assert.deepEqual(ship.calls, ["tools/list", "seer/agent-context"]);
+  }
+});
+
 test("a current catalog cannot certify schema-incompatible live orientation", async (t) => {
   for (const [field, value] of [
     ["schema_version", 2], ["capabilities_revision", 2],
     ["authority", "scoped"], ["scoped_delegation", true], ["mutation_receipts", false],
     ["execution", undefined], ["execution", ""], ["execution", "paired worker"],
-    ["operations", undefined], ["operations", { planner: [] }], ["operations", { operator: ["/apps/seer/inbox"] }],
-    ["operations", { planner: ["seer/claim-change"] }],
-    ["operations", { planner: ["seer/list-stacks"] }],
-    ["operations", { planner: plannerTools.slice(1) }],
-    ["operations", { planner: [...plannerTools, plannerTools[0]] }],
-    ["operations", { planner: [...plannerTools.slice(1), "seer/get-operation-result"] }],
+    ["operations", undefined], ["operations", { operator: operatorRoutes }],
+    ...[
+      [], ["seer/claim-change"], ["seer/list-stacks"], plannerTools.slice(1),
+      [...plannerTools, plannerTools[0]], [...plannerTools.slice(1), "seer/get-operation-result"],
+    ].map((planner) => ["operations", { planner, operator: operatorRoutes }]),
   ]) {
     await t.test(`${field}=${JSON.stringify(value)}`, async (t) => {
       const ship = await localShip(t, { orientation: { [field]: value } });
