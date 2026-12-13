@@ -1279,6 +1279,37 @@
     (expect-eq !>(b+%.n) !>((json-field (peek-rwkv core) 'fresh')))
   ==
 ::
+::  A saved prediction batch expires on load. No private fact can
+::  precede the removal of a non-owner already watching either feed.
+::
+++  test-reload-closes-foreign-local-feeds
+  ^-  tang
+  =/  core  (do rwkv-deck [%set-rwkv-config (rwkv-on 200)])
+  =.  core  (do core (predict (head-of core) ~[[%c2 .~0.99]]))
+  =/  subs=bitt:gall
+    %-  my
+    :~  [~[/one] ~nec /seer-primary]
+        [~[/two] ~nec /seer-primary]
+        [~[/guest] guest-id /seertile]
+        [~[/local] ~zod /seer-primary]
+        [~[/tile] ~zod /seertile]
+        [~[/public] ~nec /stack/s1]
+    ==
+  =/  reload  ~(. seer-agent %*(. bol sup subs, now (add fixed-now rwkv-max-age)))
+  =/  events
+    %+  murn  -:(on-load:reload on-save:core)
+    |=  c=card:agent:gall
+    ^-  (unit [kind=@tas feeds=(list path) target=(unit ship)])
+    ?:  ?=([%give %kick *] c)  `[%kick paths.p.c ship.p.c]
+    ?.  ?=([%give %fact [[?(%seer-primary %seertile) ~] ~] *] c)  ~
+    `[%fact paths.p.c ~]
+  =/  kicks  ~[[%kick ~[/seer-primary] `~nec] [%kick ~[/seertile] `guest-id]]
+  ;:  weld
+    (expect-eq !>((sort kicks aor)) !>((sort (scag 2 events) aor)))
+    %+  expect-eq  !>(~[[%fact ~[/seer-primary] ~] [%fact ~[/seertile] ~]])
+    !>((slag 2 events))
+  ==
+::
 ::  +feed-facts: the queue sets /seer-primary and the due counts
 ::  /seertile get from one event's cards, in order
 ::

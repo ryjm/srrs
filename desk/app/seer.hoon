@@ -522,7 +522,19 @@
     ::  As on a normal wake, the event ends after tracking its changes.
     =.  operating.state  operating.state(changed ~, failure ~)
     =^  cards  state  flush:sc
-    [:(weld -:on-init expiry overdue cards) this]
+    ::  Gall retains watches across upgrades. Remove pre-guard listeners
+    ::  before even the expiry facts above, once per ship and feed.
+    =/  stale=(set [ship path])
+      %-  ~(rep by sup.bol)
+      |=  [[* who=ship feed=path] seen=(set [ship path])]
+      ?:  =(who our.bol)  seen
+      ?.  ?=([?(%seer-primary %seertile) ~] feed)  seen
+      (~(put in seen) [who feed])
+    =/  kicks
+      %+  turn  ~(tap in stale)
+      |=  [who=ship feed=path]
+      (kick-only:io who ~[feed])
+    [:(weld kicks -:on-init expiry overdue cards) this]
   ++  on-leave  on-leave:def
   ++  on-peek
     |=  =path
