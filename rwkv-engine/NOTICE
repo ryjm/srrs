@@ -27,6 +27,9 @@ instead of copying each answer and query.
 Modified 2026-12-12: reject nonfinite raw and dequantized model weights
 while loading the checkpoint.
 
+Modified 2026-12-12: check the dimensions of the time and channel mixer
+tensors when loading SM98 weights.
+
 Corresponding Source. tools/build-rwkv-artifact builds engine.wasm and
 writes, beside it, this NOTICE, LICENSE, THIRD-PARTY-LICENSES (the licenses
 of the crates compiled into engine.wasm, from Cargo.lock) and
