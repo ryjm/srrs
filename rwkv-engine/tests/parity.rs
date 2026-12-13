@@ -12,6 +12,8 @@
 //! RWKV_REFERENCE, when set, names fork numbers to use instead of the
 //! committed golden; parity/run.sh sets it to the numbers it just made.
 
+use std::collections::HashSet;
+
 use rwkv_engine::seer;
 use rwkv_engine::Engine;
 use serde::Deserialize;
@@ -166,12 +168,16 @@ fn kernel_show_time_recall_matches_the_fork() {
     let plan = seer::show_time_plan(&input).expect("plan");
     let fork = reference().shown;
     assert_eq!(plan.answers.len(), fork.len());
+    assert_eq!(plan.shown.len(), plan.answers.len());
+    let mut seen = HashSet::new();
     let mut engine = engine();
     let mut max = 0f64;
     let mut checked = 0;
     for (index, ((answer, shown), fork)) in
         plan.answers.iter().zip(&plan.shown).zip(&fork).enumerate()
     {
+        let first = seen.insert(answer.card_id);
+        assert_eq!(shown.is_none(), first, "show-time query at answer {index}");
         if let Some(query) = shown {
             let native = f64::from(engine.retrievability(std::slice::from_ref(query))[0]);
             assert!(
