@@ -56,9 +56,27 @@ const cards = new Set(events.map(key));
 
 function maxDiff(rows, reference) {
   const byKey = new Map(reference.map((row) => [key(row), row.r]));
+  assert.equal(byKey.size, reference.length, "duplicate reference card");
   assert.equal(rows.length, byKey.size);
-  return Math.max(...rows.map((row) => Math.abs(row.r - byKey.get(key(row)))));
+  let max = 0;
+  for (const row of rows) {
+    const card = key(row);
+    const expected = byKey.get(card);
+    assert.ok(byKey.delete(card), `duplicate or unexpected card ${card}`);
+    assert.ok(Number.isFinite(row.r) && Number.isFinite(expected), `invalid score for ${card}`);
+    max = Math.max(max, Math.abs(row.r - expected));
+  }
+  return max;
 }
+
+test("parity requires one numeric score per card on both sides", () => {
+  const [a, b] = fork;
+  assert.equal(maxDiff([b, a], [a, b]), 0);
+  assert.throws(() => maxDiff([a, a], [a, b]), assert.AssertionError);
+  assert.throws(() => maxDiff([a, b], [a, a, b]), assert.AssertionError);
+  assert.throws(() => maxDiff([{ ...a, r: null }], [{ ...a, r: 0 }]), assert.AssertionError);
+  assert.throws(() => maxDiff([{ ...a, r: 0 }], [{ ...a, r: null }]), assert.AssertionError);
+});
 
 test("real artifact: weights.bin and engine.wasm are the pinned files, and the manifest names them", { skip }, async () => {
   const build = readFileSync(new URL("build-rwkv-artifact", import.meta.url), "utf8");
