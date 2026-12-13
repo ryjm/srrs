@@ -709,7 +709,7 @@
   |=  car=card
   this(cards [car cards])
 ::
-::  Keep the wire molds the follower reads, with a new card's schedule.
+::  Reset only the schedule. +copy-stack sets the item author separately.
 ::
 ++  shared-item
   |=  =item
@@ -945,14 +945,13 @@
     ?>  ?=(%.y -.info.stack)
     =/  =stack-info  +.info.stack
     =/  local  (~(get by stacks) name.stack)
-    =/  reset  |=(=item item(learn (learn [.2.5 0 0]), last-review ~))
     =/  copied=items
       %-  ~(urn by items.stack)
       |=  [id=@tas =item]
       =.  author.content.item  our.bol
       ?:  keep-learned  item
       =/  old  ?~(local ~ (~(get by items.u.local) id))
-      ?~  old  (reset item)
+      ?~  old  (shared-item item)
       item(learn learn.u.old, last-review last-review.u.old)
     ::  An absent slot matters too: a scheduled card must stay out of
     ::  the queue even if the other stack has it due.
@@ -961,7 +960,7 @@
         ?~  local  review-items.stack
         (~(uni by (~(dif by review-items.u.local) items.stack)) review-items.stack)
       =/  fresh  ?~(local review-items.stack (~(dif by review-items.stack) items.u.local))
-      =/  due=items  (~(run by fresh) reset)
+      =/  due=items  (~(run by fresh) shared-item)
       ?~  local  due
       ::  Keep local queue membership, not the pre-copy card text.
       =/  queued=items
