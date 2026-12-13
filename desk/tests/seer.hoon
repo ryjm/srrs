@@ -4429,6 +4429,21 @@
     (expect-eq !>(%.y) !>((offers after 'seer/lookup-learning')))
   ==
 ::
+++  test-form-octets
+  ^-  tang
+  =/  core  ag
+  =/  body  (crip "name=deck&title=Deck&idempotency-epoch={(trip (peek-epoch core))}&operation-id=create")
+  =/  size  (met 3 body)
+  =/  created
+    |=  length=@ud
+    =/  sent  (exchange core owner %'POST' '/apps/seer/actions/new-stack' ~ `[length body])
+    ?=(^ (peek-stack core.sent %deck))
+  ;:  weld
+    (expect-eq !>(%.y) !>((created size)))
+    (expect-eq !>(%.n) !>((created +(size))))
+    (expect-eq !>(%.n) !>((created (dec size))))
+  ==
+::
 ++  test-numbered-work-forms
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'Stack' ~])

@@ -1008,9 +1008,12 @@
   ::
       %'POST'
     =/  fields=(map @t @t)
+      =/  body  (fall body.request.inbound-request *octs)
+      ::  A form is text. Its atom must represent every declared byte.
+      ?.  =(p.body (met 3 q.body))  ~
       %-  malt
       %-  fall  :_  ~
-      %+  rush  q:(fall body.request.inbound-request *octs)
+      %+  rush  q.body
       yquy:de-purl:html
     =/  result=(each (quip card _state) tang)
       (mule |.((web-post(form-fields fields) eyre-id request-line fields)))
