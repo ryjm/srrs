@@ -68,6 +68,20 @@
     (check 'Title\0afilename: other\0aallow-edit: all\0adate-created: ~2025.1.1\0alast-modified: ~2025.1.2')
   ==
 ::
+++  test-stack-info-mime-length
+  ^-  tang
+  =/  info=stack-info  [~nec 'Café\09Deck' %deck %item ~1969.12.31 ~2100.1.1]
+  =/  mark  info-mark(stak info)
+  =/  [kind=mite size=@ bytes=@]  mime:grow:mark
+  =/  read
+    |=  len=@
+    (mole |.((mime:grab:mark kind len bytes)))
+  ;:  weld
+    (expect-eq !>(`info) !>((read size)))
+    (expect-eq !>(~) !>((read (dec size))))
+    (expect-eq !>(~) !>((read +(size))))
+  ==
+::
 ++  json-field
   |=  [value=json key=@t]
   ^-  json
