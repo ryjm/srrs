@@ -51,6 +51,23 @@
     (check %item)
     (check %all)
   ==
+::
+++  test-stack-info-multiline-title
+  ^-  tang
+  =/  check
+    |=  title=@t
+    =/  info=stack-info  [~nec title %deck %none fixed-now fixed-now]
+    =/  mark  info-mark(stak info)
+    ;:  weld
+      (expect-eq !>(`info) !>((mole |.((txt:grab:mark txt:grow:mark)))))
+      (expect-eq !>(`info) !>((mole |.((mime:grab:mark mime:grow:mark)))))
+    ==
+  ;:  weld
+    (check 'Ordinary')
+    (check 'Café\00\0a\0aSecond line\0a')
+    (check 'Title\0afilename: other\0aallow-edit: all\0adate-created: ~2025.1.1\0alast-modified: ~2025.1.2')
+  ==
+::
 ++  json-field
   |=  [value=json key=@t]
   ^-  json

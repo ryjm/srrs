@@ -23,7 +23,16 @@
   |%
   ++  mime
     |=  [=mite len=@ tex=@]
-    (txt (to-wain:format tex))
+    ::  Only the title can span lines. Its text may itself include a
+    ::  filename line, so locate the start of the footer from the end.
+    =/  raw  (trip tex)
+    =/  owner-end  (need (find "\0a" raw))
+    =/  marker  "\0afilename: "
+    =/  after  (need (find (flop marker) (flop raw)))
+    =/  title-end  (sub (met 3 tex) (add after (lent marker)))
+    =/  owner  (end [3 owner-end] tex)
+    =/  title  (rsh [3 +(owner-end)] (end [3 title-end] tex))
+    (txt [owner title (to-wain:format (rsh [3 +(title-end)] tex))])
   ++  txt
     |=  txs=(pole @t)
     ^-  stack-info:seer
@@ -36,12 +45,15 @@
                 *
              ==
            txs
+    ::  Keep the title bytes intact; crip drops embedded NULs.
+    =/  prefix  'title: '
+    =/  size  (met 3 prefix)
+    ?>  =(prefix (end [3 size] title.txs))
     ::
     :*  %+  rash  owner.txs
         ;~(pfix (jest 'owner: ~') fed:ag)
     ::
-        %+  rash  title.txs
-        ;~(pfix (jest 'title: ') (cook crip (star next)))
+        (rsh [3 size] title.txs)
     ::
         %+  rash  filename.txs
         ;~(pfix (jest 'filename: ') (cook crip (star next)))
