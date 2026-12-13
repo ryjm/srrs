@@ -3199,6 +3199,33 @@
     (expect-eq !>(%.n) !>(=(~ artifacts.learning:(peek-ai core))))
   ==
 ::
+++  test-assistant-form-choices
+  ^-  tang
+  =/  core  (connect rwkv-deck %codex)
+  =/  post
+    |=  [route=@t fields=@t]
+    =/  url  (cat 3 '/apps/seer/actions/' route)
+    =/  body  (crip "{(trip fields)}&model=codex-test&idempotency-epoch={(trip (peek-epoch core))}&operation-id=submit")
+    =/  sent  (exchange core owner %'POST' url ~ `(as-octs:mimes:html body))
+    (peek-ai core.sent)
+  =/  modes
+    |=  choice=@t
+    =/  fields  'return=review&owner=~zod&stack=s1&item=c2&question=Explain&max-bytes=65536&excerpt-bytes=32768&mode='
+    =/  ai  (post 'ask-card' (cat 3 fields choice))
+    (turn ~(val by questions.ai) |=(q=card-question mode.q))
+  =/  targets
+    |=  choice=@t
+    =/  ai  (post 'request-change' (cat 3 'prompt=Revise&target=' choice))
+    (turn ~(val by changes.ai) |=(r=change-request target.r))
+  ;:  weld
+    (expect-eq !>(~[%ask]) !>((modes 'ask')))
+    (expect-eq !>(~[%edit]) !>((modes 'edit')))
+    (expect-eq !>(~) !>((modes 'other')))
+    (expect-eq !>(~[%library]) !>((targets 'library')))
+    (expect-eq !>(~[%desk]) !>((targets 'desk')))
+    (expect-eq !>(~) !>((targets 'other')))
+  ==
+::
 ::  Deliver the same edit after a grade and after changing the title
 ::  away and back. Only the latter invalidates the editorial grant.
 ::
