@@ -4321,6 +4321,27 @@
     |=(record=operation-receipt id.record)
   (expect-eq !>(~['create' 'cleanup' 'blocked-review' 'unknown-work' 'failed-dispatch']) !>(visible))
 ::
+++  test-delete-capture-archives-only-its-sources
+  ^-  tang
+  =/  core  (do ag [%begin-capture %cap 'Capture' 'Goal' '' 'Owner'])
+  =.  core  (do core [%begin-capture %other 'Other' 'Goal' '' 'Owner'])
+  =.  core  (do core [%add-context-source %note [%capture %cap] %note 'Note' '' 'Evidence'])
+  =.  core  (do core [%add-context-source %keep [%capture %other] %note 'Other' '' 'Separate'])
+  =/  early  (peek-ai (do core [%delete-capture %cap]))
+  =.  core  (do core [%discard-capture %cap])
+  =/  before  (~(got by contexts:(peek-ai core)) %note)
+  =/  after  (peek-ai (do core [%delete-capture %cap]))
+  =/  archived  (~(got by contexts.after) %note)
+  ;:  weld
+    (expect-eq !>(%open) !>(status:(~(got by captures.early) %cap)))
+    (expect-eq !>(%.y) !>(active:(~(got by contexts.early) %note)))
+    (expect-eq !>(%.y) !>(active.before))
+    (expect-eq !>(%.n) !>((~(has by captures.after) %cap)))
+    (expect-eq !>(%.n) !>(active.archived))
+    (expect-eq !>(`(need snapshot.before)) !>(snapshot.archived))
+    (expect-eq !>(%.y) !>(active:(~(got by contexts.after) %keep)))
+  ==
+::
 ++  test-complete-capture-actions
   ^-  tang
   =/  core  (do ag [%begin-capture %cap 'Capture' 'Goal' 'Source' 'Owner'])
