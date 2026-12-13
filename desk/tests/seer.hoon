@@ -10,10 +10,11 @@
 ::  run on a ship with the desk installed:
 ::    -test /=seer=/tests ~
 ::
-/-  *seer
+/-  *seer, mcp
 /+  *test, *seer, effects=seer-effects, net=seer-net, oa=seer-oauth, ev=seer-evidence
 /=  seer-agent  /app/seer
 /=  index  /app/seer/index
+/*  tool-catalog  %txt  /tests/fixtures/tool-catalog/txt
 |%
 ++  fixed-now  ~2026.9.2
 ++  in-one-hour  (add fixed-now ~h1)
@@ -3976,6 +3977,35 @@
     (expect-eq !>(b+%.n) !>((json-field expired 'complete')))
     (expect-eq !>('ok') !>((json-text refreshed 'status')))
     (expect-eq !>('invalid-query') !>((json-text bad-cursor 'status')))
+  ==
+::
+::  The alignment canary tests serve this same fixture against the
+::  external contract. Compare names as a list so duplicates cannot hide.
+::
+++  test-published-tool-catalog
+  ^-  tang
+  =/  res  (on-peek:ag /x/mcp/tools)
+  ?>  ?=([~ ~ %noun *] res)
+  =/  tools  !<((list tool:mcp) q.u.u.res)
+  =/  expected  (need (de:json:html tool-catalog))
+  ?>  ?=(%o -.expected)
+  =/  names  (turn tools |=(d=tool:mcp name.d))
+  =/  mismatches
+    %+  murn  tools
+    |=  d=tool:mcp
+    ^-  (unit @t)
+    =/  params
+      %-  json-object
+      %+  turn  ~(tap by parameters.d)
+      |=  [key=@t spec=def:parameter:tool:mcp]
+      [key s+type.spec]
+    =/  required  (turn (sort required.d aor) |=(key=@t s+key))
+    =/  schema  (json-object ~[['parameters' params] ['required' a+required]])
+    ?:  =(`schema (~(get by p.expected) name.d))  ~
+    `name.d
+  ;:  weld
+    (expect-eq !>((sort ~(tap in ~(key by p.expected)) aor)) !>((sort names aor)))
+    (expect-eq !>(~) !>(mismatches))
   ==
 ::
 ++  test-bounded-detail-and-work-resumption

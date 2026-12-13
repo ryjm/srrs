@@ -11,8 +11,10 @@ import {
 const epoch = "~2026.9.4..00.00.00..0000";
 const cookie = "urbauth-~zod=release-canary";
 const envelope = ["schema_version", "idempotency_epoch", "operation_id"];
-const toolContract = JSON.parse(await readFile(
-  new URL("./seer-tool-contract.json", import.meta.url), "utf8",
+// The desk test checks these rows against the compiled /x/mcp/tools
+// response. The canary must not supply its own expected schemas here.
+const deskTools = JSON.parse(await readFile(
+  new URL("../desk/tests/fixtures/tool-catalog.txt", import.meta.url), "utf8",
 ));
 const plannerTools = [
   "seer/begin-capture", "seer/prepare-capture", "seer/stage-card", "seer/ask-card", "seer/request-change",
@@ -29,8 +31,13 @@ const capabilities = {
 };
 
 function catalog() {
-  return Object.entries(toolContract).map(([name, inputSchema]) => ({
-    name, inputSchema: structuredClone(inputSchema),
+  return Object.entries(deskTools).map(([name, { parameters, required }]) => ({
+    name,
+    inputSchema: {
+      type: "object",
+      required: [...required],
+      properties: Object.fromEntries(Object.entries(parameters).map(([key, type]) => [key, { type }])),
+    },
   }));
 }
 
@@ -94,8 +101,8 @@ async function localShip(t, {
 const alignedCalls = ["tools/list", "seer/agent-context", "seer/state-context",
   "seer/state-context", "seer/get-operation-result"];
 
-test("the contract names exactly the 27 schema-3 tools and none of the retired ones", () => {
-  const names = Object.keys(toolContract);
+test("the desk names exactly the 27 schema-3 tools and none of the retired ones", () => {
+  const names = Object.keys(deskTools);
   assert.equal(names.length, 27);
   assert.equal(RETIRED_SEER_TOOLS.length, 21);
   assert.deepEqual(names.filter((name) => RETIRED_SEER_TOOLS.includes(name)), []);
