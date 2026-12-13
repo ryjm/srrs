@@ -641,7 +641,7 @@
     %'rationale'  [%string 'Explicit bounded UTF-8 text; empty only when semantically unused.']
     %'scope_id'  [%string 'Stable lowercase slug, 1..128 bytes.']
     %'scope_type'  [%string 'stack, capture, or change.']
-    %'selections'  [%string 'JSON array, at most 64: {source_id,start,end:null|number,include:boolean,mandatory:boolean}; UTF-8 byte offsets 0..131072, end at or after start.']
+    %'selections'  [%string 'JSON array, at most 64: {source_id,start,end:null|number,include:boolean,mandatory:boolean}; offsets are UTF-8 bytes.']
     %'snapshot_ref'  [%string 'Exact immutable canonical @ux snapshot reference.']
     %'source'  [%string 'Explicit bounded UTF-8 text; empty only when semantically unused.']
     %'stack_id'  [%string 'Stable lowercase slug, 1..128 bytes.']
@@ -1109,7 +1109,11 @@
   |=  [our=@p args=(map name:parameter:tool:mcp argument:tool:mcp)]
   ^-  context-scope
   =/  id  (slug-arg args 'scope_id')
-  ?+  (text-arg args 'scope_type' 16)  !!
+  =/  type  (text-arg args 'scope_type' 16)
+  ?>  ?|  =('stack' type)
+          ?&(!(~(has by args) 'owner') !(~(has by args) 'card_id'))
+      ==
+  ?+  type  !!
     %'capture'  [%capture id]
     %'change'   [%change id]
     %'stack'

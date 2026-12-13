@@ -117,6 +117,44 @@
   ?>  ?=(%n -.count)
   (need (slaw %ud p.count))
 ::
+++  test-mcp-scope-selectors
+  ^-  tang
+  =/  note=(map @t argument:tool:mcp)
+    %-  my
+    :~  ['scope_type' %string 'capture']
+        ['scope_id' %string 'job']
+        ['context_id' %string 'note']
+        ['kind' %string 'note']
+        ['label' %string 'Source']
+        ['content' %string 'Text']
+    ==
+  =/  query=(map @t argument:tool:mcp)
+    %-  my
+    :~  ['scope_type' %string 'change']
+        ['scope_id' %string 'job']
+        ['objective' %string 'Learn']
+        ['provider' %string 'codex']
+    ==
+  =/  attach
+    |=  args=(map @t argument:tool:mcp)
+    (mole |.((mutation-action:api %add-context-source ~zod args ~)))
+  =/  lookup
+    |=  args=(map @t argument:tool:mcp)
+    (mole |.((inspection-path:api %learning ~zod args)))
+  =/  stack  (~(put by note) 'scope_type' [%string 'stack'])
+  =.  stack  (~(put by stack) 'owner' [%string '~nec'])
+  =/  card  (need (attach (~(put by stack) 'card_id' [%string 'c1'])))
+  ?>  ?=(%add-context-source -.card)
+  ;:  weld
+    (expect-eq !>([%stack ~nec %job `%c1]) !>(scope.card))
+    (expect-eq !>(%.y) !>(?=(^ (attach note))))
+    (expect-eq !>(%.y) !>(?=(^ (lookup query))))
+    (expect-eq !>(~) !>((attach (~(put by note) 'owner' [%string '~nec']))))
+    (expect-eq !>(~) !>((attach (~(put by note) 'card_id' [%string 'c1']))))
+    (expect-eq !>(~) !>((lookup (~(put by query) 'owner' [%string '~nec']))))
+    (expect-eq !>(~) !>((lookup (~(put by query) 'card_id' [%string 'c1']))))
+  ==
+::
 ++  test-stage-card-requires-packet
   ^-  tang
   =/  tool  (guard-tool:api stage-card-tool:api)
