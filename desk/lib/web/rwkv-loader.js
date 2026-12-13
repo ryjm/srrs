@@ -140,6 +140,7 @@
       }
       worker.onmessage = function (e) { settle(e.data); };
       worker.onerror = function (e) { end("rwkv: engine worker: " + (e && e.message)); };
+      worker.onmessageerror = function () { end("rwkv: cannot decode worker reply"); };
       var engine = {
         predict: function (input) {
           return ask({ input: input }).then(function (data) { return data.rows; });
@@ -157,6 +158,9 @@
   // first message loads the engine, and each later one is a predict.
   function serveEngine(scope) {
     var engine = null;
+    scope.onmessageerror = function () {
+      scope.postMessage({ error: "rwkv: cannot decode worker request" });
+    };
     scope.onmessage = async function (e) {
       try {
         if (engine === null) {
