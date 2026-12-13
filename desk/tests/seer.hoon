@@ -3315,7 +3315,13 @@
   =/  limited-job  (need (peek-work core %question %root %q1))
   =^  retry-one  core  (run core [%retry-card-question %q1])
   =/  second  (~(got by questions:(peek-ai core)) %q1)
-  =/  tool-call  (sse-body ~[(json-object ~[['type' s+'response.output_item.done'] ['item' (json-object ~[['type' s+'function_call']])]]) (codex-completed 1 1)])
+  ::  Without a valid answer, missing text alone would reject the reply.
+  =/  tool-call
+    %-  sse-body
+    :~  (json-object ~[['type' s+'response.output_item.done'] ['item' (json-object ~[['type' s+'function_call']])]])
+        (codex-message '{"answer":"yes","citations":[]}')
+        (codex-completed 1 1)
+    ==
   =^  ignored  core  (arvo core (request-wire %question %q1 2) (finished 200 ~ tool-call))
   =/  tooled  [(status-of core) (reason-of core)]
   =^  retry-two  core  (run core [%retry-card-question %q1])
