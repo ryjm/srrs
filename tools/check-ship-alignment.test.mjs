@@ -65,7 +65,7 @@ async function localShip(t, {
         const { name, arguments: query } = rpc.params;
         if (query.schema_version !== 3) throw new Error("read without schema_version 3");
         if (name === "seer/agent-context") {
-          result = bounded(query, { ...capabilities, ...orientation });
+          result = bounded(query, { ...capabilities, work: [], ...orientation });
         } else if (name === "seer/state-context") {
           const state = query.since === "release-snapshot" ? { status: "unchanged", ...resume } : {};
           result = bounded(query, { stacks: [], ...state });
@@ -178,6 +178,21 @@ test("resumed library pages must respect the row limit and continuation contract
   const resume = { ...changed, stacks: [row], complete: false, next_cursor: "more" };
   const ship = await localShip(t, { resume });
   assert.equal((await checkAlignment(ship.config, cookie)).resume_status, "ok");
+});
+
+test("orientation work must be a bounded page", async (t) => {
+  const row = { id: "one" };
+  for (const work of [undefined, {}, [row, { id: "two" }]]) {
+    const ship = await localShip(t, { orientation: { work } });
+    await assert.rejects(checkAlignment(ship.config, cookie), /invalid bounded response/);
+    assert.deepEqual(ship.calls, ["tools/list", "seer/agent-context"]);
+  }
+
+  const orientation = { status: "unchanged", work: [row] };
+  const ship = await localShip(t, { orientation });
+  await assert.rejects(readBoundedPage(ship.config, cookie, "seer/agent-context", {
+    since: "release-snapshot",
+  }), /invalid bounded response/);
 });
 
 test("a valid active-work orientation exceeding 4 KiB is not reported as protocol drift", async (t) => {
