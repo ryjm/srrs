@@ -42,6 +42,16 @@ for crate in serde serde_core serde_json itoa memchr zmij; do
 done
 pass "license, notices, dependency licenses and source sit beside engine.wasm"
 
+# Copying the engine through this link overwrites the verified download.
+mkdir "$work/alias"
+ln -s weights.bin "$work/alias/engine.wasm"
+if "$root/tools/build-rwkv-artifact" "$work/alias" >"$work/alias.log" 2>&1; then
+  fail "published engine.wasm as weights.bin"
+fi
+[ ! -e "$work/alias/manifest.json" ] || fail "overwritten weights left a manifest"
+grep -q 'changed after verification' "$work/alias.log" || fail "unexpected failure: $(tail -3 "$work/alias.log")"
+pass "overwriting verified weights prevents publication"
+
 mkdir "$work/unpacked"
 tar -xf "$work/reference/rwkv-engine-source.tar" -C "$work/unpacked"
 "$work/unpacked/tools/build-rwkv-artifact" "$work/from-source" >"$work/from-source.log" 2>&1 ||
