@@ -2430,6 +2430,29 @@
     (expect-eq !>('ok') !>((json-text (peek-receipt applied cmd) 'status')))
   ==
 ::
+++  test-query-field-octets
+  ^-  tang
+  =/  core  ag
+  =/  epoch  (peek-epoch core)
+  =/  cmd  (make-command (slav %da epoch) 'deck' [%new-stack %once 'Original' ~])
+  =.  core  (do-command core cmd)
+  =/  prefix  (crip "/apps/seer/operation-result?idempotency-epoch={(trip epoch)}&")
+  =/  lookup
+    |=  fields=@t
+    =/  res  -:(get-blob core owner (cat 3 prefix fields))
+    =/  body  (need (de:json:html q:(need data.res)))
+    [(status res) (json-text body ?:(=(200 (status res)) 'status' 'code'))]
+  =/  activity  -:(get-blob core owner '/apps/seer/activity?operation-id=deck%00')
+  ;:  weld
+    (expect-eq !>([200 'ok']) !>((lookup 'operation-id=deck')))
+    (expect-eq !>([200 'outcome-unknown']) !>((lookup 'operation-id=deck%2500')))
+    (expect-eq !>([400 'invalid-query']) !>((lookup 'operation-id=deck%00')))
+    (expect-eq !>([400 'invalid-query']) !>((lookup 'operation-id=de%00ck')))
+    (expect-eq !>([400 'invalid-query']) !>((lookup 'operation-id%00=deck')))
+    (expect-eq !>([400 'invalid-query']) !>((lookup 'operation-id=deck&digest=0x0%00')))
+    (expect-eq !>(404) !>((status activity)))
+  ==
+::
 ++  test-http-operation-result
   ^-  tang
   =/  core  ag
@@ -4694,6 +4717,34 @@
     (expect-eq !>(%.n) !>((offers after 'seer/prepare-capture')))
     (expect-eq !>(%.n) !>((offers after 'seer/stage-card')))
     (expect-eq !>(%.y) !>((offers after 'seer/lookup-learning')))
+  ==
+::
+++  test-action-path-octets
+  ^-  tang
+  =/  core  ag
+  =/  body  (crip "name=deck&title=Deck&idempotency-epoch={(trip (peek-epoch core))}&operation-id=create")
+  =/  sent  (exchange core owner %'POST' '/apps/seer/actions/new-stack%00' ~ `(as-octs:mimes:html body))
+  ;:  weld
+    (expect-eq !>(404) !>((status res.sent)))
+    (expect-eq !>(%.n) !>(?=(^ (peek-stack core.sent %deck))))
+  ==
+::
+++  test-form-field-octets
+  ^-  tang
+  =/  core  ag
+  =/  prefix  (crip "idempotency-epoch={(trip (peek-epoch core))}&operation-id=create&")
+  =/  created
+    |=  fields=@t
+    =/  body  (as-octs:mimes:html (cat 3 prefix fields))
+    =/  sent  (exchange core owner %'POST' '/apps/seer/actions/new-stack' ~ `body)
+    (bind (peek-stack core.sent %deck) stack-title)
+  ;:  weld
+    (expect-eq !>(`'Deck%00') !>((created 'name=deck&title=Deck%2500')))
+    (expect-eq !>(~) !>((created 'name%00=deck&title=Deck')))
+    (expect-eq !>(~) !>((created 'name=deck%00&title=Deck')))
+    (expect-eq !>(~) !>((created 'name=deck%00;title=Deck')))
+    (expect-eq !>(~) !>((created 'name=deck&title=Deck%00')))
+    (expect-eq !>(~) !>((created 'name=deck&title=De%00ck')))
   ==
 ::
 ++  test-form-octets
