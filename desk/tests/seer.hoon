@@ -1202,7 +1202,7 @@
   =/  core  rwkv-deck
   =.  core  (do core [%set-rwkv-config (rwkv-on 2)])
   =.  core
-    (do core (predict (head-of core) ~[[%c1 .~0.5] [%c2 .~0.95] [%c3 .~0.2] [%c4 .~0.7]]))
+    (do core (predict (head-of core) ~[[%c1 .~0.5] [%c2 .~0.9] [%c3 .~0.2] [%c4 .~0.7]]))
   =/  two  (peek-queue core)
   =.  core  (do core [%set-rwkv-config (rwkv-on 3)])
   =/  three  (peek-queue core)
@@ -1211,6 +1211,7 @@
   ;:  weld
     (expect-eq !>(b+%.y) !>((json-field (peek-rwkv core) 'fresh')))
     ::  c3, c1, c4 below target, ascending; then unpredicted c5 from sm-2.
+    ::  c2 is at the target, not below it, and must not fall back to sm-2.
     ::  max-daily caps the whole queue, fallback included.
     (expect-eq !>(`(list review)`~[(card-in %c3) (card-in %c1)]) !>(two))
     (expect-eq !>(`(list review)`~[(card-in %c3) (card-in %c1) (card-in %c4)]) !>(three))
