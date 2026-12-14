@@ -1913,26 +1913,24 @@
     :*  %new-item  ~zod  ~zod  %s1  %c1
         'Card'  *perm-config  'front'  'back'
     ==
-  =/  ans
-    |=  [c=agent:gall g=recall-grade]
-    (do c [%answered-item ~zod %s1 %c1 g])
-  =.  core  (ans core %good)
-  =/  l1=learn
-    learn:(~(got by items:(need (peek-stack core %s1))) %c1)
-  =.  core  (ans core %good)
-  =/  l2=learn
-    learn:(~(got by items:(need (peek-stack core %s1))) %c1)
-  =.  core  (ans core %again)
-  =/  l3=learn
-    learn:(~(got by items:(need (peek-stack core %s1))) %c1)
-  ;:  weld
-    (expect-eq !>(1) !>(`@`box.l1))
-    (expect-eq !>(~m15) !>(`@dr`interval.l1))
-    (expect-eq !>(2) !>(`@`box.l2))
-    (expect-eq !>(~d1) !>(`@dr`interval.l2))
-    (expect-eq !>(0) !>(`@`box.l3))
-    (expect-eq !>(~s5) !>(`@dr`interval.l3))
-  ==
+  =/  step
+    |=  [c=agent:gall g=recall-grade box=@ interval=@dr]
+    ^-  [tang agent:gall]
+    =^  cards  c  (run c [%answered-item ~zod %s1 %c1 g])
+    =/  learned  learn:(~(got by items:(need (peek-stack c %s1))) %c1)
+    =/  due  (add fixed-now interval)
+    =/  wire=path  /review-schedule/s1/c1/(scot %da due)
+    :_  c
+    ;:  weld
+      (expect-eq !>([box interval]) !>([box interval]:learned))
+      (expect-eq !>(~[[wire due]]) !>((review-timers cards)))
+    ==
+  =/  easy  -:(step core %easy 2 ~d1)
+  =^  first   core  (step core %good 1 ~m15)
+  =^  second  core  (step core %good 2 ~d1)
+  =/  reset  -:(step core %again 0 ~s5)
+  =^  third  core  (step core %good 3 ~d6)
+  :(weld easy first second reset third -:(step core %again 0 ~s5))
 ::
 ::  from box two on, sm-2 moves ease by the grade and keeps it within
 ::  [1.3, 5.0]: easy at 4.95 stops at 5.0, again at 1.4 and hard at
