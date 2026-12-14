@@ -4335,6 +4335,27 @@
     (expect-eq !>(b+%.y) !>((json-field next 'complete')))
   ==
 ::
+++  test-read-trailing-bits
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'One' ~])
+  =.  core  (do core [%new-stack %s2 'Two' ~])
+  =/  query  %*(. read-query kind %stack, limit 1)
+  =/  first  (peek-read core query)
+  =/  cursor  (json-text first 'next_cursor')
+  =/  second  (peek-read core query(cursor `cursor))
+  =/  extra  (scot %uv (cat 0 (slav %uv cursor) 1))
+  =/  bad-cursor  (peek-read core query(cursor `extra))
+  =/  raw  (scot %uv (cat 0 (jam query) 1))
+  =/  res  (on-peek:core /x/agent-read/[raw])
+  ?>  ?=([~ ~ *] res)
+  =/  bad-query  (need ((soft json) q.q.u.u.res))
+  ;:  weld
+    (expect-eq !>('ok') !>((json-text second 'status')))
+    (expect-eq !>(1) !>((lent (json-rows second 'stacks'))))
+    (expect-eq !>('invalid-query') !>((json-text bad-cursor 'status')))
+    (expect-eq !>('invalid-query') !>((json-text bad-query 'status')))
+  ==
+::
 ++  test-scoped-cursor-and-watermark
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'One' ~])

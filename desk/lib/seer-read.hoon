@@ -4,12 +4,21 @@
 +$  read-position
   [epoch=@da revision=@ud fingerprint=@ux after=entity-key]
 ::
+++  decode-packed-read
+  |*  [shape=$-(* *) raw=@t]
+  %-  mole
+  |.
+  =/  packed  (slav %uv raw)
+  =/  value  (shape (cue packed))
+  ::  cue consumes one noun and ignores trailing bits.
+  ?>  =(packed (jam value))
+  value
+::
 ++  decode-read
   |=  raw=@t
   ^-  (unit agent-read)
   ?.  (lte (met 3 raw) 16.384)  ~
-  %-  mole
-  |.  (need ((soft agent-read) (cue (need (slaw %uv raw)))))
+  (decode-packed-read agent-read raw)
 ::
 ++  index-page
   |=  [tree=(set entity-key) after=(unit entity-key) limit=@ud]
@@ -621,8 +630,7 @@
       (error 'not-found')
     =/  decoded=(unit read-position)
       ?~  cursor.query  ~
-      %-  mole
-      |.  (need ((soft read-position) (cue (need (slaw %uv u.cursor.query)))))
+      (decode-packed-read read-position u.cursor.query)
     ?:  ?&(?=(^ cursor.query) ?=(~ decoded))  (error 'invalid-query')
     ?.  ?~  decoded  %.y
         ?&  =(epoch.control epoch.u.decoded)
