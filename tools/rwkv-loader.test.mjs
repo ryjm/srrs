@@ -799,6 +799,24 @@ for (const receiver of ["page", "worker"]) {
   });
 }
 
+test("a worker load requires a positive acknowledgement", async () => {
+  for (const reply of [{ loaded: false }, { rows: scores }, null]) {
+    const worker = fakeWorker(() => reply);
+    await assert.rejects(workerEngine(() => worker)(engineBytes, weightBytes));
+    assert.equal(worker.terminated, 1);
+  }
+});
+
+test("a null worker reply rejects the pending prediction", async () => {
+  const worker = fakeWorker((message) => message.engine ? { loaded: true } : null);
+  const engine = await workerEngine(() => worker)(engineBytes, weightBytes);
+  try {
+    await assert.rejects(engine.predict({}));
+  } finally {
+    engine.close();
+  }
+});
+
 test("a worker that cannot load the engine is ended", async () => {
   let worker;
   const load = workerEngine(() => {

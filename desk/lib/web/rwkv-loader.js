@@ -128,22 +128,24 @@
         }
         settle({ error: ended });
       }
-      function ask(message) {
-        return new Promise(function (resolve, reject) {
-          if (ended) throw new Error(ended);
-          waiting = function (data) {
-            if (data.error) reject(new Error(data.error));
-            else resolve(data);
-          };
+      async function ask(message) {
+        if (ended) throw new Error(ended);
+        var data = await new Promise(function (resolve) {
+          waiting = resolve;
           worker.postMessage(message);
         });
+        if (data && data.error) throw new Error(data.error);
+        if (!data || (message.engine ? data.loaded !== true : data.rows === undefined)) {
+          throw new Error("rwkv: invalid worker reply");
+        }
+        return data.rows;
       }
       worker.onmessage = function (e) { settle(e.data); };
       worker.onerror = function (e) { end("rwkv: engine worker: " + (e && e.message)); };
       worker.onmessageerror = function () { end("rwkv: cannot decode worker reply"); };
       var engine = {
         predict: function (input) {
-          return ask({ input: input }).then(function (data) { return data.rows; });
+          return ask({ input: input });
         },
         close: function () { end("rwkv: engine closed"); },
       };
