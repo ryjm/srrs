@@ -5224,6 +5224,36 @@
     (expect-eq !>(~) !>((passes reply)))
   ==
 ::
+::  These wains are also a full file reply and an empty manifest.
+::  Only the %noun facts should succeed; either mark ends both watches.
+::
+++  test-shared-reply-marks
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%add-context-source %file [%stack ~zod %s1 ~] %clay 'File' '/~nec/base/fixture/txt' ''])
+  =.  core  (do core [%fetch-remote-manifest ~nec])
+  =/  gen  generation:(~(got by contexts:(peek-ai core)) %file)
+  =/  wire  /shared-fetch/file/(scot %ud gen)
+  =/  file=wain  ~['\01' 'File' 'txt' 'Notes' 'full']
+  =/  listing=wain  ~['']
+  =/  reply
+    |=  =mark
+    =/  peer  ~(. core %*(. bol src ~nec))
+    =^  read  peer  (on-agent:peer wire [%fact mark !>(file)])
+    =^  browse  peer  (on-agent:peer /shared-manifest/~nec [%fact mark !>(listing)])
+    =/  st  (saved peer)
+    =/  source  (~(got by contexts.st) %file)
+    =/  manifest  (~(got by remote-manifests.st) ~nec)
+    [status.source ?=(^ snapshot.source) manifest (passes (weld read browse))]
+  =/  leaves
+    :~  [%pass wire %agent [~nec %seer] %leave ~]
+        [%pass /shared-manifest/~nec %agent [~nec %seer] %leave ~]
+    ==
+  ;:  weld
+    (expect-eq !>([%ready %.y [1 fixed-now ~] leaves]) !>((reply %noun)))
+    (expect-eq !>([%failed %.n [0 *@da ~] leaves]) !>((reply %txt)))
+  ==
+::
 ++  test-reload-settles-shared-file-deadline
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'Stack' ~])

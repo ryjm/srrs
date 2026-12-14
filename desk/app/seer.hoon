@@ -5607,6 +5607,7 @@
   ::  The first reply ends the read even if the publisher never kicks.
   =^  cards  state
     =/  payload
+      ?.  =(%noun p.cage)  ~
       ((soft ,[%1 label=@t mark=@tas acquired=acquired-context]) q.q.cage)
     ?~  payload
       (fail-shared-fetch id 'That ship sent an unexpected reply.')
@@ -5689,6 +5690,7 @@
   ?:  (gte now.bol u.deadline)  (remote-manifest-timeout who)
   =/  leave  (leave-manifest who)
   =/  payload
+    ?.  =(%noun p.cage)  ~
     ((soft ,[%0 entries=(list manifest-entry)]) q.q.cage)
   ?~  payload
     =^  cards  state  (fail-remote-manifest who)
