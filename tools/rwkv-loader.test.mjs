@@ -10,11 +10,11 @@ const bytes = (text) => new TextEncoder().encode(text);
 const engineBytes = bytes("engine");
 const weightBytes = bytes("weights");
 
-async function manifestBytes() {
+async function manifestBytes(engine = engineBytes, weights = weightBytes, space) {
   return bytes(JSON.stringify({
-    engine: { url: "engine.wasm", sha256: await sha256Hex(engineBytes) },
-    weights: { url: "weights.bin", sha256: await sha256Hex(weightBytes) },
-  }));
+    engine: { url: "engine.wasm", sha256: await sha256Hex(engine) },
+    weights: { url: "weights.bin", sha256: await sha256Hex(weights) },
+  }, null, space));
 }
 
 function config(artifactHash) {
@@ -641,30 +641,28 @@ test("a new artifact hash is checked, and keeps the engine while its manifest na
   const p = await page();
   await p.run();
   const otherWeights = bytes("other weights");
-  const named = async (weights) => ({
-    engine: { url: "engine.wasm", sha256: await sha256Hex(engineBytes) },
-    weights: { url: "weights.bin", sha256: await sha256Hex(weights) },
-  });
-  // other bytes than the first manifest's, naming the same files
-  const sameFiles = bytes(JSON.stringify(await named(weightBytes), null, 1));
-  const otherFiles = bytes(JSON.stringify(await named(otherWeights)));
-  p.served["https://cdn.example/v2/manifest.json"] = sameFiles;
-  p.served["https://cdn.example/v3/manifest.json"] = otherFiles;
-  p.served["https://cdn.example/v3/engine.wasm"] = engineBytes;
-  p.served["https://cdn.example/v3/weights.bin"] = otherWeights;
-  const at = async (dir, manifest) => {
-    p.configure({ artifact_url: `https://cdn.example/${dir}/manifest.json`, artifact_hash: await sha256Hex(manifest) });
+  const otherEngine = bytes("other engine");
+  const at = async (dir, engine, weights) => {
+    const base = `https://cdn.example/${dir}/`;
+    // Indentation changes the first manifest's hash even with identical files.
+    const manifest = await manifestBytes(engine, weights, 1);
+    p.served[base + "manifest.json"] = manifest;
+    p.served[base + "engine.wasm"] = engine;
+    p.served[base + "weights.bin"] = weights;
+    p.configure({ artifact_url: base + "manifest.json", artifact_hash: await sha256Hex(manifest) });
     const { body, fetched } = await p.run();
     assert.notEqual(body, null, dir);
     return fetched.slice(1, -1).map(([url]) => url);
   };
-  assert.deepEqual(await at("v2", sameFiles), ["https://cdn.example/v2/manifest.json"]);
+  assert.deepEqual(await at("v2", engineBytes, weightBytes), ["https://cdn.example/v2/manifest.json"]);
   assert.equal(p.loaded.length, 1);
-  assert.deepEqual(await at("v3", otherFiles), ["manifest.json", "engine.wasm", "weights.bin"]
-    .map((name) => `https://cdn.example/v3/${name}`));
-  assert.equal(p.loaded.length, 2);
-  assert.deepEqual(p.loaded[1].bytes, [engineBytes, otherWeights]);
-  assert.deepEqual(p.loaded.map((engine) => engine.closed), [1, 0]);
+  // Change only the weights, then only the engine.
+  for (const [dir, engine] of [["v3", engineBytes], ["v4", otherEngine]]) {
+    assert.deepEqual(await at(dir, engine, otherWeights), ["manifest.json", "engine.wasm", "weights.bin"]
+      .map((name) => `https://cdn.example/${dir}/${name}`));
+    assert.deepEqual(p.loaded.at(-1).bytes, [engine, otherWeights]);
+  }
+  assert.deepEqual(p.loaded.map((engine) => engine.closed), [1, 1, 0]);
 });
 
 test("a configured manifest that fails its check posts nothing, whatever engine the page holds", async () => {
