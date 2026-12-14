@@ -329,7 +329,7 @@
   }
   if (typeof module === "object" && module.exports) {
     module.exports = {
-      sha256Hex: sha256Hex, pokeBody: pokeBody, run: run, scheduler: scheduler,
+      sha256Hex: sha256Hex, run: run, scheduler: scheduler,
       wasmEngine: wasmEngine, workerEngine: workerEngine, serveEngine: serveEngine,
     };
     return;
