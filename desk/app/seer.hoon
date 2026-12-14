@@ -3270,7 +3270,7 @@
       (fail-action %blocked %work-already-settled)
     =/  running  =(%running execution.u.job)
     =/  cancels  ?:(running (cancel-cards work.act attempt.u.job) ~)
-    =^  moves  state  (stop-work work.act %cancelled %.n)
+    =^  moves  state  (stop-work work.act %cancelled)
     ::  a provider may already have run a cancelled request; only a fetch
     ::  is known to have had no effect.
     =?  state  ?&(running ?=(?(%question %change) kind.work.act))
@@ -4484,7 +4484,7 @@
   =/  running  =(%running execution.job)
   =/  stop  ?:(?&(running ?=(?(%question %change) kind.key)) %outcome-unknown reason)
   =/  cancels  ?:(running (cancel-cards key attempt.job) ~)
-  =^  ignored  state  (stop-work key stop %.n)
+  =^  ignored  state  (stop-work key stop)
   =.  failure.operating.state  ~
   $(rows t.rows, moves (weld moves cancels))
 ::
@@ -4500,7 +4500,7 @@
   state
 ::
 ++  stop-work
-  |=  [key=entity-key reason=@tas requeue=?]
+  |=  [key=entity-key reason=@tas]
   ^-  (quip card _state)
   =/  job  (~(get by jobs.operating.state) key)
   ?~  job  (fail-action %blocked %work-not-found)
@@ -4510,32 +4510,30 @@
       %question
         =/  req  (~(get by questions.state) id.key)
         ?~  req  state
-        state(questions (~(put by questions.state) id.key u.req(status ?:(requeue %pending %failed), response (scot %tas reason), updated-at now.bol)))
+        state(questions (~(put by questions.state) id.key u.req(status %failed, response (scot %tas reason), updated-at now.bol)))
       %change
         =/  req  (~(get by changes.state) id.key)
         ?~  req  state
-        =/  next  u.req(status ?:(requeue %pending %failed), response (scot %tas reason), updated-at now.bol)
-        =?  next  requeue  next(packet ~, scope-preconditions ~, preconditions ~, plan ~)
-        state(changes (~(put by changes.state) id.key next))
+        state(changes (~(put by changes.state) id.key u.req(status %failed, response (scot %tas reason), updated-at now.bol)))
       %context
         =/  req  (~(get by contexts.state) id.key)
         ?~  req  state
         =.  outstanding-keens.state  (~(del by outstanding-keens.state) id.key)
-        state(contexts (~(put by contexts.state) id.key u.req(status ?:(requeue %pending %failed), error (scot %tas reason), generation +(generation.u.req), updated-at now.bol)))
+        state(contexts (~(put by contexts.state) id.key u.req(status %failed, error (scot %tas reason), generation +(generation.u.req), updated-at now.bol)))
       %login
         =/  req  (~(get by logins.state) id.key)
         ?~  req  state
-        =/  next  (reset-login u.req ?:(requeue %pending %failed) (scot %tas reason))
+        =/  next  (reset-login u.req %failed (scot %tas reason))
         state(logins (~(put by logins.state) id.key next))
     ==
   =/  tracker  (agent-tracker our.bol now.bol before observation-view operating.state)
   =.  operating.state  (one:tracker key)
   =/  next
     %=  u.job
-      execution    ?:(requeue %queued ?:(=(%outcome-unknown reason) %blocked %cancelled))
+      execution    ?:(=(%outcome-unknown reason) %blocked %cancelled)
       effect       ?:(=(%outcome-unknown reason) %unknown effect.u.job)
       stop-reason  `reason
-      retryable    requeue
+      retryable    %.n
     ==
   =.  state  (put-work key next)
   ?:  =(%outcome-unknown reason)  (fail-action %outcome-unknown reason)
