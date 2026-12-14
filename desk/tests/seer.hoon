@@ -3825,6 +3825,9 @@
   =/  challenges  %*(. read-query kind %login, status `%challenge)
   =/  pending-page  (peek-read core challenges)
   =/  prior  operating:(saved core)
+  =/  rejected
+    (arvo core (login-wire %login-codex %poll 1) (finished 200 ~ '{"authorization_code":"","code_verifier":"ver-1"}'))
+  =/  failed  (~(got by (peek-logins +.rejected)) %login-codex)
   =^  coded  core
     (arvo core (login-wire %login-codex %poll 1) (finished 200 ~ '{"authorization_code":"code-1","code_verifier":"ver-1"}'))
   =/  exchanging  (~(got by (peek-logins core)) %login-codex)
@@ -3869,6 +3872,8 @@
     (expect-eq !>(0) !>((lent (requests duplicate))))
     (expect-eq !>(`(add fixed-now ~s5)) !>((wait-on pending (poll-wire %login-codex 1))))
     (expect-eq !>(%.y) !>(?=(^ (request-on polled-again (login-wire %login-codex %poll 1)))))
+    (expect-eq !>(0) !>((lent (requests -.rejected))))
+    (expect-eq !>([%failed 'invalid-login-challenge']) !>([status.failed message.failed]))
     (expect-eq !>(%working) !>(status.exchanging))
     (expect-eq !>(1) !>((lent (json-rows pending-page 'logins'))))
     (expect-eq !>('ok') !>((json-text resumed 'status')))
