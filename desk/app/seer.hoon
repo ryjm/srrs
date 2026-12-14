@@ -6092,8 +6092,6 @@
 ++  next-interval
   |=  [next-ease=@rs next-box=@ =learn]
   ^-  @dr
-  ::  ~15 min, 1 day, 6 days
-  ::
   =/  fixed-intervals=(list @dr)  [~s5 ~m15 ~d1 ~d6 ~]
   ?:  (lth next-box (lent fixed-intervals))
     (snag next-box fixed-intervals)
