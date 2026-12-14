@@ -276,7 +276,9 @@
         %+  give-simple-payload:app  eyre-id
         ?:  (rwkv-store-request url.request.inbound-request)
           [[403 ~] ~]
-        (login-redirect:gen request.inbound-request)
+        ::  Eyre reads the whole return URL from one query field.
+        =/  target  (crip (en-urlt:html (trip url.request.inbound-request)))
+        (login-redirect:gen request.inbound-request(url target))
       ==
     =^  more  state  flush:sc
     [(weld cards more) this]

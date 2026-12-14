@@ -768,6 +768,17 @@
   ^-  agent:gall
   +:(on-load:~(. seer-agent bowl) on-save:core)
 ::
+++  test-login-query
+  ^-  tang
+  =/  target  '/apps/seer/activity?operation-id=a%2Bb+c%26d&digest=0x0'
+  =/  res  -:(get-blob ag guest target)
+  =/  location  (need (get-header:http 'location' headers.response-header.res))
+  =/  parsed  (rush location ;~(plug apat:de-purl:html yque:de-purl:html))
+  ;:  weld
+    (expect-eq !>(307) !>((status res)))
+    (expect-eq !>(`[[~ ['~' %login ~]] ~[['redirect' target]]]) !>(parsed))
+  ==
+::
 ::  a request with no session, as eyre deals it: as a guest identity
 ::  that is not ours, so gall delivers it with empty provenance. the
 ::  pages answer with the login redirect, and the rwkv store with 403
