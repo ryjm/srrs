@@ -1338,6 +1338,15 @@
                     if (item.matches("a[href]")) { return "Enter open"; }
                     return "o toggle";
                   }
+                  function scrollPage(pixels) {
+                    window.scrollBy({ top: pixels, behavior: move() });
+                  }
+                  function scrollToBottom() {
+                    window.scrollTo({
+                      top: document.body.scrollHeight,
+                      behavior: move()
+                    });
+                  }
                   function moveTarget(step) {
                     var cards = qa(".item-list .item-summary").filter(visible);
                     if (cards.length) {
@@ -1360,7 +1369,7 @@
                     }
                     var all = targets();
                     if (!all.length) {
-                      window.scrollBy({ top: step * 140, behavior: move() });
+                      scrollPage(step * 140);
                       return;
                     }
                     var current = activeTarget();
@@ -1523,13 +1532,7 @@
                         window.scrollTo({ top: 0, behavior: move() });
                         return;
                       }
-                      if (key === "b") {
-                        window.scrollTo({
-                          top: document.body.scrollHeight,
-                          behavior: move()
-                        });
-                        return;
-                      }
+                      if (key === "b") { scrollToBottom(); return; }
                       if (key === "a") { openAssistant(); return; }
                       if (key === "?") { help(true); }
                       return;
@@ -1958,59 +1961,31 @@
                       if (key === " ") { e.preventDefault(); }
                       return;
                     }
-                    if (key === "g") {
+                    if (key === "g" || key === "z") {
                       e.preventDefault();
-                      startPrefix("g");
-                      return;
-                    }
-                    if (key === "z") {
-                      e.preventDefault();
-                      startPrefix("z");
+                      startPrefix(key);
                       return;
                     }
                     if (key === "?") { e.preventDefault(); help(true); return; }
-                    if (key === "j") {
+                    if (key === "j" || key === "k") {
                       e.preventDefault();
-                      moveTarget(1);
+                      moveTarget(key === "j" ? 1 : -1);
                       return;
                     }
-                    if (key === "k") {
+                    if (key === "J" || key === "K") {
                       e.preventDefault();
-                      moveTarget(-1);
+                      scrollPage(key === "J" ? 140 : -140);
                       return;
                     }
-                    if (key === "J") {
+                    if (key === "d" || key === "u") {
                       e.preventDefault();
-                      window.scrollBy({ top: 140, behavior: move() });
-                      return;
-                    }
-                    if (key === "K") {
-                      e.preventDefault();
-                      window.scrollBy({ top: -140, behavior: move() });
-                      return;
-                    }
-                    if (key === "d") {
-                      e.preventDefault();
-                      window.scrollBy({
-                        top: window.innerHeight / 2,
-                        behavior: move()
-                      });
-                      return;
-                    }
-                    if (key === "u") {
-                      e.preventDefault();
-                      window.scrollBy({
-                        top: -(window.innerHeight / 2),
-                        behavior: move()
-                      });
+                      var half = window.innerHeight / 2;
+                      scrollPage(key === "d" ? half : -half);
                       return;
                     }
                     if (key === "G") {
                       e.preventDefault();
-                      window.scrollTo({
-                        top: document.body.scrollHeight,
-                        behavior: move()
-                      });
+                      scrollToBottom();
                       return;
                     }
                     if (key === "o") {
