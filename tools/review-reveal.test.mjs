@@ -142,7 +142,8 @@ async function ship(revision) {
       const headers = { "content-type": "text/html" };
       let status = 200;
       if (req.method === "POST" && req.url === ANSWER) {
-        state.posts.push(new URLSearchParams(body).get("head-revision"));
+        const fields = new URLSearchParams(body);
+        state.posts.push([fields.get("head-revision"), fields.get("answer")]);
         [status, state.revision] = state.answers.shift();
         headers["hx-push-url"] = REVIEW;
       }
@@ -369,7 +370,7 @@ test("an unconfirmed grade raises an alert without exposing the error response",
   assert.ok(warning);
   assert.doesNotMatch(warning, /internal diagnostic/);
   assert.equal(await browser.revealed(), true);
-  assert.deepEqual(server.posts, ["0v1"]);
+  assert.deepEqual(server.posts, [["0v1", "hard"]]);
   server.answers.push([409, "0v2"]);
   await browser.swap(() => browser.press("2"));
   assert.equal(await browser.shown(), reveal("0v2"));
@@ -390,7 +391,7 @@ test("a revision that comes back after a refused answer is closed", async (t) =>
   await browser.flip();
   assert.equal(await browser.revealed(), true);
   server.answers.push([409, "0v2"]);
-  await browser.swap(() => browser.press("3"));
+  await browser.swap(() => browser.press("1"));
   assert.equal(await browser.shown(), reveal("0v2"));
   assert.equal(await browser.revealed(), false);
   await browser.press("3");
@@ -398,7 +399,7 @@ test("a revision that comes back after a refused answer is closed", async (t) =>
   // flip and grade again; a stack renamed and renamed back returns 0v1
   await browser.flip();
   server.answers.push([409, "0v1"]);
-  await browser.swap(() => browser.press("3"));
+  await browser.swap(() => browser.press("2"));
   assert.equal(await browser.shown(), reveal("0v1"));
   assert.equal(await browser.revealed(), false);
   await browser.press("3");
@@ -406,9 +407,9 @@ test("a revision that comes back after a refused answer is closed", async (t) =>
   // only a new flip grades it
   await browser.flip();
   server.answers.push([200, null]);
-  await browser.swap(() => browser.press("3"));
+  await browser.swap(() => browser.press("4"));
   assert.equal(await browser.grades(), 3);
-  assert.deepEqual(server.posts, ["0v1", "0v2", "0v1"]);
+  assert.deepEqual(server.posts, [["0v1", "again"], ["0v2", "hard"], ["0v1", "easy"]]);
 });
 
 test("Escape hides a keyboard reveal and disarms grading before and after a swap", async (t) => {
@@ -441,9 +442,9 @@ test("the same card at the same revision stays revealed across a refresh", async
   assert.equal(await browser.shown(), reveal("0v1"));
   assert.equal(await browser.revealed(), true);
   server.answers.push([200, null]);
-  await browser.swap(() => browser.press("3"));
+  await browser.swap(() => browser.press(" "));
   assert.equal(await browser.grades(), 1);
-  assert.deepEqual(server.posts, ["0v1"]);
+  assert.deepEqual(server.posts, [["0v1", "good"]]);
 });
 
 test("a back left open is closed when Back brings its page back", async (t) => {
@@ -469,7 +470,7 @@ test("a back left open is closed when Back brings its page back", async (t) => {
   server.answers.push([200, null]);
   await browser.swap(() => browser.press("3"));
   assert.equal(await browser.grades(), 1);
-  assert.deepEqual(server.posts, ["0v1"]);
+  assert.deepEqual(server.posts, [["0v1", "good"]]);
 });
 
 test("review polls leave keyboard help open and resume swaps after close", async (t) => {
@@ -523,7 +524,7 @@ test("a revision revealed before Back is closed when a 409 brings it back", asyn
   server.answers.push([200, null]);
   await browser.swap(() => browser.press("3"));
   assert.equal(await browser.grades(), 2);
-  assert.deepEqual(server.posts, ["0v2", "0v1"]);
+  assert.deepEqual(server.posts, [["0v2", "good"], ["0v1", "good"]]);
 });
 
 test("Back to the same card at the same revision keeps it revealed", async (t) => {
@@ -545,7 +546,7 @@ test("Back to the same card at the same revision keeps it revealed", async (t) =
   server.answers.push([200, null]);
   await browser.swap(() => browser.press("3"));
   assert.equal(await browser.grades(), 1);
-  assert.deepEqual(server.posts, ["0v1"]);
+  assert.deepEqual(server.posts, [["0v1", "good"]]);
 });
 
 test("Enter on a focused submit button submits instead of reentering the form", async (t) => {
