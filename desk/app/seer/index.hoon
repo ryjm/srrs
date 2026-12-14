@@ -1264,15 +1264,18 @@
                       ) ? i : best;
                     }, 0);
                   }
-                  function hint(text) {
-                    var old = q("[data-key-chord]");
-                    if (old) { old.remove(); }
+                  function appendChord(text) {
                     var hud = document.createElement("div");
                     hud.className = "vim-chord";
                     hud.setAttribute("data-key-chord", "");
                     hud.setAttribute("role", "status");
                     hud.textContent = text;
                     document.body.appendChild(hud);
+                  }
+                  function hint(text) {
+                    var old = q("[data-key-chord]");
+                    if (old) { old.remove(); }
+                    appendChord(text);
                     clearTimeout(hintTimer);
                     hintTimer = setTimeout(function () {
                       var shown = q("[data-key-chord]");
@@ -1511,12 +1514,7 @@
                   function startPrefix(next) {
                     clearPrefix();
                     prefix = next;
-                    var hud = document.createElement("div");
-                    hud.className = "vim-chord";
-                    hud.setAttribute("data-key-chord", "");
-                    hud.setAttribute("role", "status");
-                    hud.textContent = chordText(next);
-                    document.body.appendChild(hud);
+                    appendChord(chordText(next));
                     prefixTimer = setTimeout(clearPrefix, 1_600);
                   }
                   function runPrefix(kind, key) {
