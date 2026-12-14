@@ -21,7 +21,7 @@ pass() { echo "ok: $*"; }
 mkdir -p "$work/reference/parity"
 TAR_OPTIONS='--exclude=*.rs' "$root/tools/build-rwkv-artifact" "$work/reference" >"$work/reference.log" 2>&1 ||
   fail "reference build: $(tail -5 "$work/reference.log")"
-pass "reference build, manifest $(sha256sum "$work/reference/manifest.json" | cut -d' ' -f1)"
+pass "reference build, manifest $(sha256sum <"$work/reference/manifest.json" | cut -d' ' -f1)"
 
 no_host_paths() {
   for path in "$root" "${CARGO_HOME:-$HOME/.cargo}" "$HOME"; do
