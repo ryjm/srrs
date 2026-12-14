@@ -4393,7 +4393,6 @@
 ++  work-window
   |=  kind=entity-kind
   ^-  @dr
-  ?:  =(%login kind)  login-window:oa
   ?:  =(%context kind)  ~s20
   ~m3
 ::
