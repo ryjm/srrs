@@ -41,6 +41,20 @@
     (check site(title 'Deck', info 'Cards', href [%glob %base 0v1 %http 'https://example.org/a\'b']))
   ==
 ::
+++  test-stack-info-date-overflow
+  ^-  tang
+  =/  info=stack-info  [~nec 'Deck' %deck %none ~2024.2.29 ~2024.3.1..12.34.56..abcd]
+  =/  mark  info-mark(stak info)
+  =/  read
+    |=  [created=@t modified=@t]
+    =/  dates  ~[(cat 3 'date-created: ' created) (cat 3 'last-modified: ' modified)]
+    (mole |.((txt:grab:mark (weld (scag 4 txt:grow:mark) dates))))
+  ;:  weld
+    (expect-eq !>(`info) !>((read '~2024.02.29' '~2024.3.1..12.34.56..abcd.0000')))
+    (expect-eq !>(~) !>((read '~2023.2.29' '~2024.3.1')))
+    (expect-eq !>(~) !>((read '~2024.2.29' '~2024.3.1..25.00.00')))
+  ==
+::
 ++  test-stack-info-edit-permissions
   ^-  tang
   =/  check

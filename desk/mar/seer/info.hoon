@@ -51,6 +51,15 @@
     =/  prefix  'title: '
     =/  size  (met 3 prefix)
     ?>  =(prefix (end [3 size] title.txs))
+    =/  timestamp
+      |=  [label=@t line=@t]
+      ^-  @da
+      =/  parts=date  (rash line ;~(pfix (jest label) when:so))
+      =/  stamp  (year parts)
+      ::  year carries excess days and clock units. Ignore only fraction padding.
+      =/  actual  (yore stamp)
+      ?>  =(t.parts(f ~) t.actual(f ~))
+      stamp
     ::
     :*  %+  rash  owner.txs
         ;~(pfix (jest 'owner: ~') fed:ag)
@@ -67,17 +76,8 @@
         ;~(pose (jest %item) (jest %all) (jest %none))
       ==
     ::
-      %+  rash  date-created.txs
-      ;~  pfix
-        (jest 'date-created: ~')
-        (cook year when:so)
-      ==
-    ::
-      %+  rash  last-modified.txs
-      ;~  pfix
-        (jest 'last-modified: ~')
-        (cook year when:so)
-      ==
+      (timestamp 'date-created: ~' date-created.txs)
+      (timestamp 'last-modified: ~' last-modified.txs)
     ==
   ++  noun  stack-info:seer
   --
