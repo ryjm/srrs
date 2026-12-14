@@ -196,6 +196,9 @@
   ++  envelope
     |=  [status=@t rows=(list json) complete=? cursor=(unit @t) omissions=(list json)]
     ^-  json
+    =/  observed  ?|(=('ok' status) =('unchanged' status))
+    ::  An error is not an observation that can satisfy a later since.
+    =?  watermark  !observed  (scot %uv (jam [epoch.control scope-revision fingerprint status]))
     =/  result
       %-  pairs:enjs:format
       :~  ['schema_version' (numb:enjs:format seer-schema-version)]
@@ -213,7 +216,7 @@
           ['omissions' [%a omissions]]
           [collection [%a rows]]
           :-  'scope'
-          ?:  !?|(=('ok' status) =('unchanged' status))  ~
+          ?.  observed  ~
           %-  pairs:enjs:format
           :~  ['owner' ?~(owner.query ~ s+(scot %p u.owner.query))]
               ['stack_id' ?~(stack.query ~ s+u.stack.query)]

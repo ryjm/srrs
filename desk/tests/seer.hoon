@@ -5113,6 +5113,26 @@
     (expect-eq !>('unchanged') !>((json-text current 'status')))
   ==
 ::
+++  test-failed-read-watermarks
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'One' ~])
+  =.  core  (do core [%new-stack %s2 'Two' ~])
+  =/  query  %*(. read-query kind %stack, limit 1)
+  =/  first  (peek-read core query)
+  =.  core  (do core [%new-stack %s3 'Three' ~])
+  =/  expired  (peek-read core query(cursor `(json-text first 'next_cursor')))
+  =/  retry  (peek-read core query(since `(json-text expired 'watermark')))
+  =/  exact  query(id `%absent)
+  =/  missing  (peek-read core exact)
+  =/  again  (peek-read core exact(since `(json-text missing 'watermark')))
+  ;:  weld
+    (expect-eq !>('snapshot-expired') !>((json-text expired 'status')))
+    (expect-eq !>('ok') !>((json-text retry 'status')))
+    (expect-eq !>(1) !>((lent (json-rows retry 'stacks'))))
+    (expect-eq !>('not-found') !>((json-text again 'status')))
+    (expect-eq !>(b+%.n) !>((json-field again 'complete')))
+  ==
+::
 ++  test-read-validation-and-minimum-budget
   ^-  tang
   =/  query  read-query
