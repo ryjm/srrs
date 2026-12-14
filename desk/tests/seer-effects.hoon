@@ -634,6 +634,27 @@
     (frond:enjs:format 'new-item' (pairs:enjs:format [stack-owner+s+'~zod' fields]))
   ==
 ::
+++  test-json-operation-identity
+  ^-  tang
+  =/  decode
+    |=  id=@t
+    =/  envelope
+      %-  pairs:enjs:format
+      :~  ['schema_version' n+'3']
+          ['idempotency_epoch' s+(scot %da fixed-now)]
+          ['operation_id' s+id]
+          ['payload' (need (de:json:html '{"delete-item":{"stak":"s1","item":"c1"}}'))]
+      ==
+    =/  got  (mole |.((json:grab:action-mark envelope)))
+    (bind got |=(cmd=command operation.cmd))
+  =/  full  (cat 3 (rep 3 (reap 126 'a')) 'é')
+  ;:  weld
+    (expect-eq !>(`full) !>((decode full)))
+    (expect-eq !>(~) !>((decode (cat 3 full 'x'))))
+    (expect-eq !>(~) !>((decode '')))
+    (expect-eq !>(~) !>((decode (@t 0xc3))))
+  ==
+::
 ++  test-json-command-schema
   ^-  tang
   =/  decode

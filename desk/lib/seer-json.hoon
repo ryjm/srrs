@@ -1,5 +1,5 @@
 /-  *seer
-/+  *seer
+/+  *seer, ev=seer-evidence
 |%
 ++  primary-delta-to-json
   |=  del=primary-delta
@@ -73,7 +73,7 @@
   =/  epoch  (need (slaw %da p.u.epoch-text))
   ?>  =(p.u.epoch-text (scot %da epoch))
   =/  operation  p.u.operation-text
-  ?>  ?&((gth (met 3 operation) 0) (lte (met 3 operation) 128))
+  ?>  ?&(!=('' operation) (bounded-text:ev operation 128))
   =/  payload  (~(get by p.jon) 'payload')
   ?>  ?=(^ payload)
   =/  result  (make-command epoch operation (json-to-action u.payload))
