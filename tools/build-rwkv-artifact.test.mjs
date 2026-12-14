@@ -51,7 +51,8 @@ test("the weights pin names one file wherever the repository names it", () => {
 function build(served) {
   const work = mkdtempSync(join(tmpdir(), "rwkv build "));
   const bin = join(work, "bin");
-  const out = join(work, "out");
+  // A backslash makes GNU sha256sum escape filename-bearing output.
+  const out = join(work, "out\\dir");
   mkdirSync(bin);
   mkdirSync(out);
   writeFileSync(join(out, "manifest.json"), "{}\n");
