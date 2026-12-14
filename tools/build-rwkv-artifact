@@ -124,8 +124,16 @@ tar --version 2>/dev/null | grep -q 'GNU tar' || { echo "needs GNU tar" >&2; exi
     --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX
 ) >"$out/rwkv-engine-source.tar"
 
+# Output paths can alias. A later copy must not become a new pin.
+packaged_engine=$(sha256 "$out/engine.wasm")
+packaged_weights=$(sha256 "$out/weights.bin")
+if [ "$packaged_engine" != "$want" ] || [ "$packaged_weights" != "$WEIGHTS_SHA256" ]; then
+  echo "engine.wasm or weights.bin changed after verification" >&2
+  exit 1
+fi
 printf '{\n  "engine": { "url": "engine.wasm", "sha256": "%s" },\n  "weights": { "url": "weights.bin", "sha256": "%s" }\n}\n' \
-  "$(sha256 "$out/engine.wasm")" "$(sha256 "$out/weights.bin")" >"$out/manifest.json"
+  "$want" "$WEIGHTS_SHA256" >"$out/manifest.json"
 
 wc -c "$out"/{engine.wasm,weights.bin,manifest.json,LICENSE,NOTICE,THIRD-PARTY-LICENSES,rwkv-engine-source.tar,WEIGHTS-NOTICE.md}
-echo "manifest sha256: $(sha256 "$out/manifest.json")"
+manifest_hash=$(sha256 "$out/manifest.json")
+echo "manifest sha256: $manifest_hash"
