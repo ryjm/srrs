@@ -84,6 +84,18 @@
     (expect-eq !>(~) !>((read +(size))))
   ==
 ::
+++  test-stack-info-trailing-fields
+  ^-  tang
+  =/  info=stack-info  [~nec 'Deck' %deck %none fixed-now fixed-now]
+  =/  mark  info-mark(stak info)
+  =/  lines  (snoc txt:grow:mark 'allow-edit: all')
+  =/  bytes  (of-wain:format lines)
+  ;:  weld
+    (expect-eq !>(`info) !>((mole |.((txt:grab:mark txt:grow:mark)))))
+    (expect-eq !>(~) !>((mole |.((txt:grab:mark lines)))))
+    (expect-eq !>(~) !>((mole |.((mime:grab:mark /text/x-seer-info (met 3 bytes) bytes)))))
+  ==
+::
 ++  json-field
   |=  [value=json key=@t]
   ^-  json
