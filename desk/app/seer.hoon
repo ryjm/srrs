@@ -347,18 +347,7 @@
             [~ this]
           :_  this
           [%pass wire %agent [who %seer] %watch /stack/[name]]~
-        :_  this
-        ?+    wire  ~
-            [%primary @ ~]
-          :_  ~
-          :*  %pass
-              /seer-primary
-              %agent
-              [our.bol %seer]
-              %watch
-              /seer-primary
-          ==
-        ==
+        [~ this]
           %fact
         ?+    wire  (on-agent:def wire sign)
             [%shared-fetch @ @ ~]
@@ -370,8 +359,6 @@
             %+  take-remote-manifest:sc  (slav %p i.t.wire)
             cage.sign
           [cards this]
-            [%seer-primary ~]
-          [~ this]
             [%import @ @ ~]
           =/  name  i.t.t.wire
           ?+  p.cage.sign  ~|([%seer-cli-bad-sub-mark wire p.cage.sign] !!)
