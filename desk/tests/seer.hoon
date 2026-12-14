@@ -6078,6 +6078,8 @@
   ;:  weld
     %+  expect-eq  !>(`(list @t)`~[shown shown shown shown])
     !>((form-values page "head-revision"))
+    %+  expect-eq  !>(`(list @t)`~['again' 'hard' 'good' 'easy'])
+    !>((form-values page "answer"))
     (expect-eq !>(200) !>((status res.answered)))
     %+  expect-eq  !>('ok')
     !>((json-text (answer-receipt core.answered 'match' (card-in %c1) %good `shown) 'status'))
