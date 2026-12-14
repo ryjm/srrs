@@ -203,6 +203,7 @@
     ));
     var files = [manifest.engine, manifest.weights].map(function (file) {
       var hex = digest(file.sha256);
+      if (!onShip && typeof file.url !== "string") throw new Error("rwkv: missing or invalid file URL");
       return { hex: hex, url: onShip ? storeUrl(hex) : new URL(file.url, base).href };
     });
     var key = files[0].hex + " " + files[1].hex;

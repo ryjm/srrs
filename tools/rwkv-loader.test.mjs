@@ -273,6 +273,22 @@ test("a manifest in the ship's store loads each file from the store by sha-256, 
   ]);
 });
 
+test("only store manifests can omit string file URLs", async () => {
+  for (const url of [["weights.bin"], undefined, null]) {
+    const p = await page();
+    const manifest = JSON.parse(new TextDecoder().decode(await manifestBytes()));
+    manifest.weights.url = url;
+    const blob = bytes(JSON.stringify(manifest));
+    p.served["https://cdn.example/rwkv/manifest.json"] = blob;
+    p.configure({ artifact_hash: await sha256Hex(blob) });
+    assert.deepEqual((await p.run()).fetched, [CONFIG, CDN("manifest.json")]);
+
+    const ship = await shipStore(blob);
+    await run({ fetch: ship.fetch, engine: stubEngine, base: "http://ship/" });
+    assert.equal(ship.posts.length, 1, "the store uses hashes, not URLs");
+  }
+});
+
 test("a digest that is not 64 hex digits is never fetched", async () => {
   // in the config: nothing past the config read
   for (const artifactHash of ["../actions/rwkv-predictions", "ab".repeat(31), `${"ab".repeat(32)}/`, 7]) {
