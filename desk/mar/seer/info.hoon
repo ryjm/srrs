@@ -44,7 +44,7 @@
                 allow-edit=@t
                 date-created=@t
                 last-modified=@t
-                *
+                ~
              ==
            txs
     ::  Keep the title bytes intact; crip drops embedded NULs.
