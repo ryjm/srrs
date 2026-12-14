@@ -894,10 +894,9 @@
     (~(add-review-item stack-emit stak) item)
   ::
   ++  edit-item
-    |=  [=item publish=?]
+    |=  =item
     ^+  this
-    %.  publish
-    %~  save-stack  stack-emit
+    %~  update-stack  stack-emit
     %=  stack
       items  (~(uni by items.stack) (my ~[[name.item item]]))
       review-items
@@ -910,17 +909,6 @@
     |=  =item
     ^+  this
     (queue-items (~(put by review-items.stack) name.item item))
-  ::
-  ++  delete-review-item
-    |=  =item
-    ^+  this
-    =.  ..emit
-      %.  %.n
-      %~  save-stack  stack-emit
-      %=  stack
-        review-items  (~(del by review-items.stack) name.item)
-      ==
-    ~(update-review stack-emit stak)
   ::
   ++  update-learn
     |=  [=item =recall-grade]
@@ -939,13 +927,17 @@
           [%arvo %b %wait review-date]
       ==
     =/  graded  item(learn learn, last-review `now.bol)
-    ::  write the graded row before the card leaves the queue, so the
-    ::  queue facts +delete-review-item sends are the queue the answer
-    ::  leaves: the row's last-review decides whether its answers are
-    ::  live in the rwkv replay
+    ::  Save the grade and dequeue together. The queue also depends on
+    ::  the new last-review through the live RWKV replay.
     ::
-    =.  ..emit  (~(edit-item stack-emit stack) graded %.n)
-    =.  ..emit  (~(delete-review-item stack-emit stak) graded)
+    =.  ..emit
+      %.  %.n
+      %~  save-stack  stack-emit
+      %=  stack
+        items         (~(put by items.stack) name.item graded)
+        review-items  (~(del by review-items.stack) name.item)
+      ==
+    =.  ..emit  ~(update-review stack-emit stak)
     (emit schedule-card)
   ::
   ++  copy-stack
@@ -3155,7 +3147,7 @@
     =/  item=item  (~(got by items.stack) name.act)
     =/  next  (edit-item:effects src.bol now.bol item title.act front.act back.act)
     =<  abet
-    %.  [next %.y]
+    %.  next
     %~  edit-item  stack-emit  stack
       %raise-item
     ?.  =(our.bol who.act)  (fail-action %unauthorized %wrong-owner)
