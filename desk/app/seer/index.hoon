@@ -1178,10 +1178,8 @@
                   var hintTimer = null;
                   function move() { return mq.matches ? "auto" : "smooth"; }
                   function q(s) { return document.querySelector(s); }
-                  function qa(s) {
-                    return Array.prototype.slice.call(
-                      document.querySelectorAll(s)
-                    );
+                  function qa(s, scope = document) {
+                    return Array.from(scope.querySelectorAll(s));
                   }
                   function root() { return q("[data-review]"); }
                   function flip() { return q("[data-review] details.flip"); }
@@ -1216,12 +1214,7 @@
                     return r.width > 0 && r.height > 0;
                   }
                   function targets() {
-                    var seen = new Set();
-                    return qa(TARGETS).filter(function (el) {
-                      if (!visible(el) || seen.has(el)) { return false; }
-                      seen.add(el);
-                      return true;
-                    });
+                    return qa(TARGETS).filter(visible);
                   }
                   function activeTarget() {
                     var ae = document.activeElement;
@@ -1388,9 +1381,7 @@
                     }
                     if (target.matches("[data-key-item]:not([data-review-card])")) {
                       if (target.matches("details")) { return target; }
-                      var folds = Array.prototype.slice.call(
-                        target.querySelectorAll("details")
-                      ).filter(visible);
+                      var folds = qa("details", target).filter(visible);
                       var preview = folds.find(function (d) {
                         return !d.matches(".technical");
                       });
@@ -1430,15 +1421,12 @@
                     return false;
                   }
                   function firstControl(scope, selector) {
-                    var candidates = scope.matches(selector) ? [scope] : [];
-                    return candidates.concat(Array.prototype.slice.call(
-                      scope.querySelectorAll(selector)
-                    )).find(function (c) { return visible(c) && !c.disabled; });
+                    function usable(c) { return visible(c) && !c.disabled; }
+                    if (scope.matches(selector) && usable(scope)) { return scope; }
+                    return qa(selector, scope).find(usable);
                   }
                   function focusActions(item) {
-                    var boxes = Array.prototype.slice.call(
-                      item.querySelectorAll("[data-key-actions]")
-                    );
+                    var boxes = item.querySelectorAll("[data-key-actions]");
                     for (var i = 0; i < boxes.length; i++) {
                       var control = firstControl(
                         boxes[i],
@@ -1571,11 +1559,9 @@
                     var list = box.querySelector(".clay-results");
                     if (!list) { return; }
                     var q = input.value.trim();
-                    var rows = Array.prototype.slice
-                      .call(list.querySelectorAll("li"))
-                      .filter(function (li) {
-                        return !li.classList.contains("clay-results-meta");
-                      });
+                    var rows = qa("li", list).filter(function (li) {
+                      return !li.classList.contains("clay-results-meta");
+                    });
                     // Keep the server order and summary on this result set,
                     // including when HTMX caches the filtered markup.
                     var scored = rows.map(function (li, index) {
