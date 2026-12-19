@@ -48,6 +48,7 @@ sha256() {
   if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi <"$1" | cut -d' ' -f1
 }
 
+# Only an admitted build withdraws the previous completion marker.
 mkdir -p "$out"
 rm -f "$out/manifest.json"
 
@@ -131,9 +132,14 @@ if [ "$packaged_engine" != "$want" ] || [ "$packaged_weights" != "$WEIGHTS_SHA25
   echo "engine.wasm or weights.bin changed after verification" >&2
   exit 1
 fi
+manifest=$(mktemp "$out/.manifest.XXXXXX")
+trap 'rm -f "$manifest"' EXIT
 printf '{\n  "engine": { "url": "engine.wasm", "sha256": "%s" },\n  "weights": { "url": "weights.bin", "sha256": "%s" }\n}\n' \
-  "$want" "$WEIGHTS_SHA256" >"$out/manifest.json"
+  "$want" "$WEIGHTS_SHA256" >"$manifest"
+manifest_hash=$(sha256 "$manifest")
+# Match ordinary file creation under the caller's umask.
+chmod +rw "$manifest"
+mv -f "$manifest" "$out/manifest.json"
 
 wc -c "$out"/{engine.wasm,weights.bin,manifest.json,LICENSE,NOTICE,THIRD-PARTY-LICENSES,rwkv-engine-source.tar,WEIGHTS-NOTICE.md}
-manifest_hash=$(sha256 "$out/manifest.json")
 echo "manifest sha256: $manifest_hash"

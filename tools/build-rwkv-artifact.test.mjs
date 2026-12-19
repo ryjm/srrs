@@ -1,11 +1,9 @@
-// The weights pin of tools/build-rwkv-artifact: it names one file wherever
-// the repository names it, and the build refuses any other bytes before it
-// builds or writes anything. A stand-in curl on PATH serves the download, so
-// this runs offline.
+// Use a local curl on PATH for both the wrong download and a rebuild
+// from the pinned weights supplied by tools/verify-rwkv.
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -43,6 +41,10 @@ test("the weights pin names one file wherever the repository names it", () => {
     "rwkv-engine/WEIGHTS-NOTICE.md is the upstream notice the build pins");
 });
 
+function stub(bin, name, ...lines) {
+  writeFileSync(join(bin, name), ["#!/usr/bin/env bash", ...lines, ""].join("\n"), { mode: 0o755 });
+}
+
 // The build, with a curl that records its arguments and writes `served`
 // where -o points, into an output directory where an earlier build left a
 // manifest. rustc and cargo fail at once, so a build that gets past the
@@ -57,14 +59,10 @@ function build(served) {
   mkdirSync(out);
   writeFileSync(join(out, "manifest.json"), "{}\n");
   writeFileSync(join(work, "served"), served);
-  const stub = (name, ...lines) => {
-    writeFileSync(join(bin, name), ["#!/usr/bin/env bash", ...lines, ""].join("\n"));
-    chmodSync(join(bin, name), 0o755);
-  };
-  stub("curl",
+  stub(bin, "curl",
     'printf "%s\\n" "$@" >"$STUB_ARGS"',
     'while [ $# -gt 0 ]; do [ "$1" = -o ] && cp "$STUB_SERVED" "$2"; shift; done');
-  for (const name of ["rustc", "cargo"]) stub(name, `echo "stub ${name}: the build got past the weights" >&2`, "exit 1");
+  for (const name of ["rustc", "cargo"]) stub(bin, name, `echo "stub ${name}: the build got past the weights" >&2`, "exit 1");
   const env = {
     PATH: `${bin}:${process.env.PATH}`, HOME: work,
     STUB_ARGS: join(work, "curl args"), STUB_SERVED: join(work, "served"),
@@ -95,4 +93,45 @@ test("the build refuses weights other than the pinned file before it builds anyt
     `curl ${args.join(" ")}`,
   );
   assert.deepEqual(left, [], "no manifest, weights or engine in the output");
+});
+
+const weights = join(process.env.RWKV_ARTIFACT_DIR ?? fileURLToPath(new URL("rwkv-engine/dist/", root)), "weights.bin");
+test("publication in a reused build directory", {
+  skip: process.env.RWKV_ARTIFACT_OPTIONAL === "1" && !existsSync(weights),
+}, async (t) => {
+  const work = mkdtempSync(join(tmpdir(), "rwkv rebuild "));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const out = join(work, "dist");
+  stub(work, "curl", 'while [ "$#" -gt 0 ]; do [ "$1" = -o ] && exec cp "$WEIGHTS" "$2"; shift; done', "exit 1");
+  const run = (extra) => spawnSync(script, [out], {
+    encoding: "utf8",
+    env: {
+      ...process.env, PATH: `${work}:${process.env.PATH}`, WEIGHTS: weights,
+      CARGO_NET_OFFLINE: "true", CARGO_TARGET_DIR: join(work, "target"), ...extra,
+    },
+  });
+  const built = run();
+  assert.equal(built.status, 0, built.stderr);
+  const snapshot = () => Object.fromEntries(readdirSync(out).map(name =>
+    [name, sha256(readFileSync(join(out, name)))]));
+  const before = snapshot();
+  assert.ok(before["manifest.json"]);
+
+  await t.test("a refused environment leaves the complete build untouched", () => {
+    const refused = run({ CARGO_PROFILE_RELEASE_OPT_LEVEL: "s" });
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /refusing to build with CARGO_PROFILE_RELEASE_OPT_LEVEL/);
+    assert.deepEqual(snapshot(), before);
+  });
+
+  await t.test("failure to hash the new manifest leaves no published manifest", () => {
+    stub(work, "sha256sum",
+      'export PATH="$ORIGINAL_PATH"',
+      'hash=$(if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi) || exit 1',
+      '[[ $hash == "$FAIL_DIGEST "* ]] && exit 42',
+      'echo "$hash"');
+    const failed = run({ ORIGINAL_PATH: process.env.PATH, FAIL_DIGEST: before["manifest.json"] });
+    assert.equal(failed.status, 42, failed.stderr);
+    assert.ok(!existsSync(join(out, "manifest.json")));
+  });
 });
