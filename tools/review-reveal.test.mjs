@@ -30,6 +30,7 @@ const HOME = "/apps/seer";
 const REVIEW = "/apps/seer/review";
 const INBOX = "/apps/seer/inbox";
 const STACK = "/apps/seer/stack/~zod/notes";
+const BROWSE = "/apps/seer/clay-browse";
 const CARD = "~nec|shared|card";
 const reveal = (revision) => `reveal|${CARD}|${revision}`;
 const CALL_MS = 10_000;
@@ -107,6 +108,19 @@ function clayPicker() {
   </div>`;
 }
 
+function emptyClayPicker() {
+  return `<details class="context-add"><summary>Add source</summary>
+    <div class="clay-picker" data-clay-picker>
+      <form class="clay-search" hx-get="${BROWSE}" hx-target="#clay-results-box"
+        hx-swap="innerHTML" hx-select="ul.clay-results" hx-trigger="submit, change from:find select">
+        <select name="desk"><option selected>base</option></select>
+        <input name="q">
+      </form>
+      <div id="clay-results-box"></div>
+    </div>
+  </details>`;
+}
+
 // The review is at /apps/seer and /apps/seer/review; the inbox has no card.
 function page(path, revision) {
   return `<!doctype html><html><head><script src="/htmx.js"></script>
@@ -116,6 +130,7 @@ function page(path, revision) {
       <nav><a href="${REVIEW}">Review</a> <a href="${INBOX}">Inbox</a></nav>
       <div id="request-notice" role="alert"></div>
       ${path === INBOX ? "<section>Inbox</section>" : path === STACK ? fileForm() + stackCards()
+        : path === `${STACK}?pick` ? emptyClayPicker()
         : path === `${STACK}?desk=base` ? clayPicker() : review(revision)}
     </main></body></html>`;
 }
@@ -134,6 +149,7 @@ async function ship(revision) {
         res.end(htmx);
         return;
       }
+      if (req.url.startsWith(`${BROWSE}?`)) return state.browse(res);
       if (state.assets.has(req.url)) {
         res.writeHead(200, { "cache-control": "max-age=3600" });
         res.end(state.assets.get(req.url));
@@ -654,6 +670,41 @@ test("Back restores source fields without a stale local file", async (t) => {
       form.querySelector("[data-context-file-status]").textContent];
   })()`);
   assert.deepEqual(restored, ["note", "new note", null, ""]);
+});
+
+test("reopening the Clay picker retries until a listing arrives", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  await browser.open(`${server.origin}${STACK}?pick`);
+  await browser.run(`window.requests = 0;
+    document.addEventListener("htmx:beforeRequest", () => { window.requests += 1; }); true`);
+  const toggle = (event = "toggle", timeout = 0) => browser.run(`new Promise(resolve => {
+    htmx.config.timeout = ${timeout};
+    document.addEventListener("${event}", () => resolve(true), { once: true, capture: true });
+    document.querySelector("summary").click();
+  })`);
+  for (const [event, reply] of [
+    ["htmx:responseError", res => res.writeHead(500).end()],
+    ["htmx:sendError", res => res.destroy()],
+    ["htmx:timeout", res => res.writeHead(200).flushHeaders()],
+    ["htmx:afterRequest", res => res.writeHead(204).end()],
+    ["htmx:afterSettle", res => res.writeHead(200, { "HX-Retarget": "#request-notice" }).end("No list")],
+  ]) {
+    server.browse = reply;
+    await toggle(event, event === "htmx:timeout" ? 100 : 0);
+    assert.equal(await browser.run(`document.querySelector(".clay-search").hasAttribute("data-loading")`),
+      false, event);
+    await toggle();
+  }
+  server.browse = res => res.end(clayPicker());
+  await toggle("htmx:afterSettle");
+  assert.equal(await browser.run(`document.querySelector("#clay-results-box a.clay-file").innerText`), "needle");
+  await toggle();
+  await toggle();
+  assert.equal(await browser.run("window.requests"), 6, "the loaded listing is reused");
 });
 
 test("clearing a Clay filter restores all loaded rows and their summary", async (t) => {
