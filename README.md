@@ -193,6 +193,7 @@ with `node --test tools/check-ship-alignment.test.mjs`.
 - Review adds `space` to flip, `1`–`4` to grade, a session progress bar, and disclosure state that survives fragment swaps.
 
 The server owns the HTML and application state. Form fields decode into typed actions.
+For single-value GET query parameters and POST form fields, the first occurrence of a repeated key wins, even if its value is empty.
 
 ## AI and MCP
 
