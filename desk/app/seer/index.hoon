@@ -2072,6 +2072,18 @@
                 })();
                 '''
         ;script:'''
+                // afterRequest covers HTTP and transport errors, timeouts
+                // and responses that did not swap into the results box.
+                ["htmx:afterRequest", "htmx:swapError"].forEach(function (name) {
+                  document.addEventListener(name, function (e) {
+                    var form = e.detail.requestConfig.elt;
+                    if (form.matches("form.clay-search") && form.dataset.loading) {
+                      delete form.dataset.loading;
+                    }
+                  });
+                });
+                '''
+        ;script:'''
                 document.addEventListener("htmx:afterRequest", function (e) {
                   var d = e.detail;
                   // Transport errors have status zero and no failed flag.
