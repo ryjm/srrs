@@ -382,7 +382,11 @@ until the applicable retention or purge policy removes the body.
 
 Packets disclose the exact provider-bound material and distinct missing,
 failed, stale, excluded, listing-only, purged, and budget-omitted states.
-UTF-8 excerpts expose exact ranges. A model's byte offsets are advisory:
+UTF-8 excerpts expose exact byte ranges. A nonempty range ending immediately
+after a NUL byte is invalid. If a byte budget cuts an excerpt there, the
+reported range and text both stop before the trailing NUL bytes.
+
+A model's byte offsets are advisory:
 before validation, a citation whose range does not hold its quote is moved
 to the occurrence of that quote nearest the claimed start, when the
 snapshot contains it. Citation validation then checks selected snapshots,

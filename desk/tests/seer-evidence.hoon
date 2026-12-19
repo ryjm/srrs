@@ -158,6 +158,51 @@
     (expect-eq !>(limit) !>(prompt-bytes.packet.exact))
     (expect-eq !>(`%budget-omitted) !>(reason:(snag 0 entries.packet.short)))
   ==
+++  test-nul-excerpt
+  ^-  tang
+  =/  saved  (publish-snapshot:ev ~zod fixed-now source 'a\00\00éb' %full '' ~ %note *evidence-state)
+  =/  sources  (~(put by *(map @tas context-source)) %note source.saved)
+  =/  req  request
+  =/  exact  (build-packet:ev ~zod fixed-now req(selections ~[[%note 0 `3 %.y %.y]]) sources store.saved)
+  ::  Four bytes stop inside é. Its preceding boundary ends in two NULs.
+  =/  limited  (build-packet:ev ~zod fixed-now req(excerpt-bytes 4) sources store.saved)
+  =/  entry  (snag 0 entries.packet.limited)
+  =/  row  (entry-json:ev entry store.limited %.y)
+  =/  offset  req(selections ~[[%note 2 ~ %.y %.n]], excerpt-bytes 1)
+  =/  empty  (build-packet:ev ~zod fixed-now offset sources store.saved)
+  =/  skipped  (snag 0 entries.packet.empty)
+  ;:  weld
+    (expect-eq !>(`%invalid-range) !>(blocked.packet.exact))
+    (expect-eq !>([0 1 `%budget-omitted]) !>([start end reason]:entry))
+    (expect-eq !>([%s 'a']) !>((field row 'text')))
+    (expect-eq !>([%n '1']) !>((field row 'included_bytes')))
+    (expect-eq !>((omitted-json:ev 6 0 1)) !>((field row 'omitted_ranges')))
+    (expect-eq !>([2 2 `%budget-omitted]) !>([start end reason]:skipped))
+  ==
+::
+++  test-nul-snapshot
+  ^-  tang
+  ::  Every proper nonempty prefix except 'a' ends in NUL.
+  =/  text=@t  (cat 3 'a' (lsh [3 4.096] 'z'))
+  =/  saved  (publish-snapshot:ev ~zod fixed-now source text %full '' ~ %note *evidence-state)
+  =/  id  (need snapshot.source.saved)
+  =/  read
+    |=  [start=@ud length=@ud]
+    (snapshot-projection:ev id start length 2.048 store.saved)
+  =/  limited  (read 0 4.098)
+  =/  tail  (read 4.096 2)
+  ;:  weld
+    (expect-eq !>([%s 'invalid']) !>((field (read 0 2) 'status')))
+    (expect-eq !>([%s 'ok']) !>((field (read 2 0) 'status')))
+    (expect-eq !>([%s '\00z']) !>((field tail 'text')))
+    (expect-eq !>([%n '2']) !>((field tail 'included_bytes')))
+    (expect-eq !>([%s 'budget-exhausted']) !>((field limited 'status')))
+    (expect-eq !>([%s 'a']) !>((field limited 'text')))
+    (expect-eq !>([%n '1']) !>((field limited 'included_bytes')))
+    (expect-eq !>((range-json:ev 0 1)) !>((field limited 'included_range')))
+    (expect-eq !>((omitted-json:ev 4.098 0 1)) !>((field limited 'omitted_ranges')))
+  ==
+::
 ++  test-citation-byte-length
   ^-  tang
   =/  first  (publish-snapshot:ev ~zod fixed-now source 'a\00b' %full '' ~ %note *evidence-state)
