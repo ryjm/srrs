@@ -4749,6 +4749,22 @@
     (expect-eq !>(%.n) !>(?=(^ (peek-stack core.sent %deck))))
   ==
 ::
+++  test-repeated-http-fields
+  ^-  tang
+  =/  core  ag
+  =/  epoch  (peek-epoch core)
+  =/  ids  (crip "idempotency-epoch={(trip epoch)}&operation-id=first&operation-id=last")
+  =/  fields  (cat 3 ids '&name=deck&title=Original&name=deck&title=Replacement')
+  =/  sent  (exchange core owner %'POST' '/apps/seer/actions/new-stack' ~ `(as-octs:mimes:html fields))
+  =/  url  (cat 3 '/apps/seer/operation-result?' ids)
+  =/  res  -:(send core.sent owner %'GET' url ~ ~)
+  =/  receipt  (need (de:json:html q:(need data.res)))
+  ;:  weld
+    (expect-eq !>(`'Original') !>((bind (peek-stack core.sent %deck) stack-title)))
+    (expect-eq !>('first') !>((json-text receipt 'operation_id')))
+    (expect-eq !>('ok') !>((json-text receipt 'status')))
+  ==
+::
 ++  test-form-field-octets
   ^-  tang
   =/  core  ag

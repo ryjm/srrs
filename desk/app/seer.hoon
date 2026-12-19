@@ -1023,7 +1023,8 @@
       ?.  =(p.body (met 3 q.body))  ~
       =/  raw  (trip q.body)
       ?^  (find "%00" raw)  ~
-      (malt (fall (rust raw yquy:de-purl:html) ~))
+      ::  +malt keeps the last pair. Match +get-arg on the original order.
+      (malt (flop (fall (rust raw yquy:de-purl:html) ~)))
     =/  result=(each (quip card _state) tang)
       (mule |.((web-post(form-fields fields) eyre-id request-line fields)))
     ?:  ?=(%| -.result)
