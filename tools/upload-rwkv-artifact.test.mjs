@@ -171,6 +171,27 @@ test("refuses malformed manifests and swapped file hashes before any PUT", async
   }
 });
 
+test("a checksum failure stops the upload before any PUT, even if the digest was printed", async (t) => {
+  const dir = artifactDir();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "sha256sum"), `#!/usr/bin/env bash
+    export PATH="$ORIGINAL_PATH"
+    hash=$(if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi) || exit 1
+    printf '%s\\n' "$hash"
+    if [[ $hash == "$FAIL_DIGEST "* ]]; then exit 42; fi
+  `, { mode: 0o755 });
+  for (const name of ["engine.wasm", "weights.bin", "manifest.json"]) {
+    await withStore(async (ship, stored, requests) => {
+      const out = await upload([ship, dir], {
+        SEER_COOKIE: cookie, PATH: `${dir}:${process.env.PATH}`, ORIGINAL_PATH: process.env.PATH,
+        FAIL_DIGEST: sha256(content(name)),
+      });
+      assert.equal(out.code, 42, out.stderr);
+      assert.equal(requests.length, 0, `PUTs before ${name} checksum failure`);
+    });
+  }
+});
+
 // A rebuild of DIR while the upload runs: the first PUT replaces the engine
 // and the manifest with a new, consistent build.
 test("uploads one build and prints the manifest the ship accepted", async () => {
