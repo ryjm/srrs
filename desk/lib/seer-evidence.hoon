@@ -72,6 +72,22 @@
   ^-  ?
   ?&((lte start end) (boundary text start) (boundary text end))
 ::
+::  A cord cannot retain trailing zero bytes. Back up only for budgeted
+::  prefixes, never past the selection's start or inside a UTF-8 character.
+::
+++  excerpt-end
+  |=  [text=@t start=@ud limit=@ud]
+  ^-  @ud
+  =/  stop  (floor-boundary text limit)
+  ?:  =(start stop)  start
+  ?:  !=(0 (cut 3 [(dec stop) 1] text))  stop
+  (max start (met 3 (end [3 stop] text)))
+::
+++  exact-excerpt
+  |=  [text=@t start=@ud end=@ud]
+  ^-  ?
+  ?&((lte start end) (boundary text start) =(end (excerpt-end text start end)))
+::
 ++  bounded-text
   |=  [text=@t limit=@ud]
   ^-  ?
@@ -449,7 +465,7 @@
   =/  text  (body id.u.snap store)
   ?~  text  entry(reason `%purged)
   =/  end  (fall end.selection bytes.u.snap)
-  ?.  (exact-range u.text start.selection end)
+  ?.  (exact-excerpt u.text start.selection end)
     entry(reason `%invalid-range)
   =.  entry  entry(start start.selection, end end)
   ?:  =(%listing coverage.u.snap)  entry(reason `%listing-only)
@@ -607,7 +623,7 @@
     $(remaining t.remaining, pending t.pending, before [i.pending before])
   =/  text  (need (body (need snapshot.entry) store))
   =/  ceiling
-    (floor-boundary text (min end.entry (add start.entry excerpt-bytes.request)))
+    (excerpt-end text start.entry (min end.entry (add start.entry excerpt-bytes.request)))
   =/  chosen=packet-entry
     =/  low  start.entry
     =/  high  ceiling
@@ -617,7 +633,7 @@
     ::  Completing the range can drop enough omission metadata to fit
     ::  even when a shorter prefix would not. Try it before bisecting.
     =/  middle  ?:(=(high ceiling) ceiling (div (add low high) 2))
-    =/  end  (floor-boundary text middle)
+    =/  end  (excerpt-end text start.entry middle)
     =/  candidate
       entry(end end, reason ?:(=(end end.entry) reason.entry `%budget-omitted))
     =/  trial
@@ -844,7 +860,7 @@
   ::  a range past the end reads to the end; the response reports the
   ::  included range, so a short snapshot never fails a default read.
   =/  requested-end  (min (add start length) (met 3 u.text))
-  ?.  (exact-range u.text start requested-end)  (error 'invalid')
+  ?.  (exact-excerpt u.text start requested-end)  (error 'invalid')
   =/  render
     |=  end=@ud
     ^-  json
@@ -876,7 +892,7 @@
   |-
   ?:  (gth low high)  best
   =/  middle  (div (add low high) 2)
-  =/  end  (floor-boundary u.text middle)
+  =/  end  (excerpt-end u.text start middle)
   =/  candidate  (render end)
   ?:  (lte (met 3 (en:json:html candidate)) max-bytes)
     $(low +(middle), best candidate)
