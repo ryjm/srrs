@@ -73,13 +73,22 @@ done
 # must name the snapshot's engine and weights, or they are not one build.
 snap=$(mktemp -d "${TMPDIR:-/tmp}/rwkv-upload.XXXXXX")
 trap 'rm -rf "$snap"' EXIT
-for entry in "${files[@]}"; do
-  cp "$dir/${entry%%|*}" "$snap/${entry%%|*}"
-  [ -s "$snap/${entry%%|*}" ] || { echo "empty $dir/${entry%%|*}: rebuild the artifact" >&2; exit 1; }
+# Finish all checksums before the first PUT. A failed substitution in
+# node's argument list would otherwise be masked by node's exit status.
+hashes=()
+for i in "${!files[@]}"; do
+  name=${files[i]%%|*}
+  cp "$dir/$name" "$snap/$name"
+  [ -s "$snap/$name" ] || { echo "empty $dir/$name: rebuild the artifact" >&2; exit 1; }
+  hashes[i]=$(sha256 "$snap/$name")
+  case $name in
+    engine.wasm) engine=${hashes[i]} ;;
+    weights.bin) weights=${hashes[i]} ;;
+  esac
 done
 # Read the same named fields as the loader. A digest elsewhere in the
 # document does not identify the file the loader will fetch.
-SEER_COOKIE= node - "$snap" "$dir" "$(sha256 "$snap/engine.wasm")" "$(sha256 "$snap/weights.bin")" <<'NODE'
+SEER_COOKIE= node - "$snap" "$dir" "$engine" "$weights" <<'NODE'
 const [snap, dir, engine, weights] = process.argv.slice(2);
 let manifest;
 try {
@@ -99,9 +108,10 @@ NODE
 
 # the error codes the ship's store answers a refused PUT with
 known='"code": *"(invalid-sha256|hash-mismatch|unsupported-type|store-full)"'
-for entry in "${files[@]}"; do
+for i in "${!files[@]}"; do
+  entry=${files[i]}
   name=${entry%%|*}
-  sha=$(sha256 "$snap/$name")
+  sha=${hashes[i]}
   # --disable must come first to keep curl from reading a config file
   out=$(printf 'Cookie: %s\n' "$SEER_COOKIE" |
     curl --disable "${transport[@]}" --silent --show-error --write-out '\n%{http_code}' \
