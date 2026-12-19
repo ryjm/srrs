@@ -250,8 +250,8 @@ test("real artifact: a query before the newest answer gets no scores", { skip },
   assert.equal(posts.length, 0);
 });
 
-test("parity resolves weights and work files from the caller", { skip }, (t) => {
-  const cwd = mkdtempSync(join(tmpdir(), "parity paths "));
+test("parity resolves caller-relative paths even when the directory contains a backslash", { skip }, (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "parity\\paths "));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   copyFileSync(join(dir, "weights.bin"), join(cwd, "model weights"));
   const script = fileURLToPath(new URL("../rwkv-engine/parity/run.sh", import.meta.url));

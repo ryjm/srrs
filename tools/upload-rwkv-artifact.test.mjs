@@ -100,6 +100,19 @@ test("uploads every artifact file under its sha-256 with its type and the cookie
   }
 });
 
+test("a backslash in the upload snapshot path does not change any digest", async (t) => {
+  const dir = artifactDir();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const tmp = mkdtempSync(join(dir, "snapshot\\dir "));
+  await withStore(async (ship, stored) => {
+    const result = await upload([ship, dir], { SEER_COOKIE: cookie, TMPDIR: tmp });
+    assert.equal(result.code, 0, result.stderr);
+    for (const name of Object.keys(types)) {
+      assert.equal(stored.get(sha256(content(name)))?.body, content(name));
+    }
+  });
+});
+
 test("refuses to start without a cookie or a complete artifact, and stops on a refusal", async () => {
   const dir = artifactDir();
   const partial = artifactDir(["manifest.json", "engine.wasm", "weights.bin"]);
