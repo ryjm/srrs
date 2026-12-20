@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -361,8 +361,9 @@ test("release canary refuses fabricated effects or unrelated identities for an u
   }
 });
 
-test("MCP connection comes from SEER_MCP_URL/SEER_MCP_COOKIE, then the local config file", async () => {
+test("MCP connection comes from SEER_MCP_URL/SEER_MCP_COOKIE, then the local config file", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "seer-canary-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const configPath = join(dir, "ai-bridge.json");
   await writeFile(configPath, JSON.stringify({ mcpUrl: "http://127.0.0.1:8080/mcp", cookie: "urbauth-~zod=file" }));
   assert.deepEqual(await resolveConnection({ SEER_MCP_URL: "http://ship.example/mcp", SEER_MCP_COOKIE: "urbauth-~zod=env" }, configPath),

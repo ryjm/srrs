@@ -195,12 +195,21 @@ function chromium() {
 // or never answers holds every http request, the first navigation included,
 // so the profile keeps its key itself.
 async function tab(t, exe) {
-  const profile = await mkdtemp(join(tmpdir(), "seer-reveal-"));
-  const proc = spawn(exe, [
+  // Chromium also creates a socket under TMPDIR. Keep its path short.
+  const profile = await mkdtemp(join(tmpdir(), "sr-"));
+  let proc, exited, socket;
+  let closed = false;
+  t.after(async () => {
+    socket?.close();
+    if (!closed) proc?.kill();
+    await exited;
+    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
+  proc = spawn(exe, [
     "--headless=new", "--no-sandbox", "--remote-debugging-port=0", `--user-data-dir=${profile}`,
     "--no-first-run", "--no-default-browser-check", "--disable-gpu",
     "--password-store=basic", "--use-mock-keychain", "about:blank",
-  ], { stdio: ["ignore", "ignore", "pipe"] });
+  ], { env: { ...process.env, TMPDIR: profile }, stdio: ["ignore", "ignore", "pipe"] });
   let port = null;
   let stderr = "";
   proc.stderr.setEncoding("utf8").on("data", chunk => {
@@ -208,18 +217,10 @@ async function tab(t, exe) {
   });
   proc.once("error", error => { stderr = error.message; });
   // close follows the last stderr chunk, including on a failed spawn.
-  let closed = false;
-  const exited = new Promise(done => proc.once("close", () => {
+  exited = new Promise(done => proc.once("close", () => {
     closed = true;
     done();
   }));
-  let socket = null;
-  t.after(async () => {
-    socket?.close();
-    if (!closed) proc.kill();
-    await exited;
-    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-  });
   for (let tries = 0; tries < 200 && !port && !closed; tries += 1) {
     port = await readFile(join(profile, "DevToolsActivePort"), "utf8")
       .then((text) => text.split("\n")[0], () => null);
@@ -351,8 +352,16 @@ test("Chromium startup failures report stderr or the spawn error", async (t) => 
   const dir = await mkdtemp(join(tmpdir(), "seer-startup-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const exe = join(dir, "browser");
-  await writeFile(exe, '#!/bin/sh\necho "Socket path too long" >&2\nexit 1\n', { mode: 0o755 });
-  await assert.rejects(tab(t, exe), /did not open a DevTools port\nSocket path too long/);
+  await writeFile(exe, `#!/bin/sh
+printf %s "$TMPDIR" > "$0.tmp"
+echo "Socket path too long" >&2
+exit 1
+`, { mode: 0o755 });
+  await t.test("a failed browser leaves no temporary directory", async (t) => {
+    await assert.rejects(tab(t, exe), /did not open a DevTools port\nSocket path too long/);
+  });
+  const scratch = await readFile(`${exe}.tmp`, "utf8");
+  assert.ok(scratch && !existsSync(scratch), "browser scratch directory was removed");
   await assert.rejects(tab(t, join(dir, "missing")), /ENOENT/);
 });
 
