@@ -38,7 +38,7 @@ if [[ $ship =~ ^https://([A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*|\[[0-9A-Fa-f:.]+\])$por
 elif [[ $ship =~ ^http://(localhost|127(\.$octet){3}|\[::1\])$port$ ]]; then
   transport=(--proto =http --noproxy '*')
 else
-  echo "SHIP-URL must be an https:// origin, or http:// on localhost, 127.x.x.x or [::1]: $ship" >&2
+  echo "SHIP-URL must be an https:// origin, or http:// on localhost, 127.x.x.x or [::1]" >&2
   exit 2
 fi
 
