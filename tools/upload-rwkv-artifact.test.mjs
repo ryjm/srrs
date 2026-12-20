@@ -277,6 +277,22 @@ test("uploads licenses, notices and source first and the manifest last", async (
   }
 });
 
+test("a rejected ship URL does not expose credentials in diagnostics", async () => {
+  await withStore(async (ship, stored, requests) => {
+    const marker = "private-value";
+    const login = new URL(ship);
+    login.username = "owner";
+    login.password = marker;
+    for (const url of [login.href, `${ship}?token=${marker}`]) {
+      const out = await upload([url], { SEER_COOKIE: cookie }, { trace: true });
+      assert.equal(out.code, 2);
+      assert.match(out.stderr, /SHIP-URL/);
+      assert.ok(!(out.stdout + out.stderr).includes(marker), "rejected URL printed");
+    }
+    assert.deepEqual(requests, []);
+  });
+});
+
 test("plain HTTP requires actual loopback octets, not a 127 prefix", async (t) => {
   // An empty directory stops even an accepted origin before curl runs.
   const dir = artifactDir([]);
