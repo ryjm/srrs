@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -47,9 +47,8 @@ function stub(bin, name, ...lines) {
 
 // The build, with a curl that records its arguments and writes `served`
 // where -o points, into an output directory where an earlier build left a
-// manifest. rustc and cargo fail at once, so a build that gets past the
-// weights stops there, offline. Returns the exit code, stderr, curl's
-// arguments, and which artifact files the output directory holds afterwards.
+// manifest. rustc and cargo allow only the version probes, so a build
+// that gets past the weights stops there, offline.
 function build(served) {
   const work = mkdtempSync(join(tmpdir(), "rwkv build "));
   const bin = join(work, "bin");
@@ -62,7 +61,7 @@ function build(served) {
   stub(bin, "curl",
     'printf "%s\\n" "$@" >"$STUB_ARGS"',
     'while [ $# -gt 0 ]; do [ "$1" = -o ] && cp "$STUB_SERVED" "$2"; shift; done');
-  for (const name of ["rustc", "cargo"]) stub(bin, name, `echo "stub ${name}: the build got past the weights" >&2`, "exit 1");
+  for (const name of ["rustc", "cargo"]) stub(bin, name, '[[ $1 == --version ]]');
   const env = {
     PATH: `${bin}:${process.env.PATH}`, HOME: work,
     STUB_ARGS: join(work, "curl args"), STUB_SERVED: join(work, "served"),
@@ -103,24 +102,53 @@ test("publication in a reused build directory", {
   t.after(() => rmSync(work, { recursive: true, force: true }));
   const out = join(work, "dist");
   stub(work, "curl", 'while [ "$#" -gt 0 ]; do [ "$1" = -o ] && exec cp "$WEIGHTS" "$2"; shift; done', "exit 1");
-  const run = (extra) => spawnSync(script, [out], {
+  const run = (extra, dest = out) => spawnSync(script, [dest], {
     encoding: "utf8",
     env: {
       ...process.env, PATH: `${work}:${process.env.PATH}`, WEIGHTS: weights,
       CARGO_NET_OFFLINE: "true", CARGO_TARGET_DIR: join(work, "target"), ...extra,
     },
   });
-  const built = run();
+  const complete = join(work, "complete");
+  const built = run({}, complete);
   assert.equal(built.status, 0, built.stderr);
-  const snapshot = () => Object.fromEntries(readdirSync(out).map(name =>
-    [name, sha256(readFileSync(join(out, name)))]));
-  const before = snapshot();
+  const snapshot = (dir = out) => Object.fromEntries(readdirSync(dir).map(name =>
+    [name, sha256(readFileSync(join(dir, name)))]));
+  const before = snapshot(complete);
   assert.ok(before["manifest.json"]);
+  t.beforeEach(() => cpSync(complete, out, { recursive: true }));
+  t.afterEach(() => rmSync(out, { recursive: true, force: true }));
 
   await t.test("a refused environment leaves the complete build untouched", () => {
     const refused = run({ CARGO_PROFILE_RELEASE_OPT_LEVEL: "s" });
     assert.equal(refused.status, 1);
     assert.match(refused.stderr, /refusing to build with CARGO_PROFILE_RELEASE_OPT_LEVEL/);
+    assert.deepEqual(snapshot(), before);
+  });
+
+  await t.test("a host without GNU tar leaves the complete build untouched", (t) => {
+    stub(work, "tar", 'echo "bsdtar"');
+    t.after(() => rmSync(join(work, "tar")));
+    const refused = run();
+    assert.equal(refused.status, 1, refused.stderr);
+    assert.match(refused.stderr, /needs GNU tar/);
+    assert.deepEqual(snapshot(), before);
+  });
+
+  await t.test("a failed toolchain probe preserves the previous build", (t) => {
+    stub(work, "rustc", "exit 41");
+    t.after(() => rmSync(join(work, "rustc")));
+    const refused = run();
+    assert.equal(refused.status, 41, refused.stderr);
+    assert.deepEqual(snapshot(), before);
+  });
+
+  await t.test("a failed manifest allocation cleans up the path it returned", (t) => {
+    stub(work, "mktemp", 'PATH="$ORIGINAL_PATH" mktemp "$@" || exit 1', "exit 42");
+    t.after(() => rmSync(join(work, "mktemp")));
+    const failed = run({ ORIGINAL_PATH: process.env.PATH });
+    assert.equal(failed.status, 42, failed.stderr);
+    assert.deepEqual(readdirSync(out).filter(name => name.startsWith(".manifest.")), []);
     assert.deepEqual(snapshot(), before);
   });
 
@@ -133,5 +161,6 @@ test("publication in a reused build directory", {
     const failed = run({ ORIGINAL_PATH: process.env.PATH, FAIL_DIGEST: before["manifest.json"] });
     assert.equal(failed.status, 42, failed.stderr);
     assert.ok(!existsSync(join(out, "manifest.json")));
+    assert.deepEqual(readdirSync(out).filter(name => name.startsWith(".manifest.")), []);
   });
 });

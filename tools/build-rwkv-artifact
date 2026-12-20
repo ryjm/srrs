@@ -48,8 +48,29 @@ sha256() {
   if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi <"$1" | cut -d' ' -f1
 }
 
+# Local backup exclusions must not remove files from Corresponding Source.
+unset TAR_OPTIONS
+tar --version 2>/dev/null | grep -q 'GNU tar' || { echo "needs GNU tar" >&2; exit 1; }
+for tool in curl cp mv rm find sort chmod wc; do
+  command -v "$tool" >/dev/null || { echo "needs $tool" >&2; exit 1; }
+done
+for file in Cargo.toml Cargo.lock rust-toolchain.toml LICENSE NOTICE; do
+  [ -r "$engine/$file" ] || { echo "cannot read rwkv-engine/$file" >&2; exit 1; }
+done
+(cd "$engine" && rustc --version && cargo --version >/dev/null)
+want=$(cat "$engine/engine.wasm.sha256")
+got=$(sha256 "$engine/WEIGHTS-NOTICE.md")
+if [ "$got" != "$WEIGHTS_NOTICE_SHA256" ]; then
+  echo "rwkv-engine/WEIGHTS-NOTICE.md differs from the upstream notice: got $got" >&2
+  exit 1
+fi
+
 # Only an admitted build withdraws the previous completion marker.
 mkdir -p "$out"
+# Arm cleanup before mktemp can return a path with a failing status.
+manifest=
+trap 'rm -f -- "$manifest"' EXIT
+manifest=$(mktemp "$out/.manifest.XXXXXX")
 rm -f "$out/manifest.json"
 
 curl -fsSL "$UPSTREAM/$UPSTREAM_COMMIT/$WEIGHTS_PATH" -o "$out/weights.bin.part"
@@ -60,11 +81,6 @@ if [ "$got" != "$WEIGHTS_SHA256" ]; then
   exit 1
 fi
 mv -f "$out/weights.bin.part" "$out/weights.bin"
-got=$(sha256 "$engine/WEIGHTS-NOTICE.md")
-if [ "$got" != "$WEIGHTS_NOTICE_SHA256" ]; then
-  echo "rwkv-engine/WEIGHTS-NOTICE.md differs from the upstream notice: got $got" >&2
-  exit 1
-fi
 cp -f "$engine/WEIGHTS-NOTICE.md" "$out/WEIGHTS-NOTICE.md"
 
 # Without an older wasm in place, a build that wrote elsewhere fails the copy.
@@ -78,14 +94,12 @@ flags=(--remap-path-prefix="$cargo_home=/cargo" --remap-path-prefix="$engine=/rw
   -Ctarget-feature=+simd128)
 (
   cd "$engine"
-  rustc --version
   CARGO_ENCODED_RUSTFLAGS=$(IFS=$'\x1f' && printf '%s' "${flags[*]}") \
     CARGO_TARGET_DIR=$target \
     cargo build --quiet --locked --release --target wasm32-unknown-unknown
 )
 cp -f "$wasm" "$out/engine.wasm"
 got=$(sha256 "$out/engine.wasm")
-want=$(cat "$engine/engine.wasm.sha256")
 if [ "$got" != "$want" ]; then
   echo "engine.wasm SHA-256 $got is not $want, pinned in rwkv-engine/engine.wasm.sha256." >&2
   echo "If the engine source changed, rebuild in a clean environment and pin the new digest." >&2
@@ -111,9 +125,6 @@ cp -f "$engine/NOTICE" "$out/NOTICE"
       if [ -f "$file" ]; then printf -- '--- %s\n' "${file##*/}"; cat "$file"; echo; fi
     done
   done >"$out/THIRD-PARTY-LICENSES"
-# Local backup exclusions must not remove files from Corresponding Source.
-unset TAR_OPTIONS
-tar --version 2>/dev/null | grep -q 'GNU tar' || { echo "needs GNU tar" >&2; exit 1; }
 (
   cd "$root"
   {
@@ -132,14 +143,13 @@ if [ "$packaged_engine" != "$want" ] || [ "$packaged_weights" != "$WEIGHTS_SHA25
   echo "engine.wasm or weights.bin changed after verification" >&2
   exit 1
 fi
-manifest=$(mktemp "$out/.manifest.XXXXXX")
-trap 'rm -f "$manifest"' EXIT
 printf '{\n  "engine": { "url": "engine.wasm", "sha256": "%s" },\n  "weights": { "url": "weights.bin", "sha256": "%s" }\n}\n' \
   "$want" "$WEIGHTS_SHA256" >"$manifest"
 manifest_hash=$(sha256 "$manifest")
 # Match ordinary file creation under the caller's umask.
 chmod +rw "$manifest"
 mv -f "$manifest" "$out/manifest.json"
+trap - EXIT
 
 wc -c "$out"/{engine.wasm,weights.bin,manifest.json,LICENSE,NOTICE,THIRD-PARTY-LICENSES,rwkv-engine-source.tar,WEIGHTS-NOTICE.md}
 echo "manifest sha256: $manifest_hash"
