@@ -1833,9 +1833,8 @@
                     var box = picker.querySelector("#clay-results-box")
                       || picker.querySelector("[id^=clay-results]");
                     if (!form || !desk || !desk.value) { return; }
-                    if (box && box.querySelector("a.clay-file")) { return; }
-                    if (form.dataset.loading) { return; }
-                    form.dataset.loading = "1";
+                    if (box && box.querySelector("ul.clay-results, a.clay-file")) { return; }
+                    if (form.clayRequest) { return; }
                     form.requestSubmit();
                   }
                   document.addEventListener("toggle", function (e) {
@@ -1848,9 +1847,6 @@
                   document.addEventListener("htmx:afterSwap", function (e) {
                     if (e.target && e.target.id === "clay-results-box") {
                       var picker = e.target.closest(".clay-picker");
-                      var form =
-                        picker && picker.querySelector("form.clay-search");
-                      if (form) { delete form.dataset.loading; }
                       var q = picker
                         && picker.querySelector('.clay-search input[name="q"]');
                       if (q && q.value.trim()) { fuzzFilter(q); }
@@ -2072,14 +2068,15 @@
                 })();
                 '''
         ;script:'''
-                // afterRequest covers HTTP and transport errors, timeouts
-                // and responses that did not swap into the results box.
-                ["htmx:afterRequest", "htmx:swapError"].forEach(function (name) {
-                  document.addEventListener(name, function (e) {
-                    var form = e.detail.requestConfig.elt;
-                    if (form.matches("form.clay-search") && form.dataset.loading) {
-                      delete form.dataset.loading;
-                    }
+                // Only a send survives validation and both cancelable hooks.
+                // Keep the live request out of HTMX's cached markup.
+                document.addEventListener("htmx:beforeSend", function (e) {
+                  var form = e.detail.requestConfig.elt;
+                  if (!form.matches("form.clay-search")) { return; }
+                  var xhr = e.detail.xhr;
+                  form.clayRequest = xhr;
+                  xhr.addEventListener("loadend", function () {
+                    if (form.clayRequest === xhr) { delete form.clayRequest; }
                   });
                 });
                 '''

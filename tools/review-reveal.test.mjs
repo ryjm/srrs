@@ -672,6 +672,58 @@ test("Back restores source fields without a stale local file", async (t) => {
   assert.deepEqual(restored, ["note", "new note", null, ""]);
 });
 
+function togglePicker(browser, event = "toggle", timeout = 0) {
+  return browser.run(`new Promise(resolve => {
+    htmx.config.timeout = ${timeout};
+    document.addEventListener("${event}", () => resolve(true), { once: true, capture: true });
+    document.querySelector("summary").click();
+  })`);
+}
+
+test("the Clay picker retries blocked submissions but not pending or empty listings", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  server.browse = async res => {
+    await pending;
+    res.end('<ul class="clay-results"><li class="clay-results-meta">no files match</li></ul>');
+  };
+  const browser = await tab(t, exe);
+  await browser.open(`${server.origin}${STACK}?pick`);
+  await browser.run(`window.picker = document.querySelector(".clay-search");
+    window.blocked = [];
+    picker.elements.q.required = true;
+    for (const event of ["invalid", "htmx:configRequest", "htmx:beforeRequest"]) {
+      picker.addEventListener(event, e => {
+        e.preventDefault();
+        blocked.push(e.type);
+      }, { capture: true, once: true });
+    }
+    true`);
+  for (const event of ["invalid", "htmx:configRequest", "htmx:beforeRequest"]) {
+    await togglePicker(browser);
+    assert.equal(await browser.run("blocked.shift()"), event);
+    await togglePicker(browser);
+    if (event === "invalid") await browser.run("picker.elements.q.required = false");
+  }
+  await browser.run(`picker.reset();
+    window.submits = 0;
+    picker.addEventListener("submit", () => { submits += 1; }); true`);
+  await togglePicker(browser, "htmx:beforeSend");
+  await browser.run("picker.reset()");
+  await togglePicker(browser);
+  await togglePicker(browser);
+  assert.equal(await browser.run("submits"), 1, "reset did not queue another request");
+  await browser.swap(release);
+  await togglePicker(browser);
+  await togglePicker(browser);
+  assert.equal(await browser.run(`document.querySelector("#clay-results-box").innerText`), "no files match");
+  assert.equal(await browser.run("submits"), 1, "the empty listing is reused");
+});
+
 test("reopening the Clay picker retries until a listing arrives", async (t) => {
   const exe = chromium();
   if (!exe) { t.skip("no Chromium found"); return; }
@@ -681,11 +733,6 @@ test("reopening the Clay picker retries until a listing arrives", async (t) => {
   await browser.open(`${server.origin}${STACK}?pick`);
   await browser.run(`window.requests = 0;
     document.addEventListener("htmx:beforeRequest", () => { window.requests += 1; }); true`);
-  const toggle = (event = "toggle", timeout = 0) => browser.run(`new Promise(resolve => {
-    htmx.config.timeout = ${timeout};
-    document.addEventListener("${event}", () => resolve(true), { once: true, capture: true });
-    document.querySelector("summary").click();
-  })`);
   for (const [event, reply] of [
     ["htmx:responseError", res => res.writeHead(500).end()],
     ["htmx:sendError", res => res.destroy()],
@@ -694,16 +741,14 @@ test("reopening the Clay picker retries until a listing arrives", async (t) => {
     ["htmx:afterSettle", res => res.writeHead(200, { "HX-Retarget": "#request-notice" }).end("No list")],
   ]) {
     server.browse = reply;
-    await toggle(event, event === "htmx:timeout" ? 100 : 0);
-    assert.equal(await browser.run(`document.querySelector(".clay-search").hasAttribute("data-loading")`),
-      false, event);
-    await toggle();
+    await togglePicker(browser, event, event === "htmx:timeout" ? 100 : 0);
+    await togglePicker(browser);
   }
   server.browse = res => res.end(clayPicker());
-  await toggle("htmx:afterSettle");
+  await togglePicker(browser, "htmx:afterSettle");
   assert.equal(await browser.run(`document.querySelector("#clay-results-box a.clay-file").innerText`), "needle");
-  await toggle();
-  await toggle();
+  await togglePicker(browser);
+  await togglePicker(browser);
   assert.equal(await browser.run("window.requests"), 6, "the loaded listing is reused");
 });
 
