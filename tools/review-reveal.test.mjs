@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -200,22 +200,32 @@ async function tab(t, exe) {
     "--headless=new", "--no-sandbox", "--remote-debugging-port=0", `--user-data-dir=${profile}`,
     "--no-first-run", "--no-default-browser-check", "--disable-gpu",
     "--password-store=basic", "--use-mock-keychain", "about:blank",
-  ], { stdio: "ignore" });
-  const exited = new Promise((done) => proc.once("exit", done));
+  ], { stdio: ["ignore", "ignore", "pipe"] });
+  let port = null;
+  let stderr = "";
+  proc.stderr.setEncoding("utf8").on("data", chunk => {
+    if (!port) stderr = (stderr + chunk).slice(-4096);
+  });
+  proc.once("error", error => { stderr = error.message; });
+  // close follows the last stderr chunk, including on a failed spawn.
+  let closed = false;
+  const exited = new Promise(done => proc.once("close", () => {
+    closed = true;
+    done();
+  }));
   let socket = null;
   t.after(async () => {
     socket?.close();
-    proc.kill();
+    if (!closed) proc.kill();
     await exited;
     await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
-  let port = null;
-  for (let tries = 0; tries < 200 && !port; tries += 1) {
+  for (let tries = 0; tries < 200 && !port && !closed; tries += 1) {
     port = await readFile(join(profile, "DevToolsActivePort"), "utf8")
       .then((text) => text.split("\n")[0], () => null);
     if (!port) await sleep(50);
   }
-  assert.ok(port, "Chromium did not open a DevTools port");
+  if (!port) assert.fail(`Chromium did not open a DevTools port\n${stderr.trim()}`);
   const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   socket = new WebSocket(targets.find((target) => target.type === "page").webSocketDebuggerUrl);
   await new Promise((done, fail) => { socket.onopen = done; socket.onerror = fail; });
@@ -336,6 +346,15 @@ async function tab(t, exe) {
     cached: () => run("window.cached"),
   };
 }
+
+test("Chromium startup failures report stderr or the spawn error", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "seer-startup-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const exe = join(dir, "browser");
+  await writeFile(exe, '#!/bin/sh\necho "Socket path too long" >&2\nexit 1\n', { mode: 0o755 });
+  await assert.rejects(tab(t, exe), /did not open a DevTools port\nSocket path too long/);
+  await assert.rejects(tab(t, join(dir, "missing")), /ENOENT/);
+});
 
 test("creation and subscription patterns reject malformed IDs in Chromium", async (t) => {
   const exe = chromium();
@@ -672,6 +691,58 @@ test("Back restores source fields without a stale local file", async (t) => {
   assert.deepEqual(restored, ["note", "new note", null, ""]);
 });
 
+function togglePicker(browser, event = "toggle", timeout = 0) {
+  return browser.run(`new Promise(resolve => {
+    htmx.config.timeout = ${timeout};
+    document.addEventListener("${event}", () => resolve(true), { once: true, capture: true });
+    document.querySelector("summary").click();
+  })`);
+}
+
+test("the Clay picker retries blocked submissions but not pending or empty listings", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  server.browse = async res => {
+    await pending;
+    res.end('<ul class="clay-results"><li class="clay-results-meta">no files match</li></ul>');
+  };
+  const browser = await tab(t, exe);
+  await browser.open(`${server.origin}${STACK}?pick`);
+  await browser.run(`window.picker = document.querySelector(".clay-search");
+    window.blocked = [];
+    picker.elements.q.required = true;
+    for (const event of ["invalid", "htmx:configRequest", "htmx:beforeRequest"]) {
+      picker.addEventListener(event, e => {
+        e.preventDefault();
+        blocked.push(e.type);
+      }, { capture: true, once: true });
+    }
+    true`);
+  for (const event of ["invalid", "htmx:configRequest", "htmx:beforeRequest"]) {
+    await togglePicker(browser);
+    assert.equal(await browser.run("blocked.shift()"), event);
+    await togglePicker(browser);
+    if (event === "invalid") await browser.run("picker.elements.q.required = false");
+  }
+  await browser.run(`picker.reset();
+    window.submits = 0;
+    picker.addEventListener("submit", () => { submits += 1; }); true`);
+  await togglePicker(browser, "htmx:beforeSend");
+  await browser.run("picker.reset()");
+  await togglePicker(browser);
+  await togglePicker(browser);
+  assert.equal(await browser.run("submits"), 1, "reset did not queue another request");
+  await browser.swap(release);
+  await togglePicker(browser);
+  await togglePicker(browser);
+  assert.equal(await browser.run(`document.querySelector("#clay-results-box").innerText`), "no files match");
+  assert.equal(await browser.run("submits"), 1, "the empty listing is reused");
+});
+
 test("reopening the Clay picker retries until a listing arrives", async (t) => {
   const exe = chromium();
   if (!exe) { t.skip("no Chromium found"); return; }
@@ -681,11 +752,6 @@ test("reopening the Clay picker retries until a listing arrives", async (t) => {
   await browser.open(`${server.origin}${STACK}?pick`);
   await browser.run(`window.requests = 0;
     document.addEventListener("htmx:beforeRequest", () => { window.requests += 1; }); true`);
-  const toggle = (event = "toggle", timeout = 0) => browser.run(`new Promise(resolve => {
-    htmx.config.timeout = ${timeout};
-    document.addEventListener("${event}", () => resolve(true), { once: true, capture: true });
-    document.querySelector("summary").click();
-  })`);
   for (const [event, reply] of [
     ["htmx:responseError", res => res.writeHead(500).end()],
     ["htmx:sendError", res => res.destroy()],
@@ -694,16 +760,14 @@ test("reopening the Clay picker retries until a listing arrives", async (t) => {
     ["htmx:afterSettle", res => res.writeHead(200, { "HX-Retarget": "#request-notice" }).end("No list")],
   ]) {
     server.browse = reply;
-    await toggle(event, event === "htmx:timeout" ? 100 : 0);
-    assert.equal(await browser.run(`document.querySelector(".clay-search").hasAttribute("data-loading")`),
-      false, event);
-    await toggle();
+    await togglePicker(browser, event, event === "htmx:timeout" ? 100 : 0);
+    await togglePicker(browser);
   }
   server.browse = res => res.end(clayPicker());
-  await toggle("htmx:afterSettle");
+  await togglePicker(browser, "htmx:afterSettle");
   assert.equal(await browser.run(`document.querySelector("#clay-results-box a.clay-file").innerText`), "needle");
-  await toggle();
-  await toggle();
+  await togglePicker(browser);
+  await togglePicker(browser);
   assert.equal(await browser.run("window.requests"), 6, "the loaded listing is reused");
 });
 

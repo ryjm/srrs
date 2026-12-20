@@ -4397,7 +4397,7 @@
   =/  res  (on-peek:ag /x/mcp/tools)
   ?>  ?=([~ ~ %noun *] res)
   =/  tools  !<((list tool:mcp) q.u.u.res)
-  =/  expected  (need (de:json:html tool-catalog))
+  =/  expected  (need (de:json:html (of-wain:format tool-catalog)))
   ?>  ?=(%o -.expected)
   =/  names  (turn tools |=(d=tool:mcp name.d))
   =/  mismatches

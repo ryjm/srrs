@@ -889,14 +889,14 @@
 ++  context-packet-tool
   %-  inspection-tool
   :*  'seer/get-context-packet'  %packet
-      'Inspect one frozen packet, exact canonical_prompt, selected model/policy, byte counts and digests, included/omitted entries and current egress blocker. canonical_prompt is the ONLY exact provider prompt; never rebuild it from live sources. Expand with max_bytes only within the hard bound. Mandatory omissions block dispatch.'
+      'Inspect a frozen packet: model, policy, byte counts, digests, entries, omissions and current egress blocker. Only canonical_prompt is the exact provider prompt; never rebuild it. Raise max_bytes within bounds. Mandatory omissions block dispatch. In new entries included_bytes counts UTF-8 text bytes. Budgeted excerpts stop before trailing NULs; nonempty exact ranges cannot end immediately after NUL. Older packets may count trailing NULs.'
       ~['packet_ref']  ~['max_bytes']
   ==
 ::
 ++  evidence-snapshot-tool
   %-  inspection-tool
   :*  'seer/get-evidence-snapshot'  %snapshot
-      'Inspect one retained evidence snapshot with UTF-8 byte offsets, end exclusive. Listings are not file contents; purged, unauthorized and partial results are explicit, never empty successful evidence.'
+      'Read a retained snapshot by UTF-8 byte range (end exclusive). included_bytes is the byte length of the returned text. Budgeted excerpts stop before trailing NULs. A nonempty exact range ending immediately after a NUL is invalid. Listings are not file contents; purged, unauthorized and partial results are explicit.'
       ~['snapshot_ref']  ~['max_bytes' 'start' 'length']
   ==
 ::
