@@ -1,0 +1,10 @@
+:~
+  title+'Seer'
+  info+'Spaced repetition on your Urbit ship'
+  color+0x40.5ebf
+  image+'/apps/seer/tile.png'
+  version+[0 2 0]
+  website+'https://github.com/ryjm/srrs'
+  license+'MIT'
+  site+/apps/seer
+==

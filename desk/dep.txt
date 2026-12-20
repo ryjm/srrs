@@ -1,0 +1,19 @@
+# Seer is overlaid on pkg/base-dev at the commit documented in README.md.
+< urbit/pkg/base-dev
+> lib
+lib/agentio.hoon
+lib/dbug.hoon
+lib/default-agent.hoon
+lib/server.hoon
+lib/shoe.hoon
+lib/sole.hoon
+lib/strand.hoon
+lib/strandio.hoon
+lib/verb.hoon
+> lib/language-server
+lib/language-server/complete.hoon
+lib/language-server/parser.hoon
+> sur
+sur/sole.hoon
+sur/spider.hoon
+sur/verb.hoon

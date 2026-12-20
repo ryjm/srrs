@@ -1,0 +1,316 @@
+{
+ "revlog.json": [
+  {
+   "owner": "~nec",
+   "stack": "spanish",
+   "item": "card-29",
+   "r": 0.65021205
+  },
+  {
+   "owner": "~zod",
+   "stack": "physics",
+   "item": "card-16",
+   "r": 0.47660208
+  },
+  {
+   "owner": "~nec",
+   "stack": "spanish",
+   "item": "5x-imported",
+   "r": 0.4786535
+  },
+  {
+   "owner": "~nec",
+   "stack": "spanish",
+   "item": "card-11",
+   "r": 0.49713594
+  },
+  {
+   "owner": "~zod",
+   "stack": "physics",
+   "item": "10x-imported",
+   "r": 0.5395011
+  },
+  {
+   "owner": "~zod",
+   "stack": "spanish",
+   "item": "card-24",
+   "r": 0.47954953
+  },
+  {
+   "owner": "~zod",
+   "stack": "physics",
+   "item": "card-22",
+   "r": 0.4080035
+  },
+  {
+   "owner": "~zod",
+   "stack": "physics",
+   "item": "card-34",
+   "r": 0.5147475
+  },
+  {
+   "owner": "~zod",
+   "stack": "physics",
+   "item": "card-28",
+   "r": 0.38787824
+  },
+  {
+   "owner": "~zod",
+   "stack": "physics",
+   "item": "card-1",
+   "r": 0.42221314
+  },
+  {
+   "owner": "~zod",
+   "stack": "physics",
+   "item": "card-19",
+   "r": 0.5404191
+  },
+  {
+   "owner": "~nec",
+   "stack": "spanish",
+   "item": "card-2",
+   "r": 0.77785933
+  },
+  {
+   "owner": "~nec",
+   "stack": "spanish",
+   "item": "card-8",
+   "r": 0.4634639
+  },
+  {
+   "owner": "~zod",
+   "stack": "spanish",
+   "item": "card-9",
+   "r": 0.5000283
+  },
+  {
+   "owner": "~nec",
+   "stack": "spanish",
+   "item": "card-23",
+   "r": 0.46275562
+  },
+  {
+   "owner": "~zod",
+   "stack": "physics",
+   "item": "card-4",
+   "r": 0.45646614
+  },
+  {
+   "owner": "~zod",
+   "stack": "spanish",
+   "item": "30x-imported",
+   "r": 0.43911052
+  },
+  {
+   "owner": "~zod",
+   "stack": "spanish",
+   "item": "card-21",
+   "r": 0.40061426
+  },
+  {
+   "owner": "~zod",
+   "stack": "spanish",
+   "item": "card-33",
+   "r": 0.378228
+  },
+  {
+   "owner": "~zod",
+   "stack": "spanish",
+   "item": "card-3",
+   "r": 0.68448603
+  },
+  {
+   "owner": "~nec",
+   "stack": "spanish",
+   "item": "card-14",
+   "r": 0.5312951
+  },
+  {
+   "owner": "~zod",
+   "stack": "physics",
+   "item": "card-7",
+   "r": 0.44150162
+  },
+  {
+   "owner": "~nec",
+   "stack": "spanish",
+   "item": "35x-imported",
+   "r": 0.48216635
+  },
+  {
+   "owner": "~zod",
+   "stack": "spanish",
+   "item": "card-12",
+   "r": 0.6015142
+  },
+  {
+   "owner": "~zod",
+   "stack": "spanish",
+   "item": "0x-imported",
+   "r": 0.45170277
+  },
+  {
+   "owner": "~zod",
+   "stack": "physics",
+   "item": "card-13",
+   "r": 0.43795508
+  },
+  {
+   "owner": "~zod",
+   "stack": "spanish",
+   "item": "card-27",
+   "r": 0.392004
+  },
+  {
+   "owner": "~nec",
+   "stack": "spanish",
+   "item": "card-32",
+   "r": 0.53529805
+  },
+  {
+   "owner": "~nec",
+   "stack": "spanish",
+   "item": "card-26",
+   "r": 0.5118278
+  },
+  {
+   "owner": "~nec",
+   "stack": "spanish",
+   "item": "card-17",
+   "r": 0.5890489
+  },
+  {
+   "owner": "~zod",
+   "stack": "spanish",
+   "item": "card-18",
+   "r": 0.51412386
+  },
+  {
+   "owner": "~nec",
+   "stack": "spanish",
+   "item": "20x-imported",
+   "r": 0.898301
+  },
+  {
+   "owner": "~zod",
+   "stack": "spanish",
+   "item": "15x-imported",
+   "r": 0.42962474
+  },
+  {
+   "owner": "~zod",
+   "stack": "physics",
+   "item": "card-31",
+   "r": 0.38953376
+  },
+  {
+   "owner": "~zod",
+   "stack": "spanish",
+   "item": "card-6",
+   "r": 0.4994732
+  },
+  {
+   "owner": "~zod",
+   "stack": "physics",
+   "item": "25x-imported",
+   "r": 0.4280855
+  }
+ ],
+ "cases.json": [
+  {
+   "name": "learning card queried 20 s later, across the 04:00 UTC rollover",
+   "rows": [
+    {
+     "owner": "~zod",
+     "stack": "s1",
+     "item": "a",
+     "r": 0.56338394
+    }
+   ]
+  },
+  {
+   "name": "box-one card queried 20 s later, across the 04:00 UTC rollover",
+   "rows": [
+    {
+     "owner": "~zod",
+     "stack": "s1",
+     "item": "a",
+     "r": 0.88755083
+    }
+   ]
+  },
+  {
+   "name": "graduated card queried 20 s later, across the 04:00 UTC rollover",
+   "rows": [
+    {
+     "owner": "~zod",
+     "stack": "s1",
+     "item": "a",
+     "r": 0.8473742
+    }
+   ]
+  },
+  {
+   "name": "box-one step 15 minutes after the first answer",
+   "rows": [
+    {
+     "owner": "~zod",
+     "stack": "s1",
+     "item": "a",
+     "r": 0.91814864
+    }
+   ]
+  },
+  {
+   "name": "two answers at the same millisecond replay in id order",
+   "rows": [
+    {
+     "owner": "~zod",
+     "stack": "s1",
+     "item": "y",
+     "r": 0.9342465
+    },
+    {
+     "owner": "~zod",
+     "stack": "s1",
+     "item": "x",
+     "r": 0.9413303
+    }
+   ]
+  },
+  {
+   "name": "relearn before the first review is learning, after it relearning",
+   "rows": [
+    {
+     "owner": "~zod",
+     "stack": "s1",
+     "item": "a",
+     "r": 0.55688703
+    }
+   ]
+  },
+  {
+   "name": "relearning card is queried by days and seconds",
+   "rows": [
+    {
+     "owner": "~zod",
+     "stack": "s1",
+     "item": "a",
+     "r": 0.43977296
+    }
+   ]
+  },
+  {
+   "name": "an answered review across the 04:00 UTC rollover keeps its scheduler day",
+   "rows": [
+    {
+     "owner": "~zod",
+     "stack": "s1",
+     "item": "a",
+     "r": 0.854753
+    }
+   ]
+  }
+ ]
+}
