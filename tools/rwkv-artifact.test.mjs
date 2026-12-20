@@ -28,7 +28,7 @@ function nodeWorker() {
     require(${JSON.stringify(loaderPath)}).serveEngine(scope);
   `, { eval: true });
   const worker = {
-    postMessage: (message) => thread.postMessage(message),
+    postMessage: thread.postMessage.bind(thread),
     terminate: () => thread.terminate(),
   };
   thread.on("message", (data) => worker.onmessage({ data }));
@@ -458,6 +458,8 @@ test("real artifact: a long replay in the worker leaves the page thread free", {
   console.log(`page thread: ${blocked.toFixed(0)} ms blocked inline; ` +
     `${ticks} timer ticks, longest gap ${longest.toFixed(1)} ms with the worker`);
   assert.deepEqual(rows, expected);
+  assert.deepEqual([engineBytes.byteLength, weightBytes.byteLength], [0, 0],
+    "loading transfers both file buffers off the page thread");
   assert.ok(ticks > 10, `timers ran ${ticks} times during the worker's replay`);
   assert.ok(longest < blocked / 2, `longest gap ${longest} ms against ${blocked} ms inline`);
 });
