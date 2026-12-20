@@ -6043,11 +6043,18 @@
 ::
 ++  sm2-reviews
   ^-  (list review)
-  %-  zing
-  %+  turn  ~(val by stacks)
-  |=  =stack
-  %+  turn  ~(val by review-items.stack)
-  |=  =item  [author.content.item name.stack name.item]
+  =/  due=(list review)
+    %-  zing
+    %+  turn  ~(val by stacks)
+    |=  =stack
+    %+  turn  ~(val by review-items.stack)
+    |=  =item  [author.content.item name.stack name.item]
+  ::  A timer can insert a card ahead of the one on screen in map
+  ::  order. Keep shown cards first until answered, only while due.
+  ::
+  ?:  =(~ pending-show.state)  due
+  =/  groups  (skid due |=(rev=review (~(has by pending-show.state) rev)))
+  (weld p.groups q.groups)
 ::
 ++  generate-learn
   |=  [=item =recall-grade]

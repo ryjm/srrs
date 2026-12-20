@@ -1985,6 +1985,31 @@
     (expect-eq !>(`(list review)`~[(card-in %c1)]) !>((peek-queue due)))
   ==
 ::
+++  test-sm2-wake-keeps-the-shown-card-first
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c1 'A' *perm-config 'a' 'answer'])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c2 'B' *perm-config 'b' 'answer'])
+  =/  order  (peek-queue core)
+  =/  returning  (snag 0 order)
+  =/  reading  (snag 1 order)
+  =^  cards  core  (run core [%answered-item ~zod %s1 item.returning %again])
+  =/  alarm  (snag 0 (review-timers cards))
+  =/  unshown  +:(arvo (at-time core at.alarm) wire.alarm wake)
+  =.  core  +:(show core)
+  =/  revision  (head-revision-of core)
+  =.  core  +:(arvo (at-time core at.alarm) wire.alarm wake)
+  =/  sent  (answer-form core 'after-wake' reading 'good' `revision)
+  ?.  =(200 (status res.sent))  (expect-eq !>(200) !>((status res.sent)))
+  =/  event  (need (get:revlog-on review-log:(saved core.sent) next-review-id:(saved core)))
+  ;:  weld
+    (expect-eq !>(order) !>((peek-queue unshown)))
+    (expect-eq !>(`(list review)`~[reading returning]) !>((peek-queue core)))
+    (expect-eq !>(revision) !>((head-revision-of core)))
+    (expect-eq !>([reading %good fixed-now]) !>([key.event grade.event shown-at.event]))
+    (expect-eq !>(`(list review)`~[returning]) !>((peek-queue core.sent)))
+  ==
+::
 ++  test-card-direction
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'Stack' ~])
