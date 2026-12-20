@@ -47,8 +47,7 @@ function stub(bin, name, ...lines) {
 
 // The build, with a curl that records its arguments and writes `served`
 // where -o points, into an output directory where an earlier build left a
-// manifest. rustc and cargo allow only the version probes, so a build
-// that gets past the weights stops there, offline.
+// manifest. Only the preflight probes may run, never a Cargo build.
 function build(served) {
   const work = mkdtempSync(join(tmpdir(), "rwkv build "));
   const bin = join(work, "bin");
@@ -61,7 +60,8 @@ function build(served) {
   stub(bin, "curl",
     'printf "%s\\n" "$@" >"$STUB_ARGS"',
     'while [ $# -gt 0 ]; do [ "$1" = -o ] && cp "$STUB_SERVED" "$2"; shift; done');
-  for (const name of ["rustc", "cargo"]) stub(bin, name, '[[ $1 == --version ]]');
+  stub(bin, "rustc", '[[ $1 == --version || $1 == --target ]]');
+  stub(bin, "cargo", '[[ $1 == --version ]]');
   const env = {
     PATH: `${bin}:${process.env.PATH}`, HOME: work,
     STUB_ARGS: join(work, "curl args"), STUB_SERVED: join(work, "served"),
@@ -141,6 +141,36 @@ test("publication in a reused build directory", {
     const refused = run();
     assert.equal(refused.status, 41, refused.stderr);
     assert.deepEqual(snapshot(), before);
+  });
+
+  await t.test("a missing wasm target leaves new and existing output paths untouched", (t) => {
+    const sysroot = join(work, "empty sysroot");
+    mkdirSync(sysroot);
+    stub(work, "rustc", 'export PATH="$ORIGINAL_PATH"', 'exec rustc --sysroot "$EMPTY_SYSROOT" "$@"');
+    t.after(() => rmSync(join(work, "rustc")));
+    const env = { ORIGINAL_PATH: process.env.PATH, EMPTY_SYSROOT: sysroot };
+    writeFileSync(join(out, ".manifest.123456"), "");
+    const prior = snapshot();
+    const refused = run(env);
+    assert.deepEqual(snapshot(), prior);
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /wasm32-unknown-unknown/);
+    const fresh = join(work, "fresh");
+    assert.notEqual(run(env, fresh).status, 0);
+    assert.ok(!existsSync(fresh));
+  });
+
+  await t.test("a rebuild sweeps abandoned manifests only in its output directory", () => {
+    const nested = join(out, "nested");
+    mkdirSync(nested);
+    const stale = ".manifest.aB12cd";
+    for (const dir of [out, nested, work]) writeFileSync(join(dir, stale), "");
+    writeFileSync(join(out, ".manifest.654321"), "partial");
+    const rebuilt = run();
+    assert.equal(rebuilt.status, 0, rebuilt.stderr);
+    assert.deepEqual(readdirSync(out).filter(name => name.startsWith(".manifest.")), []);
+    for (const dir of [nested, work]) assert.ok(existsSync(join(dir, stale)));
+    assert.equal(sha256(readFileSync(join(out, "manifest.json"))), before["manifest.json"]);
   });
 
   await t.test("a failed manifest allocation cleans up the path it returned", (t) => {

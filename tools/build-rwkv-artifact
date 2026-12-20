@@ -57,7 +57,13 @@ done
 for file in Cargo.toml Cargo.lock rust-toolchain.toml LICENSE NOTICE; do
   [ -r "$engine/$file" ] || { echo "cannot read rwkv-engine/$file" >&2; exit 1; }
 done
-(cd "$engine" && rustc --version && cargo --version >/dev/null)
+(
+  cd "$engine"
+  rustc --version
+  cargo --version >/dev/null
+  # --print target-libdir gives a path even when the target is missing.
+  rustc --target wasm32-unknown-unknown --crate-type lib --emit=metadata=- - </dev/null >/dev/null
+)
 want=$(cat "$engine/engine.wasm.sha256")
 got=$(sha256 "$engine/WEIGHTS-NOTICE.md")
 if [ "$got" != "$WEIGHTS_NOTICE_SHA256" ]; then
@@ -67,6 +73,8 @@ fi
 
 # Only an admitted build withdraws the previous completion marker.
 mkdir -p "$out"
+# A killed build cannot run its EXIT trap.
+find -H "$out" -maxdepth 1 -type f -name '.manifest.*' -delete
 # Arm cleanup before mktemp can return a path with a failing status.
 manifest=
 trap 'rm -f -- "$manifest"' EXIT
