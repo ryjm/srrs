@@ -176,18 +176,20 @@
     (~(add ja acc) scope.src.row row)
   =/  available-models=(list [@tas assistant-model])
     ?.  ?|(card-panels inbox-active)  ~
-    =/  role-rank
-      |=  role=omp-role
+    =/  model-rank
+      |=  profile=assistant-model
       ^-  @ud
-      ?-  role
-        %smol     0
-        %default  1
-        %slow     2
+      ?:  ?&(=(%codex provider.profile) =(preferred-codex-model:seer model.profile) (~(has by accounts) %codex))
+        0
+      ?-  role.profile
+        %smol     1
+        %default  2
+        %slow     3
       ==
     %+  sort  ~(tap by models)
     |=  [a=[@tas assistant-model] b=[@tas assistant-model]]
-    =/  a-rank=@ud  (role-rank role.+.a)
-    =/  b-rank=@ud  (role-rank role.+.b)
+    =/  a-rank=@ud  (model-rank +.a)
+    =/  b-rank=@ud  (model-rank +.b)
     ?:  =(a-rank b-rank)
       (lth -.a -.b)
     (lth a-rank b-rank)

@@ -2,6 +2,7 @@
 |%
 ::
 ++  seer-schema-version  3
+++  preferred-codex-model  'gpt-6.3-astra'
 ::
 ::  Display text only; action tags and receipts remain the machine contract.
 ++  operation-title

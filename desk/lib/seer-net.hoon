@@ -16,11 +16,13 @@
 ::
 ++  codex-oauth-url    'https://chatgpt.com/backend-api/codex/responses'
 ++  codex-api-url      'https://api.openai.com/v1/responses'
-++  codex-catalog-oauth  'https://chatgpt.com/backend-api/codex/models?client_version=0.151.0'
+++  codex-client-version  '0.169.0'
+++  codex-catalog-oauth
+  (cat 3 'https://chatgpt.com/backend-api/codex/models?client_version=' codex-client-version)
 ++  codex-catalog-api    'https://api.openai.com/v1/models'
 ++  claude-messages-url  'https://api.anthropic.com/v1/messages'
 ++  claude-catalog-url   'https://api.anthropic.com/v1/models?limit=100'
-++  codex-user-agent   'codex_cli_rs/0.151.0'
+++  codex-user-agent   (cat 3 'codex_cli_rs/' codex-client-version)
 ++  claude-user-agent  'claude-cli/2.1.257 (external, cli)'
 ::
 ++  lower

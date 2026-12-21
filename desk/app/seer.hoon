@@ -5455,6 +5455,10 @@
 ++  catalog-profiles
   |=  [provider=ai-provider rows=(list [slug=@t label=@t])]
   ^-  (list assistant-model)
+  ::  A long API catalog can list the preferred model beyond the profile limit.
+  =?  rows  ?&(=(%codex provider) (gth (lent rows) 128))
+    =/  groups  (skid rows |=([slug=@t *] =(preferred-codex-model slug)))
+    (weld p.groups q.groups)
   %+  murn  (scag 128 rows)
   |=  [slug=@t label=@t]
   ^-  (unit assistant-model)

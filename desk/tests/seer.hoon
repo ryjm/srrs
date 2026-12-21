@@ -3323,6 +3323,67 @@
     (expect-eq !>(%.n) !>(=(~ artifacts.learning:(peek-ai core))))
   ==
 ::
+++  test-codex-astra-selection-and-dispatch
+  ^-  tang
+  =/  core  rwkv-deck
+  =^  cards  core
+    (run core [%import-account %codex %oauth codex-access-token 'refresh' 'acct-1' `in-one-hour ''])
+  =/  wire  (need (wire-headed cards %seer-catalog))
+  =/  catalog  (need (request-on cards wire))
+  =/  listing
+    '{"models":[{"slug":"gpt-6.2-sol"},{"slug":"gpt-6.2-astra"},{"slug":"gpt-6.3-astra","visibility":"list","supported_in_api":true}]}'
+  =.  core  +:(arvo core wire (finished 200 ~ listing))
+  =/  selected
+    |=  agent=agent:gall
+    ^-  @t
+    =/  page  -:(show agent)
+    =/  after
+      |=  [tag=tape html=tape]
+      (slag (add (need (find tag html)) (lent tag)) html)
+    =/  options  (after "name=\"model\"" (trip q:(need data.page)))
+    =/  value  (after "value=\"" options)
+    (crip (scag (need (find "\"" value)) value))
+  =/  send-model
+    |=  id=@t
+    =/  fields  'return=review&owner=~zod&stack=s1&item=c2&question=Explain&mode=ask&max-bytes=65536&excerpt-bytes=32768'
+    =/  body  (crip "{(trip fields)}&model={(trip id)}&idempotency-epoch={(trip (peek-epoch core))}&operation-id=ask")
+    =/  sent  (exchange core owner %'POST' '/apps/seer/actions/ask-card' ~ `(as-octs:mimes:html body))
+    =/  request  req:(snag 0 (requests cards.sent))
+    (json-text (body-json request) 'model')
+  =/  choice  (selected core)
+  =/  again  core
+  =^  refresh  again  (run again [%refresh-catalog %codex])
+  =/  hidden
+    '{"models":[{"slug":"gpt-6.2-sol"},{"slug":"gpt-6.3-astra","visibility":"hide"}]}'
+  =.  again  +:(arvo again (need (wire-headed refresh %seer-catalog)) (finished 200 ~ hidden))
+  ;:  weld
+    (expect-eq !>(codex-catalog-oauth:net) !>(url.catalog))
+    (expect-eq !>(`codex-user-agent:net) !>((header:net header-list.catalog 'user-agent')))
+    (expect-eq !>('codex-gpt-6-3-astra') !>(choice))
+    (expect-eq !>('gpt-6.3-astra') !>((send-model choice)))
+    (expect-eq !>('gpt-6.2-sol') !>((send-model 'codex-gpt-6-2-sol')))
+    (expect-eq !>('codex-gpt-6-2-sol') !>((selected again)))
+  ==
+::
+++  test-codex-astra-beyond-catalog-limit
+  ^-  tang
+  =/  core  (connect ag %codex)
+  =^  cards  core  (run core [%refresh-catalog %codex])
+  =/  listed
+    %+  turn  (gulf 1 128)
+    |=  n=@ud
+    (json-object ~[['id' s+(cat 3 'model-' (scot %ud n))]])
+  =/  rows  (snoc listed (json-object ~[['id' s+'gpt-6.3-astra']]))
+  =/  body  (en:json:html (json-object ~[['data' a+rows]]))
+  =.  core  +:(arvo core (need (wire-headed cards %seer-catalog)) (finished 200 ~ body))
+  =/  models  models:(peek-ai core)
+  ;:  weld
+    (expect-eq !>(128) !>(~(wyt by models)))
+    (expect-eq !>(%.y) !>((~(has by models) %codex-gpt-6-3-astra)))
+    (expect-eq !>(%.y) !>((~(has by models) %codex-model-127)))
+    (expect-eq !>(%.n) !>((~(has by models) %codex-model-128)))
+  ==
+::
 ++  test-assistant-form-choices
   ^-  tang
   =/  core  (connect rwkv-deck %codex)

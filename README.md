@@ -590,10 +590,10 @@ Each card has an **Assistant** panel. Use **Ask** to request an explanation.
 
 Use **Edit** to revise an owned card. Subscribed cards support **Ask** only.
 
-Select a model. Seer groups each signed-in provider's catalog into **Fast**,
-**Balanced**, and **Deep** by model name; each option shows its exact
-selector, such as `openai-codex/gpt-5.6-terra`. Seer stores the selected
-profile with the request.
+New requests default to GPT-6.3 Astra when the signed-in Codex account lists
+`gpt-6.3-astra`. Use **Refresh model list** in Settings to update an older
+catalog. You can choose another model. Seer keeps that choice with the request,
+including retries.
 
 An edit response must contain the complete title, front, back, and edit summary. Seer applies all fields in one state change.
 
