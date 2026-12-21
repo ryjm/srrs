@@ -5,9 +5,8 @@ Zuse 408 application. Use =README.md= for current installation and development
 instructions.
 
 The current system direction is in [[file:SYSTEM_DESIGN.md][SYSTEM_DESIGN.md]].
-Implementation status and dependencies live in Beads, beginning with
-=bd show srrs-login-epic-lyy=. The TODO/NEXT markers below are historical
-annotations, not actionable project tasks.
+Use =bd ready= for actionable work. The TODO/NEXT markers below are historical
+annotations, not current tasks.
 
 * Archived tasks
 ** TODO Migrate the legacy Seer desk
@@ -72,7 +71,7 @@ ls ./pkg
 | webterm           |
 
 #+begin_src sh :results none
-watch cp -RL /home/jake/vault/projects/srrs/desk/* ./pkg/seer/
+watch cp -RL /home/jake/vault/projects/seer/desk/* ./pkg/seer/
 watch cp -RL ./pkg/seer/* /mnt/laptop-sandisk/$desk/seer/
 #+end_src
 

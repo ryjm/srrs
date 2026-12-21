@@ -1,6 +1,6 @@
 # Seer: an agent-legible learning system
 
-**Status: design baseline for the ship-native provider cutover (schema 3).** The schema-2 system shipped under Beads epic `srrs-login-epic-lyy`; this revision replaces the local bridge with provider clients inside `%seer` and moves provider accounts onto the ship. Beads epic `srrs-login-epic-d5n` tracks delivery; its ten slices shipped on 2026-09-09 and two live-verification tasks remain. [README.md](README.md) documents the implemented protocol and runtime limitations and changes only as behaviors ship; installed tool definitions and source settle current behavior. Never call a tool that the installed desk does not advertise.
+**Status: design baseline for the ship-native provider cutover (schema 3).** The schema-2 system shipped under Beads epic `seer-login-epic-lyy`; this revision replaces the local bridge with provider clients inside `%seer` and moves provider accounts onto the ship. Beads epic `seer-login-epic-d5n` tracks delivery; its ten slices shipped on 2026-09-09 and two live-verification tasks remain. [README.md](README.md) documents the implemented protocol and runtime limitations and changes only as behaviors ship; installed tool definitions and source settle current behavior. Never call a tool that the installed desk does not advertise.
 
 ## Purpose and design decision
 
@@ -26,7 +26,7 @@ This inventory describes commit `3d3f96b` (schema 2, bridge-based execution), be
 | A Node bridge on the operator's computer polls four leased work queues (question, change, context, login) through MCP, signs mutations with nonce-bound HMAC proofs, supervises provider CLIs and login children, fetches web sources, and publishes the model catalog. | Remove the bridge, the paired-worker role, its 21 worker tools, the secret/nonce/lease/proof machinery, the systemd units, and the recovery CLI. Execution becomes ship events; the wire of each outbound request is the fence. |
 | Provider generation is fenced for every provider and version: `inspectProvider` never returns `supported` and `runProvider` always throws `PROVIDER_UNSUPPORTED`, because neither CLI can guarantee a no-tools, no-hooks envelope. | Call provider HTTP APIs directly. A request body that carries no `tools` field is the no-tools envelope; no CLI, hooks, or configuration participate. |
 | Sign-in runs the official CLIs on the bridge host; credentials stay in `~/.codex/auth.json` and `~/.claude/.credentials.json`; the ship stores only the public challenge. | Run the OAuth device (Codex) and paste-back PKCE (Claude) flows from the ship and store the resulting tokens in agent state. This is a deliberate reversal of the schema-2 rule that provider credentials never reach the ship. |
-| Login records have no expired state, and any failure after a provider child started is `OUTCOME_UNKNOWN` (beads `srrs-login-epic-tq2`, `srrs-login-epic-5bp`). | The ship owns every sign-in deadline and classifies provider error bodies into named failures. |
+| Login records have no expired state, and any failure after a provider child started is `OUTCOME_UNKNOWN` (beads `seer-login-epic-tq2`, `seer-login-epic-5bp`). | The ship owns every sign-in deadline and classifies provider error bodies into named failures. |
 | The bridge selects stacks/cards for library plans through bounded MCP pages (98,304 bytes, 40 calls, 6 stacks, 24 cards, 8 per stack) and freezes a `read_report`. | The packet builder selects from state directly under the same limits and records omissions; `read_report` and `remote-read-only` disappear as separate concepts. |
 | Web sources enter a durable queue that only the bridge drains, with DNS-pinned private-network rejection and redirect revalidation. | The ship fetches web sources itself. Hostname-level policy and byte/deadline caps move into Hoon; DNS-level rebinding checks are unavailable to the agent and are documented as an accepted residual risk. |
 | The Claude catalog is four hardcoded profiles; the Codex catalog is discovered through `codex debug models`. | Discover both catalogs over HTTP where the account allows it; a fixed list is labelled fixed. |
@@ -304,7 +304,7 @@ Browser and MCP views derive from the same records, validators, and packet build
 
 ### Durable implementation map
 
-Beads is the source of task status, acceptance criteria, and dependency edges. This table maps contracts to implementation slices of the ship-native cutover epic `srrs-login-epic-d5n` (slice N is `srrs-login-epic-d5n.N`); it is not another task checklist.
+Beads is the source of task status, acceptance criteria, and dependency edges. This table maps contracts to implementation slices of the ship-native cutover epic `seer-login-epic-d5n` (slice N is `seer-login-epic-d5n.N`); it is not another task checklist.
 
 | Slice | Contract owned |
 | --- | --- |
@@ -319,7 +319,7 @@ Beads is the source of task status, acceptance criteria, and dependency edges. T
 | 9 | Baseline gap closure that does not change contracts: plan-created provenance, live admission counts, published-only next actions, disclosed omissions on partial pages and oversized rows, `keep-learned`, lookup filters, packet inclusion reasons, unauthenticated redirect, GET crash catcher |
 | 10 | Removal and verification: delete the bridge, its tests, units, installer, and config; move the alignment canary to a developer-only tool with the schema-3 contract; README and prompt updates as each slice ships; Hoon tests for every boundary above; nuke/revive and MCP reimport on the development moons |
 
-The keyboard work `srrs-login-epic-0dj` and `srrs-anm` remains independently owned. Consult Beads for current status; completed evidence, receipt, plan, and sharing work is reused, not reopened under new names.
+The keyboard work `seer-login-epic-0dj` and `seer-anm` remains independently owned. Consult Beads for current status; completed evidence, receipt, plan, and sharing work is reused, not reopened under new names.
 
 Establish the schema-3 contracts and state shape first (slice 1). Accounts (2) and request discipline (3) then progress independently against those contracts; generation (4), plans (5), fetching (6), and catalog (7) consume both; surfaces (8) consume the resulting states; gap closure (9) runs in parallel with everything except slice 1; removal (10) is last. The integration owner serializes changes to shared Hoon state/action gates; a dependency graph is not permission for uncoordinated edits to the same file.
 

@@ -4793,7 +4793,7 @@
   %:  request:net  %'GET'  url
     :~  ['accept' 'text/html, text/plain;q=0.9, application/xhtml+xml;q=0.9, application/xml;q=0.8, */*;q=0.5']
         ['accept-language' 'en']
-        ['user-agent' 'Mozilla/5.0 (compatible; Seer/0.3; +https://github.com/ryjm/srrs)']
+        ['user-agent' 'Mozilla/5.0 (compatible; Seer/0.3; +https://github.com/ryjm/seer)']
     ==
     ~
   ==

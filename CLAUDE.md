@@ -109,6 +109,6 @@ validators and packet builders in `desk/lib/seer.hoon`, `seer-evidence.hoon`,
 - Tool names, parameters, and the orientation's capability fields are a
   contract: change `desk/lib/seer-mcp.hoon`, `tools/seer-tool-contract.json`,
   and the README together, then run the canary.
-- Track work with `bd` (Beads); the current epic is `srrs-login-epic-d5n`.
+- Track work with `bd` (Beads); use `bd ready` to find actionable work.
 - README claims describe shipped behavior only; SYSTEM_DESIGN.md holds the
   design rationale.

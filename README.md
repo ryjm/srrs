@@ -46,7 +46,7 @@ and URL-encoded forms. To send the literal text `%00`, use `%2500`.
 
 - This README is the operating guide for the shipped system. Start with the [agent operating guide](#agent-operating-guide) when driving Seer through MCP.
 - [System design](SYSTEM_DESIGN.md) explains the architecture, contract rationale, and acceptance scenarios. This README documents the implemented schema-3 protocol and its runtime limitations.
-- Beads epic `srrs-login-epic-d5n` holds the ship-native cutover plan and dependencies. Use `bd show srrs-login-epic-d5n` for the plan and `bd ready` for actionable repository work.
+- Use `bd ready` for actionable repository work and `bd list --type epic` for project plans.
 - [seer.org](seer.org) is the archived 2021 development log, not a current roadmap.
 
 The installed tool definitions and implementation determine current behavior. Documentation is not permission to call an unadvertised tool or bypass an approval boundary.

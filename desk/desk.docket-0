@@ -4,7 +4,7 @@
   color+0x40.5ebf
   image+'/apps/seer/tile.png'
   version+[0 2 0]
-  website+'https://github.com/ryjm/srrs'
+  website+'https://github.com/ryjm/seer'
   license+'MIT'
   site+/apps/seer
 ==

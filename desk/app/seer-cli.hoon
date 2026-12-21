@@ -424,7 +424,7 @@
     ++  help
       ^-  (quip card _state)
       =-  [[- ~] state]
-      (print:sh-out "see https://github.com/ryjm/srrs")
+      (print:sh-out "see https://github.com/ryjm/seer")
     --
   --
 ::
