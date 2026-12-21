@@ -2641,16 +2641,16 @@
 ::  reads, then deliver the actual %new-stack poke it sends itself.
 ::
 ++  import-lines
-  |=  lines=?(@t wain)
-  (import-bulk ag %bulk lines)
+  |=  lines=wain
+  (import-bulk ag %bulk %txt lines)
 ::
 ++  import-bulk
-  |=  [initial=agent:gall file=@ta lines=?(@t wain)]
+  |=  [initial=agent:gall file=@ta data=$%([%txt wain] [%js @t])]
   ^-  [status=@tas reason=@tas pokes=@ud cards=@ud]
   =/  attempt
     |.
     =/  core  initial
-    =/  cmd  (command-for core [%import-file /[file]/txt])
+    =/  cmd  (command-for core [%import-file /[file]/[-.data]])
     =^  moves  core  (on-poke:core %seer-action !>(cmd))
     =/  receipt  (~(got by receipts.operating:(saved core)) [epoch.cmd operation.cmd])
     =/  replay  (on-poke:core %seer-action !>(cmd))
@@ -2667,7 +2667,7 @@
     ^-  (unit (unit))
     ?+  pax  ~
       [%cy *]  ``[`0 ~]
-      [%cx *]  ``lines
+      [%cx *]  ``+.data
     ==
   ?>  ?=(%0 -.result)
   ;;([@tas @tas @ud @ud] product.result)
@@ -2677,8 +2677,8 @@
   =/  core  (do ag [%new-stack %bulk 'Existing' ~])
   =/  lines  ~['Question\09Answer']
   ;:  weld
-    (expect-eq !>([%ok %ok 1 1]) !>((import-bulk ag 'Bulk' lines)))
-    (expect-eq !>([%conflict %stack-id-in-use 0 0]) !>((import-bulk core 'Bulk' lines)))
+    (expect-eq !>([%ok %ok 1 1]) !>((import-bulk ag 'Bulk' %txt lines)))
+    (expect-eq !>([%conflict %stack-id-in-use 0 0]) !>((import-bulk core 'Bulk' %txt lines)))
   ==
 ::
 ::  A successful one-shot watch returns one direct noun, then a kick.
@@ -2786,11 +2786,14 @@
 ::
 ++  test-import-file-bytes
   ^-  tang
+  ::  Use an atom mark for bytes that %txt loses when splitting at LF.
+  =/  text  'Café\09un\0d\0aThé\09deux'
   =/  bad  (cat 3 'Question\09' 0xc3)
-  =/  nul  (import-lines 'First\09one\00\0aSecond\09two')
+  =/  nul  (import-bulk ag %bulk %js 'First\09one\00\0aSecond\09two')
   ;:  weld
-    (expect-eq !>([%ok %ok 1 2]) !>((import-lines 'Café\09un\0d\0aThé\09deux')))
-    (expect-eq !>([%invalid %invalid-utf8 0 0]) !>((import-lines bad)))
+    (expect-eq !>([%ok %ok 1 2]) !>((import-lines (to-wain:format text))))
+    (expect-eq !>([%ok %ok 1 2]) !>((import-bulk ag %bulk %js text)))
+    (expect-eq !>([%invalid %invalid-utf8 0 0]) !>((import-bulk ag %bulk %js bad)))
     (expect-eq !>([%invalid %invalid-utf8 0 0]) !>((import-lines ~['First\09one' bad])))
     (expect-eq !>([%invalid 0 0]) !>([status.nul pokes.nul cards.nul]))
   ==

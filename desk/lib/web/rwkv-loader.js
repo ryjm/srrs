@@ -107,9 +107,9 @@
   }
 
   // The engine in a Web Worker, so a long replay never blocks the page.
-  // makeWorker() returns a worker running serveEngine. The worker gets the
-  // bytes run() checked against the manifest once, and keeps the engine,
-  // with the state of its last replay, for every predict until close().
+  // makeWorker() returns a worker running serveEngine. It takes ownership
+  // of the verified file buffers and keeps the engine and last replay
+  // until close().
   // One request is in flight at a time.
   function workerEngine(makeWorker) {
     return function (engineBytes, weightBytes) {
@@ -128,11 +128,11 @@
         }
         settle({ error: ended });
       }
-      async function ask(message) {
+      async function ask(message, transfer) {
         if (ended) throw new Error(ended);
         var data = await new Promise(function (resolve) {
           waiting = resolve;
-          worker.postMessage(message);
+          worker.postMessage(message, transfer);
         });
         if (data && data.error) throw new Error(data.error);
         if (!data || (message.engine ? data.loaded !== true : data.rows === undefined)) {
@@ -149,7 +149,10 @@
         },
         close: function () { end("rwkv: engine closed"); },
       };
-      return ask({ engine: engineBytes, weights: weightBytes }).then(
+      return ask(
+        { engine: engineBytes, weights: weightBytes },
+        [engineBytes.buffer, weightBytes.buffer],
+      ).then(
         function () { return engine; },
         function (err) { engine.close(); throw err; },
       );
