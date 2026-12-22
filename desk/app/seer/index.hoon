@@ -1158,6 +1158,7 @@
                   "use strict";
                   document.documentElement.classList.add("kb");
                   var done = 0;
+                  var progress = 0;
                   var open = {};
                   var prefix = "";
                   var prefixTimer = null;
@@ -1732,14 +1733,11 @@
                       var bar = q("[data-progress]");
                       var fill = q("[data-progress-fill]");
                       if (bar && fill && total > 0) {
+                        r.toggleAttribute("data-finished", !left && progress < 1);
+                        fill.style.setProperty("--from", progress);
+                        progress = done / total;
+                        fill.style.transform = "scaleX(" + progress + ")";
                         bar.hidden = false;
-                        fill.style.width =
-                          String(Math.round(100 * done / total)) + "%";
-                      }
-                      var tally = q("[data-done]");
-                      if (tally && done > 0) {
-                        tally.hidden = false;
-                        tally.textContent = String(done) + " down · ";
                       }
                       var fresh = q("[data-fresh]");
                       var full = q("[data-complete]");
@@ -1749,12 +1747,12 @@
                         var line = q("[data-complete-line]");
                         if (line) {
                           var noun = done === 1 ? " card" : " cards";
-                          line.textContent = String(done) + noun
-                            + " reviewed. Missed cards return here in moments.";
+                          line.textContent = String(done) + noun + " reviewed.";
                         }
                       }
                     } else {
                       done = 0;
+                      progress = 0;
                     }
                     forgetReveals();
                     qa("details[data-persist]").forEach(function (d) {
@@ -1791,10 +1789,6 @@
                       ? e.target.closest(".item-summary")
                       : null;
                     if (summary) { focusTarget(summary); }
-                    var b = e.target && e.target.closest
-                      ? e.target.closest("[data-help-open]")
-                      : null;
-                    if (b) { help(true); }
                     var pick = e.target && e.target.closest
                       ? e.target.closest("a.clay-file")
                       : null;
@@ -2157,6 +2151,29 @@
                   }
                 });
                 '''
+        ;script:'''
+                // The grades occupy the reveal button's exact rectangle.
+                // Keyboard activation and grade shortcuts have detail zero.
+                document.addEventListener("click", function (event) {
+                  if (event.detail === 0) return;
+                  const flip = event.target.closest("details.flip");
+                  if (!flip) return;
+                  if (!flip.open && event.target.closest(".flip-bar")) {
+                    flip.pointerGradeAfter = event.timeStamp + 300;
+                  } else if (event.timeStamp < flip.pointerGradeAfter
+                             && event.target.closest(".grade-row button")) {
+                    event.preventDefault();
+                  }
+                }, true);
+                '''
+        ;script:'''
+                document.addEventListener("keydown", function () {
+                  document.documentElement.dataset.kbd = "";
+                }, true);
+                document.addEventListener("pointerdown", function () {
+                  delete document.documentElement.dataset.kbd;
+                }, true);
+                '''
         ;style:'''
                :root {
                  color-scheme: light dark;
@@ -2505,214 +2522,6 @@
                  padding: 1rem 1.2rem;
                }
                .answer { white-space: pre-wrap; }
-               .review-session { margin: 0 auto; max-width: 720px; }
-               .session-bar {
-                 align-items: baseline;
-                 display: flex;
-                 gap: 1rem;
-                 justify-content: space-between;
-               }
-               .session-title {
-                 font-size: 1.02rem;
-                 font-weight: 650;
-                 letter-spacing: -.01em;
-                 line-height: 1.2;
-               }
-               .session-tally {
-                 color: var(--muted);
-                 font-size: .75rem;
-                 font-variant-numeric: tabular-nums;
-               }
-               .tally-done { color: var(--ink); }
-               .session-progress {
-                 background: var(--line);
-                 border-radius: var(--r-pill);
-                 height: 3px;
-                 margin-top: .7rem;
-                 overflow: hidden;
-               }
-               .session-progress-fill {
-                 background: var(--accent);
-                 border-radius: var(--r-pill);
-                 height: 100%;
-                 transition: width .45s cubic-bezier(.22, .9, .3, 1);
-                 width: 0;
-               }
-               .review-card {
-                 background: var(--card);
-                 border: 0;
-                 border-radius: var(--r-card);
-                 box-shadow: var(--shadow-card);
-                 margin-top: 1.1rem;
-                 outline: none;
-                 overflow: hidden;
-               }
-               .review-top {
-                 align-items: center;
-                 border-bottom: 1px solid var(--line);
-                 display: flex;
-                 gap: 1rem;
-                 justify-content: space-between;
-                 padding: .85rem 1.15rem;
-               }
-               .review-origin { display: grid; gap: .3rem; min-width: 0; }
-               .review-title {
-                 font-size: .92rem;
-                 font-weight: 650;
-                 letter-spacing: -.01em;
-                 line-height: 1.3;
-                 overflow-wrap: anywhere;
-               }
-               .review-stack {
-                 color: var(--muted);
-                 font-size: .75rem;
-                 overflow-wrap: anywhere;
-               }
-               .review-prompt {
-                 display: flex;
-                 flex-direction: column;
-                 font: clamp(1.375rem, 1.1rem + 1.2vw, 1.875rem)/1.4 var(--font-card);
-                 font-optical-sizing: auto;
-                 justify-content: safe center;
-                 min-height: clamp(12rem, 30vh, 18rem);
-                 overflow-wrap: anywhere;
-                 padding: 2.2rem max(2rem, calc((100% - 40rem) / 2));
-                 text-align: center;
-                 white-space: pre-wrap;
-               }
-               details.flip > .flip-bar {
-                 align-items: center;
-                 background: var(--accent);
-                 color: var(--on-accent);
-                 cursor: pointer;
-                 display: flex;
-                 font-size: .92rem;
-                 font-weight: 650;
-                 gap: .6rem;
-                 justify-content: center;
-                 list-style: none;
-                 min-height: 3.3rem;
-                 padding: .8rem 1.2rem;
-                 text-align: center;
-               }
-               details.flip > .flip-bar::-webkit-details-marker {
-                 display: none;
-               }
-               details.flip > .flip-bar .key-hint {
-                 border-color: var(--line-strong);
-                 color: var(--on-accent);
-                 opacity: .8;
-               }
-               details.flip .flip-hide { display: none; }
-               details.flip[open] > .flip-bar {
-                 background: transparent;
-                 border-bottom: 1px solid var(--line);
-                 color: var(--muted);
-                 font-size: .78rem;
-                 font-weight: 550;
-                 min-height: 2.5rem;
-                 padding: .45rem 1.2rem;
-               }
-               details.flip[open] > .flip-bar .flip-show { display: none; }
-               details.flip[open] > .flip-bar .flip-hide { display: inline; }
-               details.flip[open] > .flip-bar .key-hint { display: none; }
-               .review-answer {
-                 font: 1.125rem/1.6 var(--font-card);
-                 max-height: 46vh;
-                 overflow: auto;
-                 overflow-wrap: anywhere;
-                 padding: 1.7rem max(2rem, calc((100% - 40rem) / 2));
-                 scrollbar-color: var(--line-strong) transparent;
-                 scrollbar-width: thin;
-                 text-align: center;
-                 white-space: pre-wrap;
-               }
-               .review-answer::-webkit-scrollbar { width: 8px; }
-               .review-answer::-webkit-scrollbar-thumb {
-                 background: var(--line-strong);
-                 border-radius: var(--r-control);
-               }
-               .grade-row {
-                 background: var(--line);
-                 border-top: 1px solid var(--line);
-                 display: grid;
-                 gap: 1px;
-                 grid-template-columns: repeat(4, minmax(0, 1fr));
-               }
-               .grade-row form { display: block; margin: 0; min-width: 0; }
-               details.flip > .flip-bar:focus-visible,
-               .grade-btn:focus-visible {
-                 outline-offset: -3px;
-               }
-               .grade-btn {
-                 background: var(--surface);
-                 border: 0;
-                 border-radius: 0;
-                 color: var(--ink);
-                 display: grid;
-                 gap: .1rem;
-                 min-height: 3.4rem;
-                 padding: .55rem .3rem;
-                 place-items: center;
-                 position: relative;
-                 width: 100%;
-               }
-               .grade-btn:disabled { cursor: default; opacity: .55; }
-               .grade-btn:active { transform: translateY(1px); }
-               .grade-name { font-size: .875rem; font-weight: 650; }
-               .grade-good { background: var(--accent); color: var(--on-accent); }
-               .grade-btn .key-hint {
-                 position: absolute;
-                 right: .5rem;
-                 top: .45rem;
-               }
-               .grade-good .key-hint {
-                 border-color: var(--line-strong);
-                 color: var(--on-accent);
-                 opacity: .75;
-               }
-               details.flip[open] > .review-answer {
-                 animation: seer-reveal .34s cubic-bezier(.19, .85, .3, 1) both;
-               }
-               details.flip[open] > .grade-row {
-                 animation: seer-reveal .34s cubic-bezier(.19, .85, .3, 1) .04s
-                   both;
-               }
-               @keyframes seer-reveal {
-                 from {
-                   filter: blur(3px);
-                   opacity: 0;
-                   transform: translateY(5px);
-                 }
-               }
-               details.assistant {
-                 background: var(--surface);
-                 border: 1px solid var(--line);
-                 border-radius: var(--r-panel);
-                 margin-top: 1rem;
-                 overflow: hidden;
-               }
-               .assistant-bar {
-                 align-items: center;
-                 cursor: pointer;
-                 display: flex;
-                 gap: .8rem;
-                 justify-content: space-between;
-                 list-style: none;
-                 min-height: 3.1rem;
-                 padding: .7rem 1.15rem;
-               }
-               .assistant-bar::-webkit-details-marker { display: none; }
-               .assistant-label { font-size: .88rem; font-weight: 650; }
-               .assistant-body {
-                 border-top: 1px solid var(--line);
-                 padding: 1.15rem;
-               }
-               .assistant-body .ai-card {
-                 border-top: 0;
-                 margin-top: 0;
-                 padding-top: 0;
-               }
                .key-hint {
                  border: 1px solid var(--line);
                  border-radius: var(--r-control);
@@ -2722,35 +2531,16 @@
                  line-height: 1;
                  padding: .18rem .32rem;
                }
-               .key-line {
-                 color: var(--muted);
-                 display: none;
-                 font-size: .75rem;
-                 gap: .45ch;
-                 justify-content: center;
-                 margin-top: 1rem;
-               }
-               .linkish {
-                 background: none;
-                 border: 0;
-                 color: var(--muted);
-                 cursor: pointer;
-                 font: inherit;
-                 min-height: 0;
-                 padding: 0;
-                 text-decoration: underline;
-                 text-underline-offset: 3px;
-               }
                /* Keyboard hints show only where the keys work: the script is
                   running and the primary pointer is a mouse or trackpad. A
                   phone or tablet never sees them, whatever its width. */
                @media (hover: hover) and (pointer: fine) {
                  html.kb .key-hint, html.kb .nav-key { display: inline-block; }
-                 html.kb .key-line, html.kb .key-hint-button { display: flex; }
+                 html.kb .key-hint-button { display: flex; }
                  /* The bottom tab bar and the fixed utility nav have no room. */
                  @media (max-width: 650px) {
                    html.kb .nav-key, html.kb .key-hint-button,
-                   html.kb .key-hint, html.kb .key-line { display: none; }
+                   html.kb .key-hint { display: none; }
                  }
                }
                dialog.key-help {
@@ -3277,11 +3067,6 @@
                  }
                  .thinking-dots span { opacity: .55; transform: none; }
                  .is-thinking::before { display: none; }
-                 details.flip[open] > .review-answer,
-                 details.flip[open] > .grade-row {
-                   animation: none;
-                 }
-                 .session-progress-fill { transition: none; }
                  .item { transition: none; }
                }
                @media (max-width: 850px) {
@@ -3424,26 +3209,6 @@
                    font-size: .875rem; margin-bottom: 1rem;
                    padding: .75rem .85rem;
                  }
-                 .review-session { max-width: none; }
-                 .session-title { font-size: 1rem; }
-                 .review-card { margin-top: .9rem; }
-                 .review-top { padding: .8rem 1rem; }
-                 .review-prompt {
-                   min-height: clamp(9rem, 24vh, 13rem);
-                   padding: 1.6rem 1.1rem;
-                 }
-                 details.flip > .flip-bar {
-                   font-size: .95rem;
-                   min-height: 3.6rem;
-                 }
-                 details.flip[open] > .flip-bar { min-height: 2.6rem; }
-                 .review-answer {
-                   max-height: 38vh;
-                   padding: 1.35rem 1.1rem;
-                 }
-                 .grade-btn { min-height: 3.9rem; }
-                 .grade-name { font-size: .875rem; }
-                 .assistant-bar { min-height: 3.5rem; }
                  .review-done { padding: 3.2rem .5rem 1rem; }
                  details.reveal > summary {
                    min-height: 3.4rem;
@@ -4056,21 +3821,6 @@
                    color: var(--muted);
                  }
                  .stack-link:hover { background: var(--surface-2); }
-                 details.flip > .flip-bar:hover { filter: invert(12%); }
-                 details.flip[open] > .flip-bar:hover {
-                   color: var(--ink);
-                   filter: none;
-                 }
-                 .grade-btn:hover { background: var(--surface-2); filter: none; }
-                 .grade-again:hover .grade-name { color: var(--danger); }
-                 .grade-hard:hover .grade-name { color: var(--warn); }
-                 .grade-easy:hover .grade-name { color: var(--ok); }
-                 .grade-good:hover {
-                   background: var(--accent);
-                   filter: invert(12%);
-                 }
-                 .assistant-bar:hover { background: var(--surface-2); }
-                 .linkish:hover { color: var(--ink); filter: none; }
                  .breadcrumb:hover { color: var(--ink); }
                  .item:hover { border-color: var(--line-strong); }
                  .item-summary:hover { background: var(--surface-2); }
@@ -4116,6 +3866,173 @@
                kbd { font-family: var(--font-ui); }
                code, pre { font-family: var(--font-mono); }
                ::placeholder { color: var(--muted); opacity: 1; }
+               '''
+        ;style:'''
+               .review-session { margin: 0 auto; max-width: 45rem; }
+               .session-bar { display: flex; gap: .5rem; align-items: baseline; }
+               .session-title { line-height: 1.2; }
+               .session-tally { color: var(--muted); font-size: 1rem; }
+               .session-progress {
+                 height: 3px;
+                 margin: .625rem 0 1rem;
+                 background: var(--line);
+               }
+               .session-progress-fill {
+                 height: 100%;
+                 background: var(--accent);
+                 transform-origin: left;
+                 transform: scaleX(0);
+                 transition: transform 200ms var(--ease-out);
+               }
+               @starting-style {
+                 .session-progress-fill { transform: scaleX(var(--from, 0)) !important; }
+               }
+               .review-card {
+                 --dock-h: 4.5rem;
+                 display: grid;
+                 grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.3fr);
+                 height: max(22rem, min(34rem, 100dvh - 12rem));
+                 background: var(--card);
+                 border: 0;
+                 border-radius: var(--r-card);
+                 box-shadow: var(--shadow-card);
+                 overflow-wrap: anywhere;
+               }
+               .review-origin {
+                 display: flex;
+                 align-items: baseline;
+                 justify-content: space-between;
+                 gap: 1rem;
+                 max-height: 4.75rem;
+                 overflow: auto;
+                 padding: 1.25rem 1.5rem .25rem;
+               }
+               .review-stack { color: var(--muted); font-size: .875rem; text-align: end; }
+               .review-prompt, .review-answer {
+                 overflow: auto;
+                 overscroll-behavior: contain;
+                 padding: 1rem 1.5rem;
+                 scrollbar-width: thin;
+                 scrollbar-color: var(--edge) transparent;
+                 white-space: pre-wrap;
+                 text-align: start;
+               }
+               .review-prompt {
+                 display: grid;
+                 align-content: safe center;
+                 font: clamp(1.375rem, 1.1rem + 1.2vw, 1.875rem)/1.4 var(--font-card);
+                 font-optical-sizing: auto;
+               }
+               details.flip { position: relative; border-top: 1px solid var(--line); }
+               .flip-bar, .grade-row {
+                 position: absolute;
+                 inset: auto .5rem .5rem;
+                 height: var(--dock-h);
+               }
+               .flip-bar {
+                 display: flex;
+                 align-items: center;
+                 justify-content: center;
+                 gap: .6rem;
+                 cursor: pointer;
+                 border-radius: var(--r-control);
+                 background: var(--accent);
+                 color: var(--on-accent);
+                 font-weight: 650;
+                 list-style: none;
+               }
+               .flip-bar::-webkit-details-marker, .assistant-bar::-webkit-details-marker { display: none; }
+               .flip-hide, details.flip[open] .flip-show, html.kb details.flip[open] .flip-bar .key-hint { display: none; }
+               details.flip[open] .flip-hide { display: inline; }
+               details.flip[open] .flip-bar {
+                 inset: 0 .5rem auto auto;
+                 height: 2.75rem;
+                 padding-inline: .75rem;
+                 font-size: .875rem;
+                 font-weight: 500;
+                 background: transparent;
+                 color: var(--muted);
+               }
+               .review-answer {
+                 position: absolute;
+                 inset: 2.75rem 0 calc(var(--dock-h) + .5rem);
+                 padding-top: 0;
+                 font: 1.125rem/1.6 var(--font-card);
+               }
+               .grade-row {
+                 display: grid;
+                 grid-template-columns: repeat(4, minmax(0, 1fr));
+                 gap: .5rem;
+               }
+               .grade-btn {
+                 position: relative;
+                 display: grid;
+                 align-content: center;
+                 gap: .2rem;
+                 padding: .25rem;
+                 border-color: var(--line);
+                 background: var(--card);
+                 color: var(--ink);
+                 font-size: .9375rem;
+               }
+               .grade-good { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+               .interval { font-size: .8125rem; font-weight: 500; color: var(--muted); }
+               .grade-good .interval, .grade-good .key-hint, .flip-bar .key-hint { color: inherit; }
+               .grade-btn .key-hint { position: absolute; top: .4rem; right: .4rem; }
+               .grade-good .key-hint, .flip-bar .key-hint { border-color: currentColor; }
+               .assistant-bar {
+                 display: flex;
+                 align-items: center;
+                 justify-content: center;
+                 gap: .75rem;
+                 min-height: 2.75rem;
+                 margin-top: .5rem;
+                 cursor: pointer;
+                 color: var(--muted);
+                 text-decoration: none;
+                 list-style: none;
+                 font-size: .9375rem;
+               }
+               .assistant-body { padding-block: 1rem; }
+               .assistant-body .ai-card { border: 0; padding: 0; margin: 0; }
+               @media (max-width: 920px) { html.kb .grade-btn .key-hint { display: none; } }
+               @media (max-width: 650px) {
+                 .review-card {
+                   --dock-h: 4rem;
+                   height: max(22rem, 100dvh - 13.9rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+                 }
+                 .grade-row { gap: .25rem; }
+                 .review-origin, .review-prompt, .review-answer { padding-inline: 1rem; }
+                 .review-origin { flex-direction: column; gap: .2rem; padding-top: 1rem; }
+                 .review-stack { text-align: start; }
+               }
+               @media (hover: hover) and (pointer: fine) {
+                 details.flip:not([open]) > .flip-bar:hover, .grade-good:hover { filter: brightness(1.12); }
+                 details.flip[open] > .flip-bar:hover, .assistant-bar:hover { color: var(--ink); }
+                 .grade-btn:not(.grade-good):hover { background: var(--surface-2); filter: none; }
+               }
+               button, .button { transition: transform 120ms var(--ease-out); }
+               button:active, .button:active { transform: scale(.97); }
+               .review-answer { transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); }
+               .grade-row { transition: opacity 120ms var(--ease-out); }
+               .flip::details-content { transition: content-visibility 160ms allow-discrete; }
+               .flip:not([open]) .review-answer { opacity: 0; transform: translateY(4px); }
+               .flip:not([open]) .grade-row { opacity: 0; pointer-events: none; }
+               @starting-style {
+                 .flip[open] .review-answer { opacity: 0; transform: translateY(4px); }
+                 .flip[open] .grade-row { opacity: 0; }
+               }
+               html[data-kbd] .review-answer, html[data-kbd] .grade-row,
+               html[data-kbd] .flip::details-content { transition: none; }
+               [data-finished] .done-block { transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); }
+               @starting-style {
+                 [data-finished] .done-block { opacity: 0; transform: translateY(8px); }
+               }
+               @media (prefers-reduced-motion: reduce) {
+                 button:active, .button:active, .review-answer, [data-finished] .done-block { transform: none !important; }
+                 button, .button, .session-progress-fill, .flip::details-content { transition: none; }
+                 .review-answer, [data-finished] .done-block { transition: opacity 120ms; }
+               }
                '''
       ==
       ;body
@@ -4747,19 +4664,12 @@
       ;*  rwkv-loader
       ;header.session-bar
         ;h1.session-title: Review
-        ;p.session-tally
-          ;span.tally-done(data-done "", hidden "");
-          ;span.tally-left: {<total>} to go
-        ==
+        ;span.session-tally: · {<total>} left
       ==
-      ;div.session-progress(data-progress "", hidden "", aria-hidden "true")
+      ;div.session-progress(data-progress "", aria-hidden "true")
         ;div.session-progress-fill(data-progress-fill "");
       ==
       ;+  (review-card i.reviews (need head-revision))
-      ;p.key-line
-        ;span: space to flip · 1–4 to grade ·
-        ;button.linkish(type "button", data-help-open ""): ? shortcuts
-      ==
     ==
   ::
   ::  +rwkv-loader: the browser rwkv engine, only when an artifact is set
@@ -4772,11 +4682,6 @@
   ::
   ++  review-empty
     ^-  manx
-    =/  fresh-copy=tape
-      ;:  weld
-        "Every card is scheduled. Cards you miss return here "
-        "on their own."
-      ==
     ;section#session.review-session
       =data-review     ""
       =data-remaining  "0"
@@ -4793,10 +4698,12 @@
       ;header.session-bar
         ;h1.session-title: Review
       ==
+      ;div.session-progress(data-progress "", hidden "", aria-hidden "true")
+        ;div.session-progress-fill(data-progress-fill "");
+      ==
       ;div.review-done(hx-target "#seer-app", hx-select "#seer-app", hx-push-url "true", hx-swap "outerHTML show:top", hx-indicator "#request-status")
         ;div.done-block(data-fresh "")
-          ;h2.done-title: Nothing to review
-          ;p.done-copy: {fresh-copy}
+          ;h2.done-title: All caught up.
           ;a.button.secondary(href "/apps/seer/stacks"): Open library
         ==
         ;div.done-block(data-complete "", hidden "")
@@ -4846,7 +4753,6 @@
             ;strong.review-title(dir "auto"): {(trip title.content.current)}
             ;span.review-stack: {origin}
           ==
-          ;span.pill: box {<box.learn.current>}
         ==
         ;div.review-prompt(dir "auto"): {(trip (clean-body:effects front.content.current))}
         ;details.flip
@@ -4858,10 +4764,10 @@
           ==
           ;div.review-answer(dir "auto"): {(trip (clean-body:effects back.content.current))}
           ;div.grade-row
-            ;+  (grade-form rev revision "again" "Again" "1")
-            ;+  (grade-form rev revision "hard" "Hard" "2")
-            ;+  (grade-form rev revision "good" "Good" "3")
-            ;+  (grade-form rev revision "easy" "Easy" "4")
+            ;+  (grade-form rev revision box.learn.current %again "Again" "1")
+            ;+  (grade-form rev revision box.learn.current %hard "Hard" "2")
+            ;+  (grade-form rev revision box.learn.current %good "Good" "3")
+            ;+  (grade-form rev revision box.learn.current %easy "Easy" "4")
           ==
         ==
       ==
@@ -4873,6 +4779,8 @@
     ^-  manx
     =/  rows=(list [@tas card-question])
       (card-questions who.rev stack.rev item.rev)
+    ?:  ?&(?=(~ available-models) ?=(~ rows))
+      ;a.assistant-bar(href "/apps/seer/settings"): Ask about this card · Settings
     =/  waiting=?  (questions-waiting rows)
     =/  card-key=tape
       ;:  weld
@@ -4888,7 +4796,7 @@
     :-  [%details attrs]
     :~
       ;summary.assistant-bar
-        ;span.assistant-label: Assistant
+        ;span.assistant-label: Ask about this card
         ;span#assistant-status
           ;+  ?:  waiting
                 ;span.pill.thinking-pill: thinking
@@ -5316,8 +5224,14 @@
     ==
   ::
   ++  grade-form
-    |=  [rev=review revision=@t value=tape label=tape key=tape]
+    |=  [rev=review revision=@t box=@ grade=recall-grade label=tape key=tape]
     ^-  manx
+    =/  value  (trip grade)
+    =/  next=@  ?:(=(grade %again) 0 ?:(?&(=(grade %easy) =(box 0)) 2 +(box)))
+    =/  interval=tape
+      ?:  loader  ""
+      ?:  (gte next 4)  ""
+      (snag next `(list tape)`~["5 sec" "15 min" "1 day" "6 days"])
     ;form.grade
       =method           "post"
       =action           "/apps/seer/actions/conditional-answer"
@@ -5334,7 +5248,9 @@
       ;input(type "hidden", name "answer", value value);
       ;button(type "submit", class (weld "grade-btn grade-" value))
         ;span.grade-name: {label}
-        ;kbd.key-hint: {key}
+        ;+  ?:  =("" interval)  ;span.hidden;
+            ;span.interval: {interval}
+        ;kbd.key-hint(aria-hidden "true"): {key}
       ==
     ==
   ::

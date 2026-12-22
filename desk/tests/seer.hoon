@@ -2055,7 +2055,36 @@
     (check rows ">0 cards<")
     (check rows ">2 cards<")
     (check (render ag [%subscriptions ~]) ">subscriptions<")
-    (check (trip q:(need data.review)) ">1 to go<")
+    (check (trip q:(need data.review)) ">· 1 left<")
+  ==
+::
+++  test-review-interval-previews
+  ^-  tang
+  =/  previews
+    |=  [box=@ loader=?]
+    ^-  (list @t)
+    =/  row  (create-item:effects ~zod fixed-now [%new-item ~zod ~zod %s1 %c1 'Time' *perm-config 'Front' 'Back'])
+    =/  items  (malt ~[[%c1 row(box.learn box)]])
+    =/  parent  (create-stack:effects [~zod 'Notes' %s1 %none fixed-now fixed-now] items)
+    =/  html
+      %-  en-xml:html
+      %:  render:index
+        ~zod  (malt ~[[%s1 parent]])  ~  ~  ~  ~  *evidence-state  ~  ~  ~  ~[[~zod %s1 %c1]]  `'revision'
+        [%review ~]  ~  ~  ~  ~  ~  ~  ~  *agent-state  *learning-state  ~  loader
+      ==
+    =/  tag  "class=\"interval\">"
+    |-  ^-  (list @t)
+    =/  at  (find tag html)
+    ?~  at  ~
+    =/  rest  (slag (add u.at (lent tag)) html)
+    :-  (crip (scag (need (find "<" rest)) rest))
+    $(html rest)
+  ;:  weld
+    (expect-eq !>(~['5 sec' '15 min' '15 min' '1 day']) !>((previews 0 %.n)))
+    (expect-eq !>(~['5 sec' '6 days' '6 days' '6 days']) !>((previews 2 %.n)))
+    (expect-eq !>(~['5 sec']) !>((previews 3 %.n)))
+    (expect-eq !>(~['5 sec']) !>((previews 7 %.n)))
+    (expect-eq !>(~) !>((previews 0 %.y)))
   ==
 ::
 ++  test-review-count-is-decimal
