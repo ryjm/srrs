@@ -1179,8 +1179,7 @@
                     "[data-review-card]",
                     "[data-key-item]",
                     "[data-key-form]",
-                    ".form-panel form",
-                    ".compose-body form",
+                    ".card-form",
                     ".ai-form",
                     ".command-form"
                   ].join(",");
@@ -1473,6 +1472,8 @@
                       || q(".item[open]");
                     if (scope && scope.matches && scope.matches(".item")) {
                       scope.open = true;
+                      var panel = scope.querySelector(".card-assistant");
+                      if (panel) { panel.open = true; }
                     }
                     var field = scope && scope.querySelector
                       ? scope.querySelector(".ai-form textarea")
@@ -2130,10 +2131,16 @@
                     const field = event.target;
                     const form = field.closest("form[data-slug]");
                     if (!form) return;
+                    const title = form.elements.namedItem("title");
                     const id = form.elements.namedItem("name");
-                    if (field === id) id.toggleAttribute("data-manual", !!id.value);
+                    if (field === title || field === id) {
+                      field.toggleAttribute("data-manual", !!field.value);
+                    }
+                    if (field.name === "front" && !title.hasAttribute("data-manual")) {
+                      title.value = field.value.trim().split(String.fromCharCode(10), 1)[0].slice(0, 80);
+                    }
                     if (field !== id && !id.hasAttribute("data-manual")) {
-                      id.value = slug(form.elements.namedItem("title").value, form.dataset.slug);
+                      id.value = slug(title.value, form.dataset.slug);
                     }
                     form.querySelector("[data-address]").textContent = id.value;
                   });
@@ -2141,6 +2148,55 @@
                     const fold = event.target.closest("details.address");
                     if (fold) fold.open = true;
                   }, true);
+                })();
+                '''
+        ;script:'''
+                (function () {
+                  const wide = matchMedia("(min-width: 1100px)");
+                  function inspect() {
+                    const list = document.querySelector(".stack-layout .item-list");
+                    if (!list || !wide.matches || list.querySelector(":scope > details[open]")) return;
+                    const first = list.querySelector(".item") || list.querySelector(".card-composer");
+                    if (first) first.open = true;
+                  }
+                  document.addEventListener("DOMContentLoaded", inspect);
+                  wide.addEventListener("change", inspect);
+                  document.addEventListener("htmx:afterSettle", function (event) {
+                    const form = event.detail.requestConfig.elt;
+                    const add = document.querySelector(".card-composer");
+                    if (add && form.matches("form.card-form")) {
+                      add.open = true;
+                      add.querySelector('[name="front"]').focus();
+                    } else if (event.target.id === "seer-app") {
+                      inspect();
+                    }
+                  });
+                  document.addEventListener("focusin", function (event) {
+                    if (wide.matches && document.documentElement.hasAttribute("data-kbd") &&
+                        event.target.matches('.item[name="inspector"] > .item-summary')) {
+                      event.target.parentElement.open = true;
+                    }
+                  });
+                  document.addEventListener("toggle", function (event) {
+                    if (event.target.open && event.target.matches(".card-composer")) {
+                      event.target.querySelector('[name="front"]').focus();
+                      if (!wide.matches) event.target.scrollIntoView({ block: "start" });
+                    }
+                  }, true);
+                  document.addEventListener("keydown", function (event) {
+                    if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.isComposing) return;
+                    const form = event.target.closest(".card-form");
+                    if (!form) return;
+                    event.preventDefault();
+                    if (!event.repeat) form.requestSubmit();
+                  });
+                  document.addEventListener("click", function (event) {
+                    if (!event.target.matches(".assist-edit")) return;
+                    const panel = event.target.closest(".item").querySelector(".card-assistant");
+                    panel.open = true;
+                    panel.querySelector('[name="mode"]').value = "edit";
+                    panel.querySelector('[name="question"]').focus();
+                  });
                 })();
                 '''
         ;style:'''
@@ -2414,7 +2470,6 @@
                  border-radius: var(--r-panel);
                  padding: 1.15rem;
                }
-               .form-panel { display: grid; gap: 1rem; margin-top: 1.5rem; }
                .form-head { display: grid; gap: .25rem; }
                .two {
                  display: grid;
@@ -2578,133 +2633,6 @@
                  text-decoration: none;
                }
                .action-row { display: flex; flex-wrap: wrap; gap: .55rem; }
-               .stack-layout {
-                 align-items: start;
-                 display: grid;
-                 gap: 1rem;
-                 grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem);
-                 margin-top: 1.5rem;
-               }
-               .editor-column { display: grid; gap: 1rem; min-width: 0; }
-               .editor-column .section { margin-top: 0; }
-               .item-list {
-                 align-items: start;
-                 display: grid;
-                 gap: .75rem;
-                 grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-                 min-width: 0;
-               }
-               .item {
-                 background: var(--surface);
-                 border: 1px solid var(--line);
-                 border-radius: var(--r-panel);
-                 min-width: 0;
-                 overflow: hidden;
-                 position: relative;
-                 transition: border-color 160ms var(--ease-out),
-                   background-color 160ms var(--ease-out);
-               }
-               .item[open] { border-color: var(--line-strong); }
-               .item[open] {
-                 grid-column: 1 / -1;
-                 min-width: 0;
-               }
-               .item[data-vim-selected] {
-                 background: var(--cursor-tint);
-                 border-color: var(--cursor);
-               }
-               .item[data-vim-selected] .item-id { color: var(--ink); }
-               .item[data-vim-selected] .item-toggle {
-                 border-color: var(--cursor);
-                 color: var(--ink);
-               }
-               .item-summary {
-                 align-items: start;
-                 cursor: pointer;
-                 display: flex;
-                 gap: 1rem;
-                 justify-content: space-between;
-                 list-style: none;
-                 min-height: 7.25rem;
-                 padding: 1rem;
-               }
-               .item-summary::-webkit-details-marker { display: none; }
-               .item[open] .item-summary { min-height: 0; }
-               .item-copy { display: grid; gap: .55rem; min-width: 0; }
-               .item-id {
-                 color: var(--muted);
-                 font-family: var(--font-mono);
-                 font-size: .75rem;
-                 overflow-wrap: anywhere;
-               }
-               .item-title {
-                 font-size: .98rem;
-                 font-weight: 650;
-                 letter-spacing: -.01em;
-                 line-height: 1.35;
-                 overflow-wrap: anywhere;
-               }
-               .item-toggle {
-                 align-items: center;
-                 border: 1px solid var(--line);
-                 border-radius: 50%;
-                 color: var(--muted);
-                 display: inline-flex;
-                 flex: none;
-                 height: 1.55rem;
-                 justify-content: center;
-                 line-height: 1;
-                 width: 1.55rem;
-               }
-               .item-toggle::before { content: "+"; }
-               .item[open] .item-toggle::before { content: "−"; }
-               .item-detail {
-                 border-top: 1px solid var(--line);
-                 display: grid;
-                 gap: 1rem;
-                 min-width: 0;
-                 padding: clamp(.9rem, 2vw, 1.3rem);
-               }
-               .item-detail > .ai-card, .item-detail > .item-actions {
-                 margin-top: 0;
-               }
-               .card-content {
-                 border: 1px solid var(--line);
-                 border-radius: var(--r-panel);
-                 display: grid;
-                 grid-template-columns: repeat(2, minmax(0, 1fr));
-                 min-width: 0;
-                 overflow: hidden;
-               }
-               .card-face {
-                 align-content: start;
-                 display: grid;
-                 gap: .65rem;
-                 min-width: 0;
-                 overflow-wrap: anywhere;
-                 padding: 1rem;
-               }
-               .card-face + .card-face { border-left: 1px solid var(--line); }
-               .item .prompt {
-                 display: block;
-                 font-size: 1rem;
-                 line-height: 1.55;
-                 min-height: 0;
-                 padding: 0;
-               }
-               .item .answer {
-                 border: 0;
-                 font-size: .9rem;
-                 line-height: 1.55;
-                 padding: 0;
-               }
-               .item-actions {
-                 align-items: center;
-                 display: flex;
-                 flex-wrap: wrap;
-                 gap: .5rem;
-                 margin-top: .9rem;
-               }
                .ai-card {
                  border-top: 1px solid var(--line);
                  container-type: inline-size;
@@ -2854,7 +2782,6 @@
                }
                .inline { display: inline; }
                .inline button { width: auto; }
-               .danger-zone { background: transparent; }
                .capture-list { display: grid; gap: 1rem; }
                .capture {
                  background: var(--surface);
@@ -2914,9 +2841,6 @@
                }
                .change-list { display: grid; gap: .75rem; }
                .change-body { padding: 1rem 1.15rem 1.15rem; }
-               .mobile-only { display: none; }
-               .compose-trigger { cursor: pointer; }
-               .compose-body { display: grid; gap: 1rem; }
                .hidden { display: none; }
                /* Keyboard cursor: one 1px hairline in a muted ink-blue on a
                   cooler sheet. It rings whatever stands alone (a card, a form,
@@ -2993,10 +2917,6 @@
                  white-space: nowrap;
                  z-index: 80;
                }
-               .form-panel, .compose-body {
-                 container-type: inline-size;
-                 min-width: 0;
-               }
                @container (max-width: 44rem) {
                  .ai-form-row {
                    grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3030,12 +2950,10 @@
                  }
                  .thinking-dots span { opacity: .55; transform: none; }
                  .is-thinking::before { display: none; }
-                 .item { transition: none; }
                }
                @media (max-width: 850px) {
                  .app-shell { grid-template-columns: 12.5rem minmax(0, 1fr); }
                  .content { padding-left: 2rem; padding-right: 2rem; }
-                 .stack-layout { grid-template-columns: 1fr; }
                }
                @media (max-width: 650px) {
                  * { -webkit-tap-highlight-color: transparent; }
@@ -3130,41 +3048,10 @@
                  textarea { min-height: 8.5rem; }
                  form { gap: 1rem; }
                  label { font-size: .875rem; gap: .45rem; }
-                 .desktop-only { display: none; }
-                 .mobile-only { display: block; }
-                 .mobile-compose { border-radius: var(--r-panel); }
                  .stack-list { overflow: clip; }
                  .stack-link { min-height: 4.9rem; padding: 1rem; }
                  .stack-name { gap: .22rem; }
                  .row-end { font-size: .75rem; }
-                 .mobile-compose {
-                   background: var(--surface);
-                   border: 1px solid var(--line);
-                   margin-top: 1rem;
-                   overflow: hidden;
-                 }
-                 .compose-trigger {
-                   align-items: center;
-                   display: flex;
-                   justify-content: space-between;
-                   list-style: none;
-                   min-height: 4.4rem;
-                   padding: .85rem 1rem;
-                 }
-                 .compose-trigger::-webkit-details-marker { display: none; }
-                 .compose-title { display: grid; gap: .2rem; }
-                 .compose-trigger::after {
-                   color: var(--muted);
-                   content: "+";
-                   font-size: 1.15rem;
-                   font-weight: 400;
-                   line-height: 1;
-                 }
-                 details[open] > .compose-trigger::after { content: "−"; }
-                 .compose-body {
-                   border-top: 1px solid var(--line);
-                   padding: 1rem;
-                 }
                  .two { grid-template-columns: 1fr; }
                  .flash {
                    font-size: .875rem; margin-bottom: 1rem;
@@ -3176,7 +3063,6 @@
                    padding: 1rem;
                    touch-action: manipulation;
                  }
-                 .stack-head { display: grid; gap: 1rem; }
                  .breadcrumb {
                    display: block;
                    margin-bottom: .8rem;
@@ -3186,38 +3072,9 @@
                  }
                  .action-row { width: 100%; }
                  .action-row form, .action-row button { width: 100%; }
-                 .stack-layout {
-                   gap: 1rem;
-                   grid-template-columns: 1fr;
-                   margin-top: 1rem;
-                 }
-                 .item-list {
-                   gap: .6rem;
-                   grid-template-columns: repeat(2, minmax(0, 1fr));
-                 }
-                 .item-summary { min-height: 8rem; padding: .85rem; }
-                 .item-detail { padding: .85rem; }
-                 .card-content { grid-template-columns: 1fr; }
-                 .card-face { padding: .85rem; }
-                 .card-face + .card-face {
-                   border-left: 0;
-                   border-top: 1px solid var(--line);
-                 }
-                 .item-actions {
-                   display: grid;
-                   grid-template-columns: 1fr auto;
-                 }
                  .ai-form-row { grid-template-columns: 1fr; }
                  .ai-form-row button { width: 100%; }
                  .ai-diff { grid-template-columns: 1fr; }
-                 .item-actions form:first-child,
-                 .item-actions form:first-child button {
-                   width: 100%;
-                 }
-                 .editor-column { gap: 1rem; }
-                 .settings-disclosure { box-shadow: none; }
-                 .settings-disclosure .compose-trigger { min-height: 3.7rem; }
-                 .danger-zone { margin-top: 0; }
                  .capture-head { padding: 1rem; }
                  .proposal { padding: 1rem; }
                  .proposal-head { display: grid; gap: .6rem; }
@@ -3535,22 +3392,12 @@
                  width: auto;
                }
                .context-choice .context-scope { font-size: .75rem; }
-               .item-detail > .context-panel {
-                 border-left: 0;
-                 border-radius: 0;
-                 border-right: 0;
-               }
-               .editor-tools { display: grid; gap: 1rem; min-width: 0; }
                @media (max-width: 650px) {
                  .context-summary { min-height: 3.8rem; padding: .85rem 1rem; }
                  .context-body { padding: 1rem; }
-                 .stack-layout > .editor-column { display: contents; }
-                 .stack-layout > .editor-column > .context-panel { order: -1; }
-                 .stack-layout > .editor-column > .editor-tools { order: 1; }
                  .context-source { display: grid; justify-content: stretch; }
                  .context-source-actions { justify-content: end; width: 100%; }
                  .context-type-row { grid-template-columns: 1fr; }
-                 .item-detail > .context-panel { border-radius: 0; }
                }
                .utility-nav {
                  display: grid;
@@ -3783,9 +3630,7 @@
                  }
                  .stack-link:hover { background: var(--surface-2); }
                  .breadcrumb:hover { color: var(--ink); }
-                 .item:hover { border-color: var(--line-strong); }
                  .item-summary:hover { background: var(--surface-2); }
-                 .compose-trigger:hover { background: var(--surface-2); }
                  .context-summary:hover, .context-add > summary:hover {
                    background: var(--surface-2);
                  }
@@ -4110,6 +3955,84 @@
                  .creation, .creation:popover-open { transform: none !important; transition: opacity 120ms; }
                }
                '''
+        ;style:'''
+               .stack-head { flex-wrap: wrap; align-items: center; }
+               .stack-head .page-copy { min-width: 0; overflow-wrap: anywhere; }
+               .stack-tools, .item-actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+               .stack-menu { position: relative; }
+               .stack-menu summary, .item-list summary { cursor: pointer; }
+               .stack-options {
+                 position: absolute;
+                 inset: calc(100% + .5rem) 0 auto auto;
+                 z-index: 3;
+                 padding: 1rem;
+                 background: var(--card);
+                 border: 1px solid var(--edge);
+                 border-radius: var(--r-panel);
+                 width: min(32rem, 86vw);
+                 max-height: 64dvh;
+                 overflow: auto;
+                 display: grid;
+                 gap: .75rem;
+               }
+               .stack-options > .quiet-link { display: flex; align-items: center; min-height: 2.75rem; }
+               .stack-options > .inline { justify-self: start; }
+               .stack-layout { position: relative; margin-top: 1.5rem; }
+               .item-list { min-width: 0; }
+               .item { border-bottom: 1px solid var(--line); }
+               .item-summary {
+                 border-radius: var(--r-control);
+                 padding: .875rem;
+                 display: block;
+                 list-style: none;
+               }
+               .item-summary::-webkit-details-marker, .stack-menu > summary::-webkit-details-marker,
+               .add-card-trigger::-webkit-details-marker { display: none; }
+               .item-copy { display: grid; gap: .25rem; }
+               .item-title { font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+               .item-snippet { color: var(--muted); font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+               .item[open] > summary { background: var(--surface-2); }
+               .item[data-vim-selected] > summary { background: var(--cursor-tint); outline: 1px solid var(--cursor); outline-offset: -1px; }
+               .item-detail { display: grid; gap: 1rem; min-width: 0; padding-block: 1rem; }
+               .card-content, .card-form {
+                 background: var(--card);
+                 border: 1px solid var(--line);
+                 border-radius: var(--r-panel);
+                 padding: 1.25rem;
+                 overflow-wrap: anywhere;
+                 min-width: 0;
+               }
+               .card-content .prompt { font-size: 1.375rem; line-height: 1.4; padding: .5rem 0 1.5rem; }
+               .card-content .answer { font-size: 1.125rem; line-height: 1.6; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+               .card-composer { padding-bottom: .75rem; }
+               .card-form textarea { min-height: 6rem; }
+               .card-form textarea, .card-form input { background: var(--surface-2); }
+               .item-actions form:last-child { margin-left: auto; }
+               .card-assistant { min-width: 0; }
+               .card-assistant > summary { padding: .75rem 1rem; }
+               .card-assistant .ai-card { margin: 0; border: 0; }
+               html:not(.kb) .assist-edit { display: none; }
+               @media (min-width: 1100px) {
+                 .stack-layout { --master: min(22rem, 42%); height: max(24rem, 100dvh - 15rem); }
+                 .item-list { width: var(--master); max-height: 100%; overflow: auto; padding-right: .5rem; }
+                 .item-detail {
+                   position: absolute;
+                   inset: 0 0 auto calc(var(--master) + 1rem);
+                   padding: 0 .25rem 1rem;
+                   max-height: 100%;
+                   overflow: auto;
+                 }
+               }
+               @media (max-width: 650px) {
+                 .card-composer { scroll-margin-top: calc(4.25rem + env(safe-area-inset-top)); }
+                 .stack-menu { position: static; }
+                 .stack-page { position: relative; }
+                 .stack-options { inset: auto 0 auto 0; width: 100%; margin-top: .5rem; }
+                 .item-summary { padding-inline: .5rem; }
+                 .item-actions button { padding-inline: .45rem; }
+                 .card-form { padding: .875rem; }
+               }
+               '''
       ==
       ;body
         =hx-boost   "true"
@@ -4335,7 +4258,7 @@
             ;strong: Request a change
             ;span: Ask for edits to your cards or stacks.
           ==
-          ;div.disclosure-body
+          ;div#change-request.disclosure-body
             ;p.muted: Describe the change and review the proposed edits before applying them.
             ;+  ?^  available-models  ;span.hidden;
                 ;p.muted
@@ -4889,7 +4812,6 @@
           rows
           "/apps/seer/review"
           'review'
-          %.n
         ==
       ==
     ==
@@ -5435,20 +5357,34 @@
     =/  selected=stack  u.maybe-stack
     =/  item-count=@ud  ~(wyt by items.selected)
     =/  has-cards=?  (gth item-count 0)
-    ;section
-      ;a.breadcrumb(href "/apps/seer/stacks"): Library / {(tas-tape name)}
+    =/  due  (fall (~(get by due-by-stack) [owner name]) 0)
+    ;section.stack-page
+      ;+  ?:  =(owner our)
+            ;a.breadcrumb(href "/apps/seer/stacks"): Library
+          ;a.breadcrumb(href "/apps/seer/subscriptions"): Shared
       ;div.stack-head
         ;div.page-copy
           ;h1: {(stack-title selected)}
-          ;p.muted: {(card-count item-count)} · owned by {(scow %p owner)}
+          ;+  (stack-facts item-count due owner)
         ==
-        ;div.action-row
+        ;div.stack-tools
           ;+  (stack-actions owner name has-cards)
+          ;details.stack-menu(data-persist "options|{(scow %p owner)}|{(tas-tape name)}")
+            ;summary.button.secondary: More
+            ;div.stack-options
+              ;+  ?.  =(owner our)  ;span.hidden;
+                  ;a.quiet-link(href "/apps/seer/inbox#change-request", hx-boost "false"): Request rename in Inbox
+              ;+  (context-panel owner name ~)
+              ;+  ?.  =(owner our)  ;span.hidden;
+                  (shared-clay-panel owner name)
+              ;+  ?.  =(owner our)  ;span.hidden;
+                  (delete-stack-form name)
+            ==
+          ==
         ==
       ==
       ;div.stack-layout
         ;+  (card-list owner name selected)
-        ;+  (stack-editor owner name has-cards)
       ==
     ==
   ::
@@ -5457,13 +5393,13 @@
     ^-  manx
     ?:  =(owner our)
       ?.  has-cards
-        ;span.meta: Add a card to start reviewing.
+        ;span.hidden;
       ;form.inline
         =method   "post"
         =action   "/apps/seer/actions/review-stack"
         =hx-post  "/apps/seer/actions/review-stack"
         ;input(type "hidden", name "stack", value (tas-tape name));
-        ;button(type "submit"): Start review
+        ;button(type "submit"): Review
       ==
     ;form.inline
       =method   "post"
@@ -5481,8 +5417,6 @@
       %+  sort  ~(tap by `(map @tas item)`items.stack)
       |=  [a=[@tas item] b=[@tas item]]
       (aor -.a -.b)
-    ?~  rows
-      ;div.empty: This stack has no cards.
     ::  Group this stack's questions once. +reel prepends from the
     ::  right so each card keeps the history order of +card-questions.
     =/  history=(jar @tas [@tas card-question])
@@ -5491,6 +5425,15 @@
       ?.  ?&(=(owner owner.job.row) =(name stack.job.row))  acc
       (~(add ja acc) card.job.row row)
     ;div.item-list
+      ;+  ?.  =(owner our)  ;span.hidden;
+          ;details.card-composer(name "inspector")
+            ;summary.add-card-trigger.button.secondary: Add card
+            ;div.item-detail
+              ;+  (add-card-form name)
+            ==
+          ==
+      ;+  ?^  rows  ;span.hidden;
+          ;p.empty: This stack has no cards.
       ;*
       %+  turn  rows
       |=  [item-name=@tas =item]
@@ -5520,7 +5463,7 @@
     ;details.context-panel.shared-panel
       ;summary.context-summary
         ;span.context-summary-copy
-          ;span.context-title: Shared with other ships
+          ;span.context-title: Sharing
           ;span.context-purpose: Files any ship can read.
         ==
         ;span.context-count: {<count>} shared
@@ -5557,73 +5500,6 @@
           ==
           ;button(type "submit"): Share publicly
         ==
-      ==
-    ==
-  ::
-  ++  stack-editor
-    |=  [owner=@p name=@tas has-cards=?]
-    ^-  manx
-    ;div.editor-column
-      ;+  (context-panel owner name ~)
-      ;+
-      ?.  =(owner our)
-        ;div.hidden;
-      (shared-clay-panel owner name)
-      ;+
-      ?.  =(owner our)
-        ;div.hidden;
-      ;div.editor-tools
-        ;section.panel.form-panel.desktop-only
-          ;div.form-head
-            ;h2: Add a card
-          ==
-          ;+  (add-card-form name)
-        ==
-        ;+
-        ?:  has-cards
-          (mobile-card-composer name %.n)
-        (mobile-card-composer name %.y)
-        ;section.panel.danger-zone.desktop-only
-          ;h3: Stack settings
-          ;+  (delete-stack-form name)
-        ==
-        ;details.mobile-compose.mobile-only.settings-disclosure
-          ;summary.compose-trigger
-            ;span.compose-title
-              ;strong: Stack settings
-            ==
-          ==
-          ;div.compose-body
-            ;p.muted: Permanently remove this stack and every card in it.
-            ;+  (delete-stack-form name)
-          ==
-        ==
-      ==
-    ==
-  ::
-  ++  mobile-card-composer
-    |=  [name=@tas opened=?]
-    ^-  manx
-    ?:  opened
-      ;details.mobile-compose.mobile-only(open "")
-        ;summary.compose-trigger
-          ;span.compose-title
-            ;strong: Add your first card
-          ==
-        ==
-        ;div.compose-body
-          ;p.muted: Enter one prompt and the answer to remember.
-          ;+  (add-card-form name)
-        ==
-      ==
-    ;details.mobile-compose.mobile-only
-      ;summary.compose-trigger
-        ;span.compose-title
-          ;strong: Add a card
-        ==
-      ==
-      ;div.compose-body
-        ;+  (add-card-form name)
       ==
     ==
   ::
@@ -5710,28 +5586,32 @@
           [%autocapitalize "none"]
           [%spellcheck "false"]
       ==
-    ;form
+    ;form.card-form(data-slug "card")
       =method   "post"
       =action   "/apps/seer/actions/new-item"
       =hx-post  "/apps/seer/actions/new-item"
       ;input(type "hidden", name "stack", value (tas-tape name));
-      ;div.two
+      ;label
+        ;span: Front
+        ;textarea(name "front", required "");
+      ==
+      ;label
+        ;span: Back
+        ;textarea(name "back", required "");
+      ==
+      ;label
+        ;span: Title
+        ;input(name "title", required "");
+      ==
+      ;details.address
+        ;summary
+          ;span: ID
+          ;output(data-address "");
+        ==
         ;label
-          ;span: card ID
+          ;span: Card ID
           ;+  [[%input card-attrs] ~]
         ==
-        ;label
-          ;span: title
-          ;input(name "title", required "", placeholder "What is Nock?");
-        ==
-      ==
-      ;label
-        ;span: front
-        ;textarea(name "front", required "", placeholder "Question or prompt");
-      ==
-      ;label
-        ;span: back
-        ;textarea(name "back", required "", placeholder "Answer");
       ==
       ;button(type "submit"): Add card
     ==
@@ -5757,37 +5637,26 @@
         "{(tas-tape item-name)}"
       ==
     ;details.item
+      =name          "inspector"
       =data-persist  "card|{card-key}"
       ;summary.item-summary
         ;span.item-copy
-          ;span.item-id: /{(tas-tape item-name)}
           ;span.item-title(dir "auto"): {(trip title.content.item)}
+          ;span.item-snippet(dir "auto"): {(trip (form-snippet:effects back.content.item))}
         ==
-        ;span.item-toggle(aria-hidden "true");
       ==
       ;div.item-detail
         ;div.card-content
-          ;section.card-face
-            ;p.diff-label: Front
-            ;div.prompt(dir "auto"): {(trip (clean-body:effects front.content.item))}
-          ==
-          ;section.card-face
-            ;p.diff-label: Back
-            ;div.answer(dir "auto"): {(trip (clean-body:effects back.content.item))}
-          ==
-        ==
-        ;+  (context-panel owner stack-name `item-name)
-        ;+
-        %:  question-panel
-          owner
-          stack-name
-          item-name
-          history
-          (stack-url owner stack-name)
-          'stack'
-          %.y
+          ;div.prompt(dir "auto"): {(trip (clean-body:effects front.content.item))}
+          ;div.answer(dir "auto"): {(trip (clean-body:effects back.content.item))}
         ==
         ;+  (item-actions owner stack-name item-name)
+        ;+  (context-panel owner stack-name `item-name)
+        ;details.card-assistant
+          =data-persist  "assistant|{card-key}"
+          ;summary: Assistant
+          ;+  (question-panel owner stack-name item-name history (stack-url owner stack-name) 'stack')
+        ==
       ==
     ==
   ::
@@ -5837,10 +5706,6 @@
     =/  card-scope=?  ?=(^ card)
     =/  count=@ud  (lent rows)
     =/  panel-title=tape  ?:(card-scope "Card sources" "Stack sources")
-    =/  purpose=tape
-      ?:  card-scope
-        "References for questions about this card."
-      "References for any card in this stack."
     =/  empty-copy=tape
       ;:  weld
         "Add a note, file, or web page "
@@ -5857,7 +5722,6 @@
       ;summary.context-summary
         ;span.context-summary-copy
           ;span.context-title: {panel-title}
-          ;span.context-purpose: {purpose}
         ==
         ;span.context-count: {<count>} {source-word}
       ==
@@ -6340,7 +6204,6 @@
             rows=(list [@tas card-question])
             poll-url=tape
             return=@t
-            chrome=?
         ==
     ^-  manx
     =/  question-attrs=mart
@@ -6351,14 +6214,6 @@
           [%hx-preserve "true"]
       ==
     ;section.ai-card
-      ;+
-      ?.  chrome
-        ;div.hidden;
-      ;div.ai-head
-        ;div
-          ;h3: Card assistant
-        ==
-      ==
       ;+
       ?~  rows
         ;div.hidden;
@@ -6664,6 +6519,8 @@
     ?.  =(owner our)
       ;div.hidden;
     ;div.item-actions
+      ;+  ?~  available-models  ;span.hidden;
+          ;button.secondary.assist-edit(type "button"): Edit with assistant
       ;form.inline
         =method   "post"
         =action   "/apps/seer/actions/raise-item"

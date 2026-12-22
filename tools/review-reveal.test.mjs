@@ -133,6 +133,14 @@ function page(path, revision) {
       <nav><a href="${REVIEW}">Review</a> <a href="${INBOX}">Inbox</a></nav>
       <div id="request-notice" role="alert"></div>
       ${path === INBOX ? "<section>Inbox</section>" : path === STACK ? fileForm() + stackCards()
+        : path === `${STACK}?add` || path === "/apps/seer/actions/new-item" ? `
+          <details class="card-composer"><summary>Add card</summary>
+            <form class="card-form" data-slug="card" hx-post="/apps/seer/actions/new-item">
+              <textarea name="front" required></textarea><textarea name="back" required></textarea>
+              <input name="title" required><input name="name" required><output data-address></output>
+              <button type="submit">Add card</button>
+            </form>
+          </details>`
         : path === `${STACK}?pick` ? emptyClayPicker()
         : path === `${STACK}?desk=base` ? clayPicker() : review(revision)}
     </main></body></html>`;
@@ -160,6 +168,9 @@ async function ship(revision) {
       }
       const headers = { "content-type": "text/html" };
       let status = 200;
+      if (req.method === "POST" && req.url === "/apps/seer/actions/new-item") {
+        state.created = Object.fromEntries(new URLSearchParams(body));
+      }
       if (req.method === "POST" && req.url === ANSWER) {
         const fields = new URLSearchParams(body);
         state.posts.push([fields.get("head-revision"), fields.get("answer")]);
@@ -428,6 +439,28 @@ test("stack names derive an editable address without overwriting a manual choice
   assert.deepEqual(await type("title", "2 + 2"), ["stack-2-2", "stack-2-2"]);
   await type("name", "sums");
   assert.deepEqual(await type("title", "Arithmetic"), ["sums", "sums"]);
+});
+test("a keyboard save derives the card title and ID and leaves Front ready for another card", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  await browser.open(`${server.origin}${STACK}?add`);
+  await browser.run(`document.querySelector("summary").click(); true`);
+  await browser.run(`document.querySelector('[name="front"]').focus(); true`);
+  for (const modifiers of [2, 4]) {
+    await browser.send("Input.insertText", { text: "What is Nock?" });
+    await browser.run(`document.querySelector('[name="back"]').focus(); true`);
+    await browser.send("Input.insertText", { text: "A virtual machine" });
+    await browser.swap(() => browser.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "Enter", code: "Enter", modifiers, windowsVirtualKeyCode: 13,
+    }));
+    assert.deepEqual(server.created, { front: "What is Nock?", back: "A virtual machine",
+      title: "What is Nock?", name: "what-is-nock" });
+    assert.deepEqual(await browser.run(`[document.activeElement.name, document.activeElement.value,
+      document.querySelector("details").open]`), ["front", "", true]);
+  }
 });
 test("creation and subscription patterns reject malformed IDs in Chromium", async (t) => {
   const exe = chromium();
