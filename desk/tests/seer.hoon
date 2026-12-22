@@ -5208,6 +5208,23 @@
   =/  digest  (shax (jam [~zod ~[[%create-card %s1 %c1 'Card' 'front' 'back' '' '' '']] fences]))
   [core digest]
 ::
+++  test-inbox-confirms-only-applied-decisions
+  ^-  tang
+  =/  [core=agent:gall digest=@ux]  staged-proposal
+  =/  decide
+    |=  [route=@t hash=@ux]
+    =/  url  (cat 3 '/apps/seer/actions/' route)
+    =/  body  (crip "capture=cap&proposal=p1&digest={(scow %ux hash)}&idempotency-epoch={(trip (peek-epoch core))}&operation-id=decide")
+    =/  page  -:(send core owner %'POST' url ~ `(as-octs:mimes:html body))
+    =/  html  (trip q:(need data.page))
+    :-  ?=(^ (find ">Added to library<" html))
+    ?=(^ (find ">Rejected<" html))
+  ;:  weld
+    (expect-eq !>([%.y %.n]) !>((decide 'approve-proposal' digest)))
+    (expect-eq !>([%.n %.y]) !>((decide 'reject-proposal' digest)))
+    (expect-eq !>([%.n %.n]) !>((decide 'approve-proposal' 0x0)))
+  ==
+::
 ++  test-preview-proposal-scry
   ^-  tang
   =/  [core=agent:gall digest=@ux]  staged-proposal
