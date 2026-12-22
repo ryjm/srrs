@@ -51,6 +51,7 @@ function review(revision) {
          hx-get="${REVIEW}" hx-trigger="every 500ms" hx-swap="outerHTML"></section>
        <dialog data-key-help><form method="dialog"><button>Close</button></form></dialog>`
     : `<section class="review-session" data-review="" data-remaining="1">
+          <header class="review-top"><div class="review-origin">Notes</div></header>
         <div><article class="review-card" data-review-card="" tabindex="-1"
           data-key-item="review|${CARD}">
           <div class="review-prompt">front</div>
@@ -388,6 +389,26 @@ test("increased contrast gives panel dividers the same edge as inputs", async (t
     const [line, edge] = await browser.run(`['.panel', 'input'].map(selector =>
       getComputedStyle(document.querySelector(selector)).borderTopColor)`);
     assert.equal(line, edge, value);
+  }
+});
+test("revealing a long answer keeps the card and dock still on desktop and touch", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const browser = await tab(t, exe);
+  for (const [width, height, mobile] of [[1440, 900, false], [390, 844, true]]) {
+    await browser.send("Emulation.setDeviceMetricsOverride", { width, height, mobile, deviceScaleFactor: 1 });
+    await browser.send("Emulation.setTouchEmulationEnabled", { enabled: mobile });
+    await browser.open(styledPage(review("0v1").replace(">back<", `>${"long answer ".repeat(150)}<`)));
+    const rects = () => browser.run(`['.review-card', '.flip[open] .grade-row, .flip:not([open]) .flip-bar']
+      .map(s => document.querySelector(s).getBoundingClientRect().toJSON())`);
+    const closed = await rects();
+    await browser.flip();
+    assert.deepEqual(await rects(), closed);
+    assert.ok(await browser.run(`document.querySelector('.review-answer').scrollHeight >
+      document.querySelector('.review-answer').clientHeight`));
+    assert.ok(closed[1].bottom <= height);
+    if (mobile) assert.equal(closed[1].height, 64);
+    assert.equal(await browser.run(`getComputedStyle(document.querySelector('.review-answer')).transitionDuration`), "0s");
   }
 });
 test("creation and subscription patterns reject malformed IDs in Chromium", async (t) => {
