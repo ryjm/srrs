@@ -5946,6 +5946,25 @@
   =/  html  (trip q:(need data.page))
   (expect-eq !>(%.y) !>(?=(^ (find "<html lang=\"en\"" html))))
 ::
+++  test-review-empty-navigation
+  ^-  tang
+  =/  page  -:(show ag)
+  =/  html  (trip q:(need data.page))
+  =/  session  (slag (need (find "<section id=\"session\"" html)) html)
+  =/  tag  (scag (need (find ">" session)) session)
+  =/  done  (slag (need (find "<div class=\"review-done\"" session)) session)
+  =/  links  (scag (need (find ">" done)) done)
+  =/  link  "href=\"/apps/seer/stacks\">Open library</a>"
+  =/  second  (slag (add (need (find link done)) (lent link)) done)
+  ;:  weld
+    (expect-eq !>(%.y) !>(?=(^ (find "hx-select=\"#session\"" tag))))
+    (expect-eq !>(%.y) !>(?=(^ (find "hx-disinherit=\"hx-select-oob\"" tag))))
+    (expect-eq !>(%.y) !>(?=(^ (find "hx-target=\"#seer-app\"" links))))
+    (expect-eq !>(%.y) !>(?=(^ (find "hx-select=\"#seer-app\"" links))))
+    (expect-eq !>(%.y) !>(?=(^ (find "hx-push-url=\"true\"" links))))
+    (expect-eq !>(%.y) !>(?=(^ (find link second))))
+  ==
+::
 ::  HTMX preserves a draft by textarea ID. It may follow a refresh,
 ::  but not another stack's card with the same local name.
 ::
@@ -6002,13 +6021,14 @@
   ^-  tang
   =/  core  +:(web-source core:connected-question %page 'https://example.com/a')
   =/  st  (saved core)
-  =/  html
-    %-  en-xml:html
+  =/  doc
     %:  render:index
       ~zod  stacks.st  ~  ~  questions.st  contexts.st  evidence.st
       models.st  ~  ~  ~  ~  [%stack ~zod %s1]  ~  ~  ~  ~  ~  ~  ~
       operating.st  learning.st  ~  %.n
     ==
+  =/  body  (en-xml:html (snag 1 c.doc))
+  =/  html  body
   =/  targets=(list ?)
     |-
     =/  at  (find "hx-trigger=\"every 2s\"" html)
@@ -6016,8 +6036,16 @@
     =/  rest  (slag u.at html)
     =/  end  (need (find ">" rest))
     =/  tag  (scag end rest)
+    =/  prefix  "hx-select=\"#"
+    =/  value  (slag (add (need (find prefix tag)) (lent prefix)) tag)
+    =/  id  (scag (need (find "\"" value)) value)
+    =/  attr  " id=\"{id}\""
+    =/  after  (slag (add (need (find attr body)) (lent attr)) body)
     :-  ?&  ?=(^ (find "hx-target=\"this\"" tag))
             ?=(^ (find "hx-push-url=\"false\"" tag))
+            ?=(^ (find "hx-disinherit=\"hx-select-oob\"" tag))
+            ?=(~ (find "." id))
+            ?=(~ (find attr after))
         ==
     $(html (slag end rest))
   (expect-eq !>(~[%.y %.y]) !>(targets))

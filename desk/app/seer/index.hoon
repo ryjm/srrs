@@ -1930,23 +1930,20 @@
                   });
                   document.addEventListener("htmx:afterSwap", function (e) {
                     sync();
-                    if (e.target.matches(".poll-region")) { return; }
-                    requestAnimationFrame(function () {
+                    const key = e.detail.requestConfig.pollKey;
+                    if (key !== undefined) { return focusTarget(findTarget(key), true); }
+                    requestAnimationFrame(() => {
                       if (typing(document.activeElement)) { return; }
-                      var restored = findTarget(lastTargetKey);
-                      if (restored) { focusTarget(restored, true); return; }
-                      if (lastTargetKey.indexOf("item:") === 0) {
+                      const restored = findTarget(lastTargetKey);
+                      if (restored) { return focusTarget(restored, true); }
+                      if (lastTargetKey.startsWith("item:")) {
                         var rows = items();
                         if (rows.length) {
-                          focusTarget(
-                            rows[Math.min(lastItemIndex, rows.length - 1)], true
-                          );
-                          return;
+                          return focusTarget(rows[Math.min(lastItemIndex, rows.length - 1)], true);
                         }
                       }
                       var card = q("[data-review-card]");
-                      if (card && (document.activeElement === null
-                        || document.activeElement === document.body)) {
+                      if (card && (!document.activeElement || document.activeElement === document.body)) {
                         focusTarget(card);
                       }
                     });
@@ -2140,13 +2137,73 @@
                   }
                 });
                 document.addEventListener("htmx:beforeSwap", function (e) {
-                  var d = e.detail;
+                  const d = e.detail;
                   if (!d.requestConfig.elt.matches('[hx-trigger^="every "]')) { return; }
-                  if (d.target.querySelector("[data-key-help][open], :focus-within")
+                  const active = document.activeElement;
+                  const inside = d.target.contains(active);
+                  const editable = inside && active.closest("input, textarea, select, [contenteditable]");
+                  if (editable || document.querySelector("[data-key-help][open]")
                     || d.target.querySelector("[data-unsaved]")) {
                     e.preventDefault();
+                    return;
+                  }
+                  // Snapshot only focus this swap will remove, not the last
+                  // keyboard selection elsewhere on the page.
+                  if (d.target.id !== "session") {
+                    const row = inside && active.closest("[data-key-item]");
+                    d.requestConfig.pollKey = row ? "item:" + row.dataset.keyItem : "";
                   }
                 });
+                '''
+        ;script:'''
+                // A question may commit an edit. Its history is a separate
+                // swap target so the composer can keep an unsent follow-up.
+                document.addEventListener("htmx:beforeSwap", function (event) {
+                  const d = event.detail;
+                  if (event.defaultPrevented || !d.shouldSwap
+                    || !d.target.id.startsWith("questions-")) { return; }
+                  const page = document.createElement("template");
+                  page.innerHTML = d.serverResponse;
+                  const session = d.target.closest("[data-review]");
+                  if (session) {
+                    const card = session.querySelector("[data-review-card]");
+                    const next = page.content.querySelector("[data-review-card]");
+                    if (!next || card.dataset.keyItem !== next.dataset.keyItem) {
+                      // The assistant and its actions belong to the old card.
+                      d.target.setAttribute("hx-select-oob", "#review-count");
+                      d.target = session;
+                      d.selectOverride = "#session";
+                    } else if (card.querySelector(".flip").dataset.persist !==
+                               next.querySelector(".flip").dataset.persist) {
+                      card.replaceWith(next);
+                      htmx.process(next);
+                    }
+                    return;
+                  }
+                  const item = d.target.closest(".item");
+                  const updated = page.content.getElementById(d.target.id)?.closest(".item");
+                  if (!updated) { return; }
+                  for (const selector of [".item-copy", ".card-content"]) {
+                    const current = item.querySelector(selector);
+                    const replacement = updated.querySelector(selector);
+                    if (!current.isEqualNode(replacement)) { current.replaceWith(replacement); }
+                  }
+                });
+                '''
+        ;script:'''
+                // The grades occupy the reveal button's exact rectangle.
+                // Keyboard activation and grade shortcuts have detail zero.
+                document.addEventListener("click", function (event) {
+                  if (event.detail === 0) return;
+                  const flip = event.target.closest("details.flip");
+                  if (!flip) return;
+                  if (!flip.open && event.target.closest(".flip-bar")) {
+                    flip.pointerGradeAfter = event.timeStamp + 300;
+                  } else if (event.timeStamp < flip.pointerGradeAfter
+                             && event.target.closest(".grade-row button")) {
+                    event.preventDefault();
+                  }
+                }, true);
                 '''
         ;script:'''
                 document.addEventListener("keydown", function () {
@@ -2203,8 +2260,24 @@
                     const form = event.detail.requestConfig.elt;
                     const add = document.querySelector(".card-composer");
                     if (add && form.matches("form.card-form")) {
+                      const notice = document.getElementById("request-notice");
+                      // A duplicate ID also returns a successful HTTP response.
+                      if (notice.querySelector("p")?.textContent !== "Card added.") {
+                        const fresh = add.querySelector(".card-form");
+                        // Keep the new operation envelope, not the refused one.
+                        for (const name of ["front", "back", "title", "name"]) {
+                          const field = fresh.elements.namedItem(name);
+                          const previous = form.elements.namedItem(name);
+                          field.value = previous.value;
+                          field.toggleAttribute("data-manual", previous.hasAttribute("data-manual"));
+                        }
+                        fresh.querySelector("[data-address]").value = fresh.elements.namedItem("name").value;
+                        fresh.querySelector(".address").open = true;
+                        notice.tabIndex = -1;
+                        notice.setAttribute("role", "alert");
+                        fresh.before(notice);
+                      }
                       add.open = true;
-                      add.querySelector('[name="front"]').focus();
                     } else if (event.target.id === "seer-app") {
                       inspect();
                     }
@@ -2217,6 +2290,12 @@
                   });
                   document.addEventListener("toggle", function (event) {
                     if (event.target.open && event.target.matches(".card-composer")) {
+                      const notice = event.target.querySelector("#request-notice");
+                      if (notice) {
+                        notice.focus({ preventScroll: true });
+                        notice.scrollIntoView({ block: "center" });
+                        return;
+                      }
                       event.target.querySelector('[name="front"]').focus();
                       if (!wide.matches) event.target.scrollIntoView({ block: "start" });
                     }
@@ -5798,6 +5877,8 @@
   ++  poll-region
     |=  [id=tape url=tape waiting=? body=manx]
     ^-  manx
+    ::  Group separators in %ux are class selectors in a CSS id.
+    =.  id  (skip id |=(c=@t =('.' c)))
     ?.  waiting
       ;div.poll-region(id id)
         ;+  body
