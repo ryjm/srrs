@@ -534,6 +534,21 @@ test("a keyboard save derives the card title and ID and leaves Front ready for a
       document.querySelector("details").open]`), ["front", "", true]);
   }
 });
+test("Activity groups adjacent receipts by local day, not UTC day", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const browser = await tab(t, exe);
+  await browser.send("Emulation.setTimezoneOverride", { timezoneId: "America/Los_Angeles" });
+  const row = (iso) => `<details class="activity-row"><summary>
+    <time datetime="${iso}">${iso}</time></summary></details>`;
+  await browser.open(styledPage(`<div class="activity-list">${row("2026-01-02T08:30:00Z")}
+    ${row("2026-01-02T07:30:00Z")}${row("2026-01-01T23:00:00Z")}</div>`));
+  const groups = await browser.run(`Array.from(document.querySelector('.activity-list').children,
+    child => child.tagName === 'H3' ? child.textContent : 'row')`);
+  const days = await browser.run(`['2026-01-02', '2026-01-01'].map(date =>
+    new Intl.DateTimeFormat(undefined, {dateStyle: 'medium'}).format(new Date(date + 'T12:00:00')))`);
+  assert.deepEqual(groups, [days[0], "row", days[1], "row", "row"]);
+});
 
 test("a refused mobile add keeps the notice and draft together and retries with the new operation", async (t) => {
   const exe = chromium();

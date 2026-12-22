@@ -161,6 +161,13 @@
     (~(put by counts) key +(due))
   =/  activity-active=?  ?=(%activity -.page)
   =/  settings-active=?  ?=(%settings -.page)
+  =/  resolution=(unit tape)
+    ?.  inbox-active  ~
+    ?:  =(notice `'Card approved and queued for review.')  `"Added to library"
+    ?:  =(notice `'Change plan approved.')  `"Changes applied"
+    ?:  =(notice `'Proposal rejected.')  `"Rejected"
+    ?:  =(notice `'Request closed. No proposed changes were applied.')  `"Rejected"
+    ~
   =/  card-panels=?
     ?|  ?=(?(%stack %stack-browse) -.page)
         ?&(review-active ?=(^ reviews) ?=(^ models))
@@ -280,6 +287,18 @@
     =/  month  (snag (dec m.date) months)
     "{<d.t.date>} {month} {(trip (decimal-text:seer y.date))}, {(two-digits h.t.date)}:{(two-digits m.t.date)} UTC"
   ::
+  ++  iso-time
+    |=  when=@da
+    ^-  tape
+    =/  date  (yore when)
+    "{(trip (decimal-text:seer y.date))}-{(two-digits m.date)}-{(two-digits d.t.date)}T{(two-digits h.t.date)}:{(two-digits m.t.date)}:00Z"
+  ::
+  ++  local-time
+    |=  when=@da
+    ^-  manx
+    ?:  =(when *@da)  ;span: Time unavailable
+    ;time(datetime (iso-time when)): {(display-time when)}
+  ::
   ++  two-digits
     |=  value=@ud
     ^-  tape
@@ -296,7 +315,6 @@
       ?~  affected  %.n
       ?=(^ subscribers.u.affected)
     ;section.effect-preview
-      ;h4: What will change
       ;+  ?:  =(%ok status.preview)  ;span.hidden;
           ;p.proposal-conflict: {(trip (problem-description:seer reason.preview))}
       ;+  ?:  (projection-complete projection)  ;span.hidden;
@@ -337,15 +355,16 @@
         %queue-card    "Add to review queue"
       ==
     =/  heading=tape
-      ?:  ?|(renamed ?&(?=(^ headline) =(title u.headline)))  label
+      ?:  renamed  label
       "{label} · {(trip title)}"
     ;article.diff-row
-      ;h4: {heading}
+      ;+  ?^  headline  ;span.hidden;
+          ;h4: {heading}
       ;div.diff-columns
         ;+  ?~  before.diff  ;span.hidden;
             (diff-version "Current" u.before.diff renamed)
         ;+  ?~  after.diff  ;span.hidden;
-            (diff-version "After approval" u.after.diff renamed)
+            (diff-version ?~(before.diff "" "After approval") u.after.diff renamed)
       ==
     ==
   ::
@@ -353,7 +372,8 @@
     |=  [label=tape value=[title=@t front=@t back=@t] show-title=?]
     ^-  manx
     ;section.diff-version
-      ;p.diff-label: {label}
+      ;+  ?:  =("" label)  ;span.hidden;
+          ;p.diff-label: {label}
       ;+  ?.  show-title  ;span.hidden;
           ;strong: {(trip title.value)}
       ;+  ?:  =('' front.value)  ;span.hidden;
@@ -383,7 +403,10 @@
       =data-persist  "packet|{(scow %ux u.ref)}"
       ;summary: Prepared sources{?~(blocked "" " · Needs attention")}
       ;div.disclosure-body
-        ;p: Prepared for {(trip label.profile.request.frozen)} · {(display-time created-at.frozen)}
+        ;p
+          ;+  ;/("Prepared for {(trip label.profile.request.frozen)} · ")
+          ;+  (local-time created-at.frozen)
+        ==
         ;+  ?~  blocked
               ;p.muted: Saved for the assistant to use. Check below for anything left out.
             ;p.muted: Not ready to send. Resolve the issue below first.
@@ -509,7 +532,10 @@
         ;p.muted: Your latest 20 recall ratings for this card.
         ;*  %+  turn  (scag 20 ^-((list learner-observation) observations))
             |=  observation=learner-observation
-            ;p.history-entry: {(trip grade.observation)} · {(display-time at.observation)}
+            ;p.history-entry
+              ;+  ;/("{(trip grade.observation)} · ")
+              ;+  (local-time at.observation)
+            ==
       ==
     ==
   ::
@@ -583,9 +609,7 @@
       ;header.page-head
         ;div.page-copy
           ;h1: Activity
-          ;p.muted: Changes to your library, drafts, and assistant requests.
         ==
-        ;a.button.secondary(href "/apps/seer/activity"): Refresh
       ==
       ;+  ?.  ?=(%activity -.page)  ;span.hidden;
           ?~  result.page  ;span.hidden;
@@ -604,11 +628,9 @@
             ;a.quiet-link(href "/apps/seer/activity"): Clear search
           ==
       ;section.activity-section
-        ;h2: Recent actions
         ;+  ?^  actions  ;span.hidden;
             ;div.empty-state
               ;h3: No activity yet
-              ;p.muted: When you add cards, review drafts, or use an assistant, the results will appear here.
               ;a.quiet-link(href "/apps/seer/stacks"): Go to your library
             ==
         ;div.activity-list
@@ -665,16 +687,19 @@
       ;summary
         ;span.activity-copy
           ;strong: {(trip (operation-title:seer action.receipt))}
-          ;span.activity-description: {(trip (operation-outcome:seer receipt))}
-          ;span.activity-time: {(display-time at.receipt)}
+          ;+  ?:  =(%ok status.receipt)  ;span.hidden;
+              ;span.activity-description: {(trip (operation-outcome:seer receipt))}
         ==
-        ;span
-          =class  ?:(=(%ok status.receipt) "activity-state" "activity-state attention")
-          ;span: {(trip (operation-state:seer receipt))}
-          ;span.activity-toggle: Details
+        ;span.activity-state
+          ;+  ?.  =(%ok status.receipt)
+                ;span.attention: {(trip (operation-state:seer receipt))}
+              ;span.hidden;
+          ;+  (local-time at.receipt)
         ==
       ==
       ;div.activity-detail(data-key-actions "")
+        ;+  ?.  =(%ok status.receipt)  ;span.hidden;
+            ;p: {(trip (operation-outcome:seer receipt))}
         ;+  ?~  work.receipt
               ;div.action-row
                 ;*  %+  turn  (scag 3 after.receipt)
@@ -785,7 +810,11 @@
         ;p: Calls: {<invocations.work>} of {<max-invocations.work>}
         ;p: Input: {<input-bytes.work>} of {<max-input-bytes.work>} bytes
         ;p: Output: {<consumed-output-bytes.work>} of {<max-output-bytes.work>} bytes
-        ;p: Deadline: {?~(deadline.work "Not started" (display-time u.deadline.work))}
+        ;p
+          ;+  ;/("Deadline: ")
+          ;+  ?~  deadline.work  ;span: Not started
+              (local-time u.deadline.work)
+        ==
         ;p: Redirects followed: {<redirects.work>}
         ;p: Reported usage: {?~(usage.work "Unavailable" (scow %ud u.usage.work))}
         ;p: Reported cost: {?~(cost.work "Unavailable" (scow %ud u.cost.work))}
@@ -937,7 +966,11 @@
             =/  projection
               (snapshot-projection:ev u.snapshot.source 0 bytes.u.snap 32.768 evidence)
             ;div.disclosure-body
-              ;p.muted: Saved {(display-time retrieved-at.u.snap)}. Showing up to 32 KB.
+              ;p.muted
+                ;+  ;/("Saved ")
+                ;+  (local-time retrieved-at.u.snap)
+                ;+  ;/(". Showing up to 32 KB.")
+              ==
               ;+  (json-tree (json-field projection 'text'))
               ;details.technical
                 ;summary: Technical details
@@ -1007,16 +1040,15 @@
       ;header.page-head
         ;div.page-copy
           ;h1: Settings
-          ;p.muted: Assistant accounts and saved source material.
         ==
       ==
       ;+  (login-panel 'settings')
       ;+  maintenance-panel
-      ;h2: Activity history
+      ;h2: History
       ;details.reveal
         ;summary: Clear activity history
         ;div.disclosure-body
-          ;p.muted: Finish running requests first. This clears the action history and invalidates old forms. Reload other open tabs afterward.
+          ;p.muted: Finish running requests first. Clearing history invalidates old forms. Reload other tabs afterward.
           ;form
             =data-key-form  ""
             =method   "post"
@@ -1046,8 +1078,7 @@
       |=  [a=evidence-snapshot b=evidence-snapshot]
       (gth retrieved-at.a retrieved-at.b)
     ;section.settings-section
-      ;h2: Saved source material
-      ;p.muted: Seer keeps copies of the sources used by AI requests so you can check them later.
+      ;h2: Storage
       ;details.reveal
         ;summary: Remove unused sources
         ;div.disclosure-body
@@ -1063,7 +1094,7 @@
             =hx-post  "/apps/seer/actions/archive-orphan-contexts"
             ;button.secondary(type "submit"): Archive unused sources
           ==
-          ;p.muted: Saved copies older than 30 days can be removed if nothing still uses them. Archiving alone does not delete text.
+          ;p.muted: Remove unreferenced copies older than 30 days. Archiving alone keeps the text.
           ;form.inline
             =data-key-form  ""
             =method   "post"
@@ -1091,7 +1122,7 @@
                     ;option(value ""): Choose a saved copy
                     ;*  %+  turn  (scag 100 ^-((list evidence-snapshot) snapshots))
                         |=  snapshot=evidence-snapshot
-                        ;option(value (scow %ux id.snapshot)): {(trip label.snapshot)} · {(display-time retrieved-at.snapshot)}
+                        ;option(value (scow %ux id.snapshot), data-at (iso-time retrieved-at.snapshot), data-label (trip label.snapshot)): {(trip label.snapshot)} · {(display-time retrieved-at.snapshot)}
                   ==
                 ==
                 ;p.muted: Showing the latest 100 saved copies.
@@ -2285,6 +2316,59 @@
                   });
                 })();
                 '''
+        ;script:'''
+                (function () {
+                  const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+                  const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+                  const full = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+                  function localize(root) {
+                    root.querySelectorAll("time[datetime]").forEach(function (stamp) {
+                      const instant = new Date(stamp.dateTime);
+                      const list = stamp.closest(".activity-list");
+                      if (list) {
+                        const day = date.format(instant);
+                        const row = stamp.closest(".activity-row");
+                        if (list.dataset.day !== day) {
+                          const heading = document.createElement("h3");
+                          heading.className = "activity-day";
+                          heading.textContent = day;
+                          row.before(heading);
+                          list.dataset.day = day;
+                        }
+                      }
+                      stamp.textContent = (list ? time : full).format(instant);
+                    });
+                    root.querySelectorAll("option[data-at]").forEach(function (option) {
+                      option.textContent = option.dataset.label + " · " + full.format(new Date(option.dataset.at));
+                    });
+                  }
+                  document.addEventListener("DOMContentLoaded", function () { localize(document); });
+                  document.addEventListener("htmx:afterSwap", function (event) {
+                    localize(event.target);
+                    const result = event.target.querySelector(".resolved");
+                    if (!result) return;
+                    const decision = event.detail.xhr.decision;
+                    if (!decision) return;
+                    if (decision.title) result.prepend(decision.title + " · ");
+                    const queue = result.parentElement;
+                    const rows = queue.querySelectorAll("[data-key-item]");
+                    const next = rows[decision.index];
+                    if (next) next.before(result);
+                    else queue.append(result);
+                  });
+                  document.addEventListener("htmx:beforeSwap", function (event) {
+                    const form = event.detail.requestConfig.elt;
+                    const queue = form.closest(".inbox-queue");
+                    if (!queue) return;
+                    const row = form.closest("[data-key-item]");
+                    if (!row) return;
+                    event.detail.xhr.decision = {
+                      index: Array.from(queue.querySelectorAll("[data-key-item]")).indexOf(row),
+                      title: row.querySelector("h3")?.textContent
+                    };
+                  });
+                })();
+                '''
         ;style:'''
                :root {
                  color-scheme: light dark;
@@ -2457,13 +2541,6 @@
                  padding: .65rem .75rem 1.4rem;
                  text-decoration: none;
                }
-               .brand-sub {
-                 color: var(--muted);
-                 display: block;
-                 font-size: .75rem;
-                 font-weight: 400;
-                 margin-top: .25rem;
-               }
                .primary-nav {
                  border-top: 1px solid var(--line);
                  display: grid;
@@ -2556,7 +2633,6 @@
                  border-radius: var(--r-panel);
                  padding: 1.15rem;
                }
-               .form-head { display: grid; gap: .25rem; }
                .two {
                  display: grid;
                  gap: .8rem;
@@ -2766,10 +2842,8 @@
                  padding-top: .75rem;
                }
                .ai-version {
-                 border-left: 2px solid var(--line-strong);
                  display: grid;
                  gap: .4rem;
-                 padding-left: .7rem;
                }
                .ai-version p {
                  font-size: .875rem;
@@ -2784,7 +2858,7 @@
                  font-size: .875rem;
                  gap: .65rem;
                  line-height: 1.45;
-                 min-height: 1.25rem;
+                 min-height: 4rem;
                }
                .thinking-dots {
                  align-items: center;
@@ -2803,49 +2877,9 @@
                }
                .thinking-dots span:nth-child(2) { animation-delay: .16s; }
                .thinking-dots span:nth-child(3) { animation-delay: .32s; }
-               .is-thinking { overflow: hidden; position: relative; }
-               .is-thinking::before {
-                 animation: seer-thinking-line 2.8s ease-in-out infinite;
-                 background: linear-gradient(90deg, transparent,
-                   var(--line-strong), transparent);
-                 content: "";
-                 height: 1px;
-                 left: 0;
-                 opacity: .7;
-                 position: absolute;
-                 right: 0;
-                 top: 0;
-                 transform: translateX(-75%);
-                 width: 58%;
-                 z-index: 1;
-               }
-               .thinking-pill {
-                 align-items: center;
-                 display: inline-flex;
-                 gap: .4rem;
-               }
-               .thinking-pill::before {
-                 animation: seer-thinking-orb 1.8s ease-in-out infinite;
-                 background: currentColor;
-                 border-radius: 50%;
-                 content: "";
-                 height: 5px;
-                 opacity: .35;
-                 width: 5px;
-               }
                @keyframes seer-thinking-dot {
                  0%, 70%, 100% { opacity: .2; transform: translateY(0); }
                  35% { opacity: .85; transform: translateY(-1px); }
-               }
-               @keyframes seer-thinking-line {
-                 0% { opacity: 0; transform: translateX(-100%); }
-                 18% { opacity: .55; }
-                 72% { opacity: .55; }
-                 100% { opacity: 0; transform: translateX(245%); }
-               }
-               @keyframes seer-thinking-orb {
-                 0%, 100% { opacity: .28; transform: scale(.85); }
-                 50% { opacity: .8; transform: scale(1); }
                }
                .ai-form {
                  background: transparent;
@@ -2857,8 +2891,7 @@
                  align-items: end;
                  display: grid;
                  gap: .65rem;
-                 grid-template-columns: minmax(6rem, .35fr) minmax(12rem, 1fr)
-                   minmax(10rem, .75fr) auto;
+                 grid-template-columns: minmax(8rem, .6fr) minmax(12rem, 1fr) minmax(10rem, .8fr);
                  min-width: 0;
                }
                .ai-form-row > * { min-width: 0; }
@@ -2868,11 +2901,10 @@
                }
                .inline { display: inline; }
                .inline button { width: auto; }
-               .capture-list { display: grid; gap: 1rem; }
                .capture {
                  background: var(--surface);
                  border: 1px solid var(--line);
-                 overflow: hidden;
+                 overflow: clip;
                }
                .capture-head {
                  align-items: start;
@@ -2901,7 +2933,6 @@
                .proposal-body { display: grid; gap: .9rem; margin-top: 1rem; }
                .proposal-answer {
                  background: var(--surface-2);
-                 border-left: 2px solid var(--line-strong);
                  padding: .85rem 1rem;
                }
                .provenance {
@@ -2925,7 +2956,6 @@
                  border-top: 1px solid var(--line);
                  padding-top: 1rem;
                }
-               .change-list { display: grid; gap: .75rem; }
                .change-body { padding: 1rem 1.15rem 1.15rem; }
                .hidden { display: none; }
                /* Keyboard cursor: one 1px hairline in a muted ink-blue on a
@@ -2947,7 +2977,7 @@
                .capture[data-vim-active] { background: var(--cursor-tint); }
                .stack-row[data-vim-active],
                .proposal[data-vim-active], .activity-row[data-vim-active],
-               .account-list > .panel[data-vim-active],
+               .account-list .panel[data-vim-active],
                .composer > summary[data-vim-active] {
                  background: var(--cursor-tint);
                  outline: none;
@@ -2956,7 +2986,7 @@
                .stack-row[data-vim-active]::before,
                .proposal[data-vim-active]::before,
                .activity-row[data-vim-active]::before,
-               .account-list > .panel[data-vim-active]::before,
+               .account-list .panel[data-vim-active]::before,
                .composer > summary[data-vim-active]::before {
                  background: var(--cursor);
                  content: "";
@@ -2970,11 +3000,11 @@
                   place .45rem in from the band's edge. Two offset shadows
                   widen the band without touching the dividers above and
                   below. */
-               .account-list > .panel[data-vim-active] {
+               .account-list .panel[data-vim-active] {
                  box-shadow: -1.15rem 0 0 var(--cursor-tint),
                    1.15rem 0 0 var(--cursor-tint);
                }
-               .account-list > .panel[data-vim-active]::before { left: -.7rem; }
+               .account-list .panel[data-vim-active]::before { left: -.7rem; }
                .composer > summary[data-vim-active] {
                  box-shadow: -1.1rem 0 0 var(--cursor-tint),
                    1.1rem 0 0 var(--cursor-tint);
@@ -3019,7 +3049,6 @@
                    grid-column: 2;
                    grid-row: 2;
                  }
-                 .ai-form-row > button { grid-column: 1 / -1; }
                }
                @container (max-width: 30rem) {
                  .ai-form-row { grid-template-columns: 1fr; }
@@ -3029,13 +3058,7 @@
                  }
                }
                @media (prefers-reduced-motion: reduce) {
-                 .thinking-dots span,
-                 .thinking-pill::before,
-                 .is-thinking::before {
-                   animation: none;
-                 }
-                 .thinking-dots span { opacity: .55; transform: none; }
-                 .is-thinking::before { display: none; }
+                 .thinking-dots span { animation: none; opacity: .55; transform: none; }
                }
                @media (max-width: 850px) {
                  .app-shell { grid-template-columns: 12.5rem minmax(0, 1fr); }
@@ -3067,7 +3090,6 @@
                    top: 0;
                    z-index: 30;
                  }
-                 .brand-sub { font-size: .75rem; margin: 0; }
                  .primary-nav {
                    backdrop-filter: blur(18px);
                    -webkit-backdrop-filter: blur(18px);
@@ -3159,7 +3181,6 @@
                  .action-row { width: 100%; }
                  .action-row form, .action-row button { width: 100%; }
                  .ai-form-row { grid-template-columns: 1fr; }
-                 .ai-form-row button { width: 100%; }
                  .ai-diff { grid-template-columns: 1fr; }
                  .capture-head { padding: 1rem; }
                  .proposal { padding: 1rem; }
@@ -3485,6 +3506,20 @@
                  .context-source-actions { justify-content: end; width: 100%; }
                  .context-type-row { grid-template-columns: 1fr; }
                }
+               .app-menu-button { display: none; }
+               @media (min-width: 651px) {
+                 .utility-nav[popover] {
+                   position: static;
+                   display: grid;
+                   inset: auto;
+                   margin: 2rem 0 0;
+                   padding: 0;
+                   border: none;
+                   width: auto;
+                   background: transparent;
+                   color: inherit;
+                 }
+               }
                .utility-nav {
                  display: grid;
                  gap: .25rem;
@@ -3550,27 +3585,25 @@
                  line-height: 1.6;
                  overflow-wrap: anywhere;
                }
-               .activity-section { margin-top: 2rem; }
-               .activity-section > h2, .lookup-result > h2 { margin-bottom: 1rem; }
-               .activity-list { border-top: 1px solid var(--line); }
+               .activity-section { margin-top: 1rem; }
+               .lookup-result > h2 { margin-bottom: 1rem; }
                .activity-row { border-bottom: 1px solid var(--line); min-width: 0; }
                .activity-row > summary {
-                 align-items: start;
+                 align-items: baseline;
                  cursor: pointer;
                  display: grid;
                  gap: 1rem;
                  grid-template-columns: minmax(0, 1fr) auto;
                  list-style: none;
-                 padding: 1.25rem .5rem;
+                 padding: .875rem .25rem;
                }
                .activity-row > summary::-webkit-details-marker { display: none; }
                .activity-copy { display: grid; gap: .35rem; min-width: 0; }
                .activity-copy strong { font-size: .9375rem; font-weight: 650; }
                .activity-description { color: var(--muted); font-size: .875rem; line-height: 1.55; max-width: 65ch; }
-               .activity-time { color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular-nums; margin-top: .2rem; }
-               .activity-state { color: var(--muted); font-size: .8125rem; line-height: 1.6; text-align: right; }
-               .activity-state.attention { color: var(--warn); font-weight: 600; }
-               .activity-toggle { color: var(--muted); display: block; font-weight: 400; text-decoration: underline; text-underline-offset: .18em; }
+               .activity-day { margin: 1.5rem 0 .25rem; color: var(--muted); font-size: .875rem; }
+               .activity-state { color: var(--muted); font-size: .875rem; text-align: end; }
+               .activity-state .attention { color: var(--warn); font-weight: 650; margin-inline-end: .75rem; }
                .activity-detail { display: grid; gap: .75rem; padding: 0 .5rem 1rem; }
                .activity-search { margin-top: 2.5rem; }
                .activity-page > details.reveal > summary,
@@ -3578,7 +3611,6 @@
                .lookup-result { display: grid; gap: .75rem; margin-bottom: 2.5rem; }
                .empty-state { display: grid; gap: .75rem; line-height: 1.6; padding: 2rem 0; }
                .inbox-empty { padding: 1rem 0 2.5rem; }
-               .inbox-section { display: grid; gap: 1rem; margin-bottom: 2rem; }
                .inbox-compose { display: grid; gap: 0; margin-top: .5rem; }
                .composer { border-top: 1px solid var(--line); min-width: 0; }
                .composer:last-child { border-bottom: 1px solid var(--line); }
@@ -3605,7 +3637,6 @@
                }
                .composer[open] > summary::after { transform: rotate(225deg); }
                .composer > summary strong { font-size: 1rem; font-weight: 650; }
-               .composer > summary span { color: var(--muted); font-size: .875rem; grid-column: 1; line-height: 1.5; }
                .composer > .disclosure-body { max-width: 44rem; padding-bottom: 1.75rem; }
                .composer .command-form { border: 0; padding: 0; }
                .composer[open] + .composer { margin-top: .75rem; }
@@ -3620,7 +3651,6 @@
                .capture-workflow > .context-panel .context-body { padding-left: 0; padding-right: 0; }
                .capture .pill { flex: none; white-space: normal; }
                .effect-preview { display: grid; gap: 1rem; }
-               .effect-preview > h4 { font-size: .9375rem; }
                .diff-list { display: grid; gap: 1.25rem; }
                .diff-row { border-top: 1px solid var(--line); padding-top: 1rem; }
                .diff-row > h4 { font-size: .875rem; margin-bottom: .75rem; }
@@ -3636,46 +3666,49 @@
                .work-status { align-items: center; display: flex; flex-wrap: wrap; gap: .75rem 1rem; line-height: 1.6; }
                .work-status > p { flex-basis: 100%; }
                .work-status > a { font-size: .8125rem; }
-               .settings-section { display: grid; gap: 1rem; margin-bottom: 3rem; }
+               .settings-section { display: grid; gap: .5rem; margin-bottom: 2rem; }
                .settings-section > h2 { font-size: 1.125rem; }
-               .settings-page > h2 { font-size: 1.125rem; margin-bottom: 1rem; }
+               .settings-page > h2 { font-size: 1.125rem; margin-bottom: .5rem; }
                .lookup-result h3 { overflow-wrap: anywhere; }
                .account-list { display: grid; gap: 0; }
-               .account-list > article, .account-list > form {
+               .account-list article {
                  background: transparent;
                  border: 0;
                  border-bottom: 1px solid var(--line);
                  border-radius: 0;
                  display: grid;
                  gap: .6rem;
-                 padding: 1.25rem 0;
+                 padding: .875rem 0;
                }
-               .account-list > article > form { justify-items: start; }
-               .account-list > article > h3 { font-size: 1rem; }
-               .account-list > form > button { justify-self: start; }
+               .account-list article > form { justify-items: start; }
+               .account-list article > h3 { font-size: 1rem; }
                .settings-page .login-panel { margin-top: 0; }
-               /* Fragment polls replace these subtrees; without this Chrome anchors
-                  the scroll to the focused row and jumps when the old copy is removed. */
-               #change-requests, #login-panel { overflow-anchor: none; }
                .proposal-conflict { font-size: .875rem; line-height: 1.6; }
-               .proposal .decision-row { align-items: end; margin-top: 1rem; }
+               .proposal .decision-row { align-items: end; }
                .task-sources { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
                .task-sources > summary, .task-sources > .disclosure-body { padding-left: 0; padding-right: 0; }
                .capture-workflow legend { font-family: inherit; font-size: .875rem; letter-spacing: 0; text-transform: none; }
                button:disabled { cursor: not-allowed; opacity: .55; }
                @media (max-width: 650px) {
-                 .brand-sub { display: none; }
-                 .utility-nav {
-                   display: flex;
-                   gap: .25rem;
-                   margin: 0;
+                 .app-menu-button {
                    position: fixed;
-                   right: .65rem;
-                   top: calc(.35rem + env(safe-area-inset-top));
+                   top: calc(.4rem + env(safe-area-inset-top));
+                   right: .75rem;
                    z-index: 31;
+                   display: flex;
                  }
-                 .utility-nav a { align-items: center; display: flex; font-size: .8125rem; min-height: 2.9rem; padding: .5rem .65rem; }
-                 .activity-row > summary { grid-template-columns: minmax(0, 1fr); gap: .5rem; padding: 1.1rem 0; }
+                 .utility-nav {
+                   position: fixed;
+                   inset: calc(3.5rem + env(safe-area-inset-top)) .75rem auto auto;
+                   margin: 0;
+                   padding: .25rem;
+                   background: var(--card);
+                   border: 1px solid var(--edge);
+                   border-radius: var(--r-panel);
+                   min-width: 10rem;
+                 }
+                 .utility-nav:not(:popover-open) { display: none; }
+                 .utility-nav a { display: block; }
                  /* The page gutter is 1rem here and the summary loses its
                     padding, so the band fills the gutter exactly. */
                  .composer > summary[data-vim-active],
@@ -3685,13 +3718,11 @@
                  }
                  .composer > summary[data-vim-active]::before,
                  .activity-row[data-vim-active]::before { left: -.55rem; }
-                 .activity-state { display: flex; gap: 1rem; justify-content: space-between; text-align: left; }
                  .activity-detail { padding-left: 0; padding-right: 0; }
                  .data-grid { grid-template-columns: minmax(0, 1fr); }
                  .capture-head { flex-wrap: wrap; }
                  .capture-head > .capture-copy { flex: 1 1 14rem; }
                  .capture-workflow { padding: 1rem; }
-                 .capture { box-shadow: none; }
                  .request-sources .disclosure-body { padding-left: 0; padding-right: 0; }
                  .composer > .disclosure-body { padding-bottom: 1.25rem; }
                  .inbox-empty { padding-top: .5rem; }
@@ -4119,6 +4150,64 @@
                  .card-form { padding: .875rem; }
                }
                '''
+        ;style:'''
+               .inbox-queue { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
+               .inbox-queue:empty { display: none; }
+               .inbox-queue > *, .proposal-body, .diff-columns > * { min-width: 0; }
+               .inbox-queue .decision-row {
+                 position: sticky;
+                 z-index: 1;
+                 bottom: 0;
+                 gap: .75rem;
+                 background: var(--card);
+                 padding-block: .75rem;
+                 border-top: 1px solid var(--line);
+               }
+               .inbox-queue .decision-row .technical { display: inline-block; margin-right: .75rem; }
+               .inbox-queue .decision-row .technical[open] { display: block; margin: 0 0 .5rem; }
+               .inbox-queue .decision-row .technical input { width: 100%; }
+               .decision-row button { overflow-wrap: anywhere; }
+               .proposal-head h3, .diff-version .readable-text { font: 1.125rem/1.5 var(--font-card); }
+               .proposal-head h3 { font-weight: 650; }
+               .proposal-head .capture-meta { font-size: .875rem; }
+               .diff-version { border-radius: var(--r-control); }
+               .resolved { padding-block: 1rem; color: var(--muted); transition: opacity 150ms; }
+               @starting-style { .resolved { opacity: 0; } }
+               .assistant[open] #assistant-status { display: none; }
+               .ai-turn { min-height: 9rem; }
+               .ai-answer { min-height: 4rem; }
+               .ai-send { display: flex; align-items: center; gap: .75rem; justify-content: space-between; }
+               .ai-send p { font-size: .875rem; max-width: 54ch; }
+               .ai-send button { flex: none; }
+               .provider-head { display: flex; align-items: baseline; gap: .5rem; }
+               .provider-head h2 { flex: none; font-size: 1.125rem; }
+               .provider-head summary { display: grid; place-items: center; width: 2.75rem; list-style: none; }
+               .provider-head details[open] { flex-basis: 100%; line-height: 1.55; }
+               .provider-head:has([open]) { flex-wrap: wrap; }
+               .account-list .provider { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 .75rem; }
+               .account-list .provider > form { grid-column: 2; grid-row: 1 / 3; }
+               .provider > details { grid-column: 1 / -1; }
+               .provider > p, .account-summary { font-size: .875rem; overflow-wrap: anywhere; }
+               .provider .technical > summary { width: fit-content; }
+               .provider .technical form { margin-block: .75rem; }
+               .settings-section > details, .settings-page > details { border-bottom: 1px solid var(--line); }
+               .settings-page > details > summary { padding-inline: 0; }
+               .settings-page details[open] > .disclosure-body { max-width: 42rem; }
+               @container (max-width: 30rem) {
+                 .ai-send { align-items: stretch; flex-direction: column; }
+               }
+               @media (max-width: 650px) {
+                 .inbox-queue .decision-row { bottom: calc(4.45rem + env(safe-area-inset-bottom)); align-items: end; }
+                 .inbox-queue .decision-row .technical { display: block; margin: 0; }
+                 .inbox-queue .decision-row .technical > summary { padding-block: .6rem; }
+                 .inbox-queue .capture-workflow { padding: .875rem; }
+                 .capture-workflow > .proposal { padding: 0; }
+                 .capture-workflow > .proposal + .proposal { padding-top: 1rem; }
+                 .activity-row > summary { gap: .75rem; padding-inline: 0; }
+                 .activity-state .attention { display: block; margin: 0; }
+               }
+               @media (prefers-reduced-motion: reduce) { .resolved { transition-duration: 120ms; } }
+               '''
       ==
       ;body
         =hx-boost   "true"
@@ -4132,7 +4221,6 @@
           ;aside.sidebar
             ;a.brand(href "/apps/seer/review")
               ;span: Seer
-              ;span.brand-sub: spaced repetition
             ==
             ;nav.primary-nav(aria-label "Primary")
               ;a
@@ -4153,7 +4241,7 @@
                   ;span: Inbox
                   ;kbd.nav-key(aria-hidden "true"): g i
                 ==
-                ;span.nav-count: {<inbox-count>}
+                ;span#inbox-count.nav-count: {<inbox-count>}
               ==
               ;a
                 =class         ?:(library-active "nav-link active" "nav-link")
@@ -4176,7 +4264,8 @@
                 ;span.nav-count: {<subscription-count>}
               ==
             ==
-            ;nav.utility-nav(aria-label "App")
+            ;button.app-menu-button.secondary(type "button", popovertarget "app-menu"): More
+            ;nav#app-menu.utility-nav(aria-label "App", popover "auto")
               ;a
                 =href          "/apps/seer/activity"
                 =aria-current  ?:(activity-active "page" "false")
@@ -4189,7 +4278,6 @@
               ==
               ;button.key-hint-button(type "button", data-key-help-open "", aria-label "Keyboard shortcuts")
                 ;kbd.key: ?
-                ; Keys
               ==
             ==
             ;div.sidebar-foot: {(scow %p our)}
@@ -4198,6 +4286,7 @@
             ;+  [[%div status-attrs] ~]
             ;div#content.content(tabindex "-1")
               ;+
+              ?^  resolution  ;div#request-notice(role "alert");
               ?~  notice
                 ;div#request-notice(role "alert");
               ;div#request-notice.flash(role "status")
@@ -4267,57 +4356,45 @@
       %+  sort  ~(tap by changes)
       |=  [a=[@tas change-request] b=[@tas change-request]]
       (gth updated-at.+.a updated-at.+.b)
-    =/  finished
-      %+  skim  requests
+    =/  grouped
+      %+  skid  requests
       |=  [id=@tas request=change-request]
       ?=(?(%applied %rejected) status.request)
-    =.  requests
-      %+  skip  requests
+    =/  finished  p.grouped
+    =.  requests  q.grouped
+    =/  batches
+      %+  skid  active.selected
+      |=  [id=@tas session=capture]
+      ?=(^ proposals.session)
+    =/  plans
+      %+  skid  requests
       |=  [id=@tas request=change-request]
-      ?=(?(%applied %rejected) status.request)
-    =/  waiting=?  (changes-waiting requests)
+      =(%ready status.request)
     ;section.inbox-page
       ;header.page-head
         ;div.page-copy
           ;h1: Inbox
-          ;p.muted: Review new cards and proposed changes before adding them to your library.
         ==
       ==
-      ;+  ?.  ?&(?=(~ active.selected) ?=(~ requests))  ;span.hidden;
+      ;+  ?.  ?&(?=(~ resolution) ?=(~ active.selected) ?=(~ requests))  ;span.hidden;
           ;div.empty-state.inbox-empty
             ;h2: Nothing waiting for review
-            ;p.muted: Start a draft below, or return to your library to keep studying.
             ;a.quiet-link(href "/apps/seer/stacks"): Go to your library
           ==
-      ;+  ?~  active.selected  ;span.hidden;
-          ;section.inbox-section
-            ;h2: Card drafts
-            ;div.capture-list
-              ;*  %+  turn  active.selected
-                  |=  [capture-id=@tas session=capture]
-                  (capture-section capture-id session)
-            ==
-          ==
-      ;section#change-requests.change-list
-        ;span.hidden(hx-get "/apps/seer/inbox", hx-trigger ?:(waiting "every 2s" "none"), hx-target "#change-requests", hx-select "#change-requests", hx-swap "outerHTML");
-        ;+  ?~  requests  ;span.hidden;
-            ;div.inbox-section
-              ;h2: Proposed changes
-              ;div.change-list
-                ;*  %+  turn  requests
-                    |=  [change-id=@tas request=change-request]
-                    (change-row change-id request)
-              ==
-            ==
+      ;div.inbox-queue
+        ;+  ?~  resolution  ;span.hidden;
+            ;p.resolved(role "status"): {u.resolution}
+        ;*  (turn p.batches capture-section)
+        ;*  (turn p.plans change-row)
+        ;*  (turn q.plans change-row)
+        ;*  (turn q.batches capture-section)
       ==
       ;div.inbox-compose
         ;details.composer
           ;summary
             ;strong: Draft new cards
-            ;span: Start with a topic and your sources.
           ==
           ;div.disclosure-body
-            ;p.muted: Prepare a draft for your assistant. Its card suggestions will appear here for you to review.
             ;form
               =method   "post"
               =action   "/apps/seer/actions/begin-capture"
@@ -4342,10 +4419,8 @@
         ;details.composer
           ;summary
             ;strong: Request a change
-            ;span: Ask for edits to your cards or stacks.
           ==
           ;div#change-request.disclosure-body
-            ;p.muted: Describe the change and review the proposed edits before applying them.
             ;+  ?^  available-models  ;span.hidden;
                 ;p.muted
                   ;a(href "/apps/seer/settings"): Connect an assistant
@@ -4378,7 +4453,6 @@
                       ==
                     ==
                   ==
-                  ;p.muted: App improvement requests produce a written proposal for a developer.
                   ;button(type "submit"): Create change request
                 ==
           ==
@@ -4388,7 +4462,7 @@
           ;details.reveal.completed-history
             ;summary: Completed drafts and changes
             ;div.disclosure-body
-              ;p.muted: Cards you approved are in your library. Showing the latest 20 completed card drafts.
+              ;p.muted: Showing the latest 20 completed drafts.
               ;div.stack-list
                 ;*  %+  turn  recent.selected
                     |=  [capture-id=@tas session=capture]
@@ -4422,12 +4496,11 @@
         %rejected  "Closed"
       ==
     =/  change-tape=tape  (tas-tape change-id)
-    =/  row-class=tape
-      ?:  active
-        "capture change-request is-thinking"
-      "capture change-request"
-    ;article
-      =class          row-class
+    %-  poll-region
+    :-  "change-{(scow %ux (sham change-id))}"
+    :-  "/apps/seer/inbox"
+    :-  active
+    ;article.capture.change-request
       =data-key-item  "change|{change-tape}"
       =tabindex       "-1"
       ;div.capture-head
@@ -4435,13 +4508,11 @@
           ;h3: {(trip prompt.request)}
           ;div.capture-meta
             ;span: {description}
-            ;+  ?:  =(0 (lent operations.request))  ;span.hidden;
-                ;span: {<(lent operations.request)>} proposed {?:(=((lent operations.request) 1) "change" "changes")}
+            ;+  (source-count packet.request)
           ==
         ==
-        ;span(class ?:(active "pill thinking-pill" "pill"))
-          ;+  ;/  status
-        ==
+        ;+  ?:  ?|(active =(%ready status.request))  ;span.hidden;
+            ;span.meta: {status}
       ==
       ;div.proposal-body.change-body
         ;+  (work-panel [%change our %root change-id] 'inbox')
@@ -4449,8 +4520,9 @@
         ?-  status.request
           %draft
             ;div
-              ;p.muted: Add any sources the assistant should use, then ask it to prepare the changes. You will review the result before it changes your library.
+              ;p.muted: Add sources, then prepare changes for review.
               ;+  (work-context-panel [%change change-id])
+              ;p.muted: Your AI provider may charge for this request.
               ;form.inline
                 =data-key-actions  ""
                 =method   "post"
@@ -4467,14 +4539,13 @@
                 ;input(type "hidden", name "change-id", value change-tape);
                 ;button.secondary(type "submit"): Discard draft
               ==
-              ;p.muted: Your AI provider may charge for this request.
             ==
           %pending
             %-  thinking-indicator
-            "Waiting for the assistant to start."
+            "Waiting for the assistant…"
           %working
             %-  thinking-indicator
-            "{(trip label.profile.request)} is preparing your changes."
+            "Preparing changes…"
           %ready
             (change-ready change-id request)
           %failed
@@ -4498,7 +4569,7 @@
                   =action   "/apps/seer/actions/reject-change"
                   =hx-post  "/apps/seer/actions/reject-change"
                   ;input(type "hidden", name "change-id", value change-tape);
-                  ;button.danger(type "submit"): Reject
+                  ;button.secondary(type "submit"): Reject
                 ==
               ==
             ==
@@ -4523,7 +4594,6 @@
       ==
     =/  projection  (preview-json:effects preview 262.144)
     ;div
-      ;h4: Review the proposal
       ;div.proposal-answer: {(trip summary.request)}
       ;+
       ?:  =(%desk target.request)
@@ -4546,7 +4616,7 @@
           =action   "/apps/seer/actions/reject-change"
           =hx-post  "/apps/seer/actions/reject-change"
           ;input(type "hidden", name "change-id", value (tas-tape change-id));
-          ;button.danger(type "submit"): Reject
+          ;button.secondary(type "submit"): Reject
         ==
         ;+
         ?.  ?&  =(%library target.request)
@@ -4561,7 +4631,7 @@
           =hx-post  "/apps/seer/actions/apply-change"
           ;input(type "hidden", name "change-id", value (tas-tape change-id));
           ;input(type "hidden", name "digest", value (scow %ux digest.preview));
-          ;button(type "submit"): Apply these changes
+          ;button(type "submit"): Apply
         ==
       ==
     ==
@@ -4594,28 +4664,14 @@
       ==
     :-  [%article attrs]
     :~
+      ?^  drafts  ;span.hidden;
       ;div.capture-head
-        ;div.capture-copy
-          ;h3: {(trip title.session)}
-          ;p.muted: {(trip goal.session)}
-          ;div.capture-meta
-            ;span: {<(lent drafts)>} {?:(=((lent drafts) 1) "card" "cards")} to review
-            ;+  ?:  =(0 approved.session)  ;span.hidden;
-                ;span: {<approved.session>} added to library
-          ==
-        ==
-        ;form.inline(hx-confirm "Discard this draft and its remaining card suggestions? Approved cards stay in your library.", data-key-actions "")
-          =method   "post"
-          =action   "/apps/seer/actions/discard-capture"
-          =hx-post  "/apps/seer/actions/discard-capture"
-          ;input(type "hidden", name "capture", value (tas-tape capture-id));
-          ;button.danger(type "submit"): Discard draft
-        ==
+        ;h3: {(trip title.session)}
       ==
       ;div.capture-workflow
         ;+  ?^  drafts  ;span.hidden;
             ;div.disclosure-body
-              ;p.muted: Prepare your sources here, then ask an assistant connected to Seer to suggest cards. You will review its suggestions here before adding them.
+              ;p.muted: Prepare sources, then ask your assistant to suggest cards.
               ;+  (work-context-panel [%capture capture-id])
               ;+  (capture-packet-form capture-id ?=(^ packet.session))
               ;+  ?~  packet.session  ;span.hidden;
@@ -4638,15 +4694,38 @@
         ;details.technical
           ;summary: Draft details
           ;div.disclosure-body
-            ;p: Created {(display-time created-at.session)}
+            ;p: {(trip title.session)} · {(trip goal.session)}
+            ;+  ?:  =(0 approved.session)  ;span.hidden;
+                ;p: {<approved.session>} added to library
+            ;p
+              ;+  ;/("Created ")
+              ;+  (local-time created-at.session)
+            ==
             ;p: From: {(trip source.session)}
             ;p: Created by: {(trip created-by.session)}
             ;p: Draft ID: {(tas-tape capture-id)}
             ;+  (scope-learning-panel [%capture capture-id])
+            ;form.inline(hx-confirm "Discard this draft and its remaining card suggestions? Approved cards stay in your library.", data-key-actions "")
+              =method   "post"
+              =action   "/apps/seer/actions/discard-capture"
+              =hx-post  "/apps/seer/actions/discard-capture"
+              ;input(type "hidden", name "capture", value (tas-tape capture-id));
+              ;button.danger(type "submit"): Discard draft
+            ==
           ==
         ==
       ==
     ==
+  ::
+  ++  source-count
+    |=  ref=(unit @ux)
+    ^-  manx
+    =/  count=@ud
+      ?~  ref  0
+      =/  packet  (~(get by packets.evidence) u.ref)
+      ?~  packet  0
+      (lent entries.u.packet)
+    ;span: {<count>} {?:(=(count 1) "source" "sources")}
   ::
   ++  proposal-row
     |=  [capture-id=@tas proposal-id=@tas draft=proposal]
@@ -4657,12 +4736,19 @@
     =/  conflict=?
       ?|(!=(%ok status.preview) !(projection-complete projection))
     =/  proposal-tape=tape  (tas-tape proposal-id)
+    =/  destination=tape
+      =/  parent  (~(get by stacks) stack.draft)
+      ?~  parent  (tas-tape stack.draft)
+      (stack-title u.parent)
     ;article.proposal(data-key-item "proposal|{(tas-tape capture-id)}|{proposal-tape}", tabindex "-1")
       ;div.proposal-head
         ;div.capture-copy
           ;h3: {(trip title.draft)}
         ==
-        ;span.pill: Suggested by {(trip created-by.draft)}
+        ;div.capture-meta
+          ;span: Suggested by {(trip created-by.draft)}
+          ;+  (source-count packet.draft)
+        ==
       ==
       ;div.proposal-body
         ;+  (effect-panel preview projection `title.draft)
@@ -4693,11 +4779,11 @@
             =hx-post  "/apps/seer/actions/reject-proposal"
             ;input(type "hidden", name "capture", value (tas-tape capture-id));
             ;input(type "hidden", name "proposal", value proposal-tape);
-            ;label
-              ;span: Reason (optional)
-              ;input(name "reason", maxlength "1024");
+            ;details.technical
+              ;summary: Reason (optional)
+              ;input(name "reason", aria-label "Reason for rejection", maxlength "1024");
             ==
-            ;button.danger(type "submit"): Reject
+            ;button.secondary(type "submit"): Reject
           ==
           ;+
           ?:  conflict
@@ -4709,7 +4795,7 @@
             ;input(type "hidden", name "capture", value (tas-tape capture-id));
             ;input(type "hidden", name "proposal", value proposal-tape);
             ;input(type "hidden", name "digest", value (scow %ux digest.preview));
-            ;button(type "submit"): Add card to library
+            ;button(type "submit"): Add to {destination}
           ==
         ==
       ==
@@ -4718,12 +4804,13 @@
   ++  capture-history-row
     |=  [capture-id=@tas session=capture]
     ^-  manx
-    =/  history-meta=tape  (display-time created-at.session)
     ;article.stack-row(data-key-item "capture-history|{(tas-tape capture-id)}", tabindex "-1")
       ;div.stack-link
         ;div.stack-name
           ;h3: {(trip title.session)}
-          ;div.meta: {history-meta}
+          ;div.meta
+            ;+  (local-time created-at.session)
+          ==
         ==
         ;div.row-end
           ;span: {<approved.session>} approved · {<rejected.session>} rejected
@@ -4765,6 +4852,25 @@
     :~  ;script(src "/apps/seer/rwkv-loader.js");
     ==
   ::
+  ++  next-due
+    ^-  (unit @da)
+    ?:  loader  ~
+    %-  ~(rep by stacks)
+    |=  [[@tas parent=stack] earliest=(unit @da)]
+    ^-  (unit @da)
+    =/  candidate=(unit @da)
+      %-  ~(rep by items.parent)
+      |=  [[@tas row=item] best=(unit @da)]
+      ^-  (unit @da)
+      ?~  last-review.row  best
+      =/  due=@da  (add u.last-review.row interval.learn.row)
+      ?:  ?&(?=(^ best) (lte u.best due))  best
+      `due
+    ?~  candidate  earliest
+    ?~  earliest  candidate
+    ?:  (lth u.candidate u.earliest)  candidate
+    earliest
+  ::
   ++  review-empty
     ^-  manx
     ;section#session.review-session
@@ -4789,6 +4895,12 @@
       ;div.review-done(hx-target "#seer-app", hx-select "#seer-app", hx-push-url "true", hx-swap "outerHTML show:top", hx-indicator "#request-status")
         ;div.done-block(data-fresh "")
           ;h2.done-title: All caught up.
+          ;+  =/  due  next-due
+              ?~  due  ;span.hidden;
+              ;p.done-copy
+                ;+  ;/("Next review: ")
+                ;+  (local-time u.due)
+              ==
           ;a.button.secondary(href "/apps/seer/stacks"): Open library
         ==
         ;div.done-block(data-complete "", hidden "")
@@ -4884,7 +4996,7 @@
         ;span.assistant-label: Ask about this card
         ;span#assistant-status
           ;+  ?:  waiting
-                ;span.pill.thinking-pill: thinking
+                ;span.meta: Waiting
               ?:  ?=(^ rows)
                 ;span.pill: {<(lent rows)>} asked
               ;kbd.key-hint: i
@@ -4927,7 +5039,7 @@
             (key-row ~["1" "2" "3" "4"] "Again · Hard · Good · Easy")
         ==
           %inbox
-        :~  (key-row ~["enter"] "Focus the selected item's decisions; Tab moves between Reject and Apply. Applying or rejecting always needs Enter or Space on the focused button.")
+        :~  (key-row ~["enter"] "Focus decisions")
             (key-row ~["o"] "Preview the selected proposal or change")
             (key-row ~["i"] "Reason field of the selected item")
         ==
@@ -4972,25 +5084,23 @@
     ^-  manx
     =/  codex-request=(unit login-request)  (~(get by logins) %login-codex)
     =/  claude-request=(unit login-request)  (~(get by logins) %login-claude)
-    =/  polling=?
-      ?|  (login-request-polling codex-request)
-          (login-request-polling claude-request)
-      ==
     ;section#login-panel.settings-section.login-panel
-      ;div.form-head
+      ;div.provider-head
         ;h2: Assistant accounts
-        ;p.muted: Use your Codex or Claude Code account to ask questions and request changes.
-        ;+  ;span.hidden;
         ;details.technical(data-persist "login|how")
-          ;summary: How sign-in works
-          ;p: This ship signs in to the provider itself and keeps the resulting credentials in its own state, never in your card library. It renews them as needed. Signing out here removes them from this ship only; the provider account is unchanged.
+          ;summary(aria-label "How sign-in works"): ?
+          ;p: This ship signs in and renews your credentials. It stores them outside your library. Signing out removes them from this ship only.
         ==
       ==
       ;div.account-list
-        ;+  ?.  polling  ;span.hidden;
-            ;span#login-poll.hidden(hx-get "/apps/seer/settings", hx-trigger "every 3s", hx-target "#login-panel", hx-select "#login-panel", hx-swap "outerHTML", hx-indicator "#login-poll");
-        ;+  (login-provider %codex "Codex" codex-request return)
-        ;+  (login-provider %claude "Claude Code" claude-request return)
+        ;+  %:  poll-region
+              "provider-codex"  "/apps/seer/settings"  (login-request-polling codex-request)
+              (login-provider %codex "Codex" codex-request return)
+            ==
+        ;+  %:  poll-region
+              "provider-claude"  "/apps/seer/settings"  (login-request-polling claude-request)
+              (login-provider %claude "Claude Code" claude-request return)
+            ==
       ==
     ==
   ::
@@ -5046,7 +5156,7 @@
     |=  [provider=ai-provider account=(unit account-view)]
     ^-  manx
     ?~  account
-      ;p.muted: Not signed in on this ship.
+      ;p.muted: Not signed in
     =/  acct=account-view  u.account
     =/  renewal-copy=tape
       ?:  =('' renewal-error.acct)  ""
@@ -5056,7 +5166,10 @@
       ;+  ?:  =('' account.acct)  ;span.hidden;
           ;p: {(trip account.acct)}
       ;+  ?~  expires.acct  ;span.hidden;
-          ;p.muted: Expires {(display-time u.expires.acct)}
+          ;p.muted
+            ;+  ;/("Expires ")
+            ;+  (local-time u.expires.acct)
+          ==
       ;+  ?.  renewing.acct  ;span.hidden;
           ;p.muted: Renewing…
       ;+  ?:  =("" renewal-copy)  ;span.hidden;
@@ -5065,25 +5178,30 @@
           ;p.proposal-conflict: This ship can no longer renew the sign-in. Sign in again.
     ==
   ::
-  ::  No request in flight: show the account and every action on it.
   ++  login-idle-card
     |=  [provider=ai-provider label=tape account=(unit account-view) return=@t]
     ^-  manx
-    ;article.panel(data-key-item "login|{(trip provider)}", tabindex "-1")
+    ;article.panel.provider(data-key-item "login|{(trip provider)}", tabindex "-1")
       ;h3: {label}
       ;+  (account-summary provider account)
-      ;+  (login-start-form provider label ?=(^ account) return)
-      ;+  ?~  account  ;span.hidden;
-          (logout-form provider)
-      ;+  ?~  account  ;span.hidden;
+      ;+  ?~  account
+            (login-start-form provider %.n return)
           (refresh-catalog-form provider)
+      ;+  ?~  account  ;span.hidden;
+          ;details.technical
+            ;summary: Manage sign-in
+            ;div.disclosure-body
+              ;+  (login-start-form provider %.y return)
+              ;+  (logout-form provider)
+            ==
+          ==
       ;+  (import-account-details provider label)
     ==
   ::
   ++  login-start-form
-    |=  [provider=ai-provider label=tape again=? return=@t]
+    |=  [provider=ai-provider again=? return=@t]
     ^-  manx
-    =/  text=tape  ?:(again "Sign in again" "Sign in to {label}")
+    =/  text=tape  ?:(again "Sign in again" "Sign in")
     ;form
       =data-key-actions  ""
       =method   "post"
@@ -5092,7 +5210,7 @@
       =hx-swap  "outerHTML"
       ;input(type "hidden", name "provider", value (trip provider));
       ;input(type "hidden", name "return", value (trip return));
-      ;button(type "submit"): {text}
+      ;button(type "submit", aria-label "{text} · {(trip provider)}"): {text}
     ==
   ::
   ++  logout-form
@@ -5134,7 +5252,7 @@
       "the value printed by claude setup-token, "
     ;details.technical(data-persist "login|{(trip provider)}|import")
       ;summary: Paste credentials instead
-      ;p.muted: Already signed in to {label} on another computer? Paste the contents of {file}, {extra}or an API key. This ship stores them and uses them from now on.
+      ;p.muted: Paste {file}, {extra}or an API key. This ship stores and uses the credentials for {label}.
       ;form
         =data-key-form  ""
         =method   "post"
@@ -5171,7 +5289,6 @@
     ;article.panel(data-key-item "login|{(trip provider.req)}", tabindex "-1")
       ;h3: {label}
       ;p.muted: {message}
-      ;p.muted: This page updates on its own.
       ;+  (login-cancel-form req return "Cancel")
     ==
   ::
@@ -5183,12 +5300,18 @@
             return=@t
         ==
     ^-  manx
-    ;article.panel(data-key-item "login|{(trip provider)}", tabindex "-1")
+    ;article.panel.provider(data-key-item "login|{(trip provider)}", tabindex "-1")
       ;h3: {label}
       ;+  (account-summary provider `account)
-      ;+  (logout-form provider)
       ;+  (refresh-catalog-form provider)
-      ;+  (login-cancel-form req return "Dismiss")
+      ;details.technical
+        ;summary: Manage sign-in
+        ;div.disclosure-body
+          ;+  (logout-form provider)
+          ;+  (login-cancel-form req return "Dismiss")
+        ==
+      ==
+      ;+  (import-account-details provider label)
     ==
   ::
   ++  login-failure-tape
@@ -5256,7 +5379,11 @@
         ;code: {(trip user-code.req)}
       ==
       ;+  ?~  deadline.req  ;span.hidden;
-          ;p.muted: This code expires at {(display-time u.deadline.req)}.
+          ;p.muted
+            ;+  ;/("This code expires at ")
+            ;+  (local-time u.deadline.req)
+            ;+  ;/(".")
+          ==
       ;p.muted: This page updates on its own.
       ;+  (login-cancel-form req return "Cancel")
     ==
@@ -5762,7 +5889,7 @@
       =hx-trigger     "every 2s"
       =hx-target      "this"
       =hx-select      "#{id}"
-      =hx-select-oob  ?:(review-active "#assistant-status,#review-count" "#review-count")
+      =hx-select-oob  ?:(review-active "#assistant-status,#review-count" "#inbox-count,#review-count")
       =hx-disinherit  "hx-select-oob"
       =hx-swap        "outerHTML"
       =hx-push-url    "false"
@@ -6299,7 +6426,7 @@
     =/  question-attrs=mart
       :~  [%name "question"]
           [%required ""]
-          [%placeholder "Enter a question or edit instruction."]
+          [%placeholder "Ask about this card…"]
           [%id "ask-{(scow %p owner)}|{(tas-tape stack-name)}|{(tas-tape item-name)}"]
           [%hx-preserve "true"]
       ==
@@ -6339,8 +6466,6 @@
               (~(get ja panel-sources) [%stack owner stack-name ~])
             (~(get ja panel-sources) [%stack owner stack-name `item-name])
         ;+  packet-budget-fields
-        ;p.muted: Ask for an explanation, or choose Edit to update this card directly.
-        ;p.muted: The assistant receives this card, your message, and the selected sources. Your AI provider may charge for the request.
         ;div.ai-form-row
           ;label
             ;span: Action
@@ -6369,6 +6494,9 @@
               ==
             ==
           ==
+        ==
+        ;div.ai-send
+          ;p.muted: Sends this card, your message and selected sources. Your AI provider may charge for this request.
           ;button(type "submit"): Send request
         ==
       ==
@@ -6423,29 +6551,28 @@
       " · {<context-count>} sources"
     =/  head-meta=tape
       ;:  weld
-        "{(trip mode.job)} · "
-        "{(role-name role.profile.job)} · "
         "{(trip label.profile.job)}"
         context-meta
       ==
     ;article
-      =class  ?:(active "ai-turn is-thinking" "ai-turn")
+      =class  "ai-turn"
       ;div.ai-head
         ;div.meta: {head-meta}
-        ;span(class ?:(active "pill thinking-pill" "pill")): {?:(=(%answered status.job) "Response ready" ?:(active "In progress" "Needs attention"))}
+        ;+  ?.  =(%failed status.job)  ;span.hidden;
+            ;span.proposal-conflict: Needs attention
       ==
       ;div.ai-question: {(trip prompt.job)}
       ;+  (work-panel [%question our %root question-id] return)
       ;+
       ?-  status.job
         %pending
-          (thinking-indicator "Waiting for the assistant to start.")
+          (thinking-indicator "Waiting for the assistant…")
         %working
           ?:  =(%edit mode.job)
             %-  thinking-indicator
-            "{(trip label.profile.job)} is updating this card."
+            "Updating this card…"
           %-  thinking-indicator
-          "{(trip label.profile.job)} is preparing an answer."
+          "Preparing an answer…"
         %answered
           ?:  =(%ask mode.job)
             ;div.ai-answer: {(trip response.job)}
@@ -6587,15 +6714,6 @@
   ::
   ++  questions-waiting
     |=  rows=(list [@tas card-question])
-    ^-  ?
-    ?~  rows  %.n
-    ?|  =(%pending status.+.i.rows)
-        =(%working status.+.i.rows)
-        $(rows t.rows)
-    ==
-  ::
-  ++  changes-waiting
-    |=  rows=(list [@tas change-request])
     ^-  ?
     ?~  rows  %.n
     ?|  =(%pending status.+.i.rows)
