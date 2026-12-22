@@ -862,7 +862,7 @@
     ?~  available-models
       ;p.muted
         ;a(href "/apps/seer/settings"): Connect an assistant
-        ; to prepare sources for this draft.
+        ;+  ;/(" to prepare sources for this draft.")
       ==
     ;details.reveal
       ;summary: {?:(prepared "Update prepared sources" "Prepare sources for your assistant")}
@@ -976,7 +976,7 @@
         ;button.secondary(type "submit"): Rename source
       ==
       ;p.muted
-        ; Removing a source keeps the saved copies used by earlier requests. Manage those copies in
+        ;+  ;/("Removing a source keeps the saved copies used by earlier requests. Manage those copies in ")
         ;a(href "/apps/seer/settings"): Settings.
       ==
     ==
@@ -1895,8 +1895,9 @@
                       if (done > 0) { done -= 1; }
                     }
                   });
-                  document.addEventListener("htmx:afterSwap", function () {
+                  document.addEventListener("htmx:afterSwap", function (e) {
                     sync();
+                    if (e.target.matches(".poll-region")) { return; }
                     requestAnimationFrame(function () {
                       if (typing(document.activeElement)) { return; }
                       var restored = findTarget(lastTargetKey);
@@ -2101,10 +2102,8 @@
         ;script:'''
                 document.addEventListener("htmx:beforeSwap", function (e) {
                   var d = e.detail;
-                  // A poll would remove the modal and its focused control.
-                  // The next poll after close can replace the page.
-                  if (d.requestConfig.elt.matches('[hx-trigger^="every "]')
-                    && d.target.querySelector("[data-key-help][open]")) {
+                  if (!d.requestConfig.elt.matches('[hx-trigger^="every "]')) { return; }
+                  if (d.target.querySelector("[data-key-help][open], :focus-within")) {
                     e.preventDefault();
                   }
                 });
@@ -2119,7 +2118,8 @@
                  --line-strong: #a6a6a0;
                  --ink: #191918;
                  --muted: #62625c;
-                 --soft: #6f6f69;
+                 --soft: #5d574c;
+                 --edge: #8a8272;
                  --focus: #334dde;
                  --cursor: #6a81ce;
                  --cursor-tint: #f8fafe;
@@ -2140,6 +2140,7 @@
                    --ink: #f0f0ed;
                    --muted: #aaa9a2;
                    --soft: #aaa9a2;
+                   --edge: #7d7566;
                    --focus: #8899ff;
                    --cursor: #849be3;
                    --cursor-tint: #1c1e24;
@@ -2183,11 +2184,11 @@
                  padding: .62rem .9rem;
                  text-decoration: none;
                }
-               button:hover, .button:hover { filter: invert(12%); }
                button:focus-visible,
                .button:focus-visible,
                input:focus-visible,
                textarea:focus-visible,
+               select:focus-visible,
                summary:focus-visible,
                a:focus-visible {
                  outline: 2px solid var(--focus);
@@ -2205,7 +2206,7 @@
                }
                input, textarea, select {
                  background: var(--surface);
-                 border: 1px solid var(--line);
+                 border: 1px solid var(--edge);
                  border-radius: 3px;
                  caret-color: var(--focus);
                  color: var(--ink);
@@ -2213,9 +2214,6 @@
                  min-width: 0;
                  padding: .72rem .78rem;
                  width: 100%;
-               }
-               input:hover, textarea:hover, select:hover {
-                 border-color: var(--line-strong);
                }
                textarea {
                  field-sizing: content;
@@ -2273,7 +2271,7 @@
                  display: block;
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .68rem;
+                 font-size: .75rem;
                  font-weight: 400;
                  margin-top: .25rem;
                }
@@ -2290,10 +2288,6 @@
                  justify-content: space-between;
                  padding: .8rem .75rem;
                  text-decoration: none;
-               }
-               .nav-link:hover {
-                 background: var(--surface);
-                 color: var(--ink);
                }
                .nav-link.active {
                  box-shadow: inset 2px 0 0 var(--ink);
@@ -2313,14 +2307,14 @@
                  display: none;
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .58rem;
+                 font-size: .75rem;
                  font-weight: 500;
                  letter-spacing: .025em;
                  line-height: 1;
                  padding: .18rem .28rem;
                  white-space: nowrap;
                }
-               .nav-link:hover .nav-key, .nav-link.active .nav-key {
+               .nav-link.active .nav-key {
                  border-color: var(--line-strong);
                  color: var(--muted);
                }
@@ -2328,13 +2322,13 @@
                  color: var(--soft);
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .72rem;
+                 font-size: .75rem;
                }
                .sidebar-foot {
                  color: var(--muted);
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .7rem;
+                 font-size: .75rem;
                  margin-top: auto;
                  padding: 1rem .75rem 0;
                }
@@ -2378,7 +2372,7 @@
                  color: var(--muted);
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .7rem;
+                 font-size: .75rem;
                }
                .section { margin-top: 1.5rem; }
                .panel {
@@ -2411,7 +2405,6 @@
                  padding: 1rem 1.1rem;
                  text-decoration: none;
                }
-               .stack-link:hover { background: var(--surface-2); }
                .stack-name { display: grid; gap: .28rem; min-width: 0; }
                .row-end {
                  align-items: end;
@@ -2420,7 +2413,7 @@
                  flex: none;
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .7rem;
+                 font-size: .75rem;
                  gap: .25rem;
                  text-align: right;
                }
@@ -2482,7 +2475,7 @@
                  color: var(--muted);
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .72rem;
+                 font-size: .75rem;
                  font-variant-numeric: tabular-nums;
                }
                .tally-done { color: var(--ink); }
@@ -2529,7 +2522,7 @@
                  color: var(--muted);
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .68rem;
+                 font-size: .75rem;
                  overflow-wrap: anywhere;
                }
                .review-prompt {
@@ -2563,7 +2556,6 @@
                details.flip > .flip-bar::-webkit-details-marker {
                  display: none;
                }
-               details.flip > .flip-bar:hover { filter: invert(12%); }
                details.flip > .flip-bar .key-hint {
                  border-color: var(--line-strong);
                  color: var(--bg);
@@ -2578,10 +2570,6 @@
                  font-weight: 550;
                  min-height: 2.5rem;
                  padding: .45rem 1.2rem;
-               }
-               details.flip[open] > .flip-bar:hover {
-                 color: var(--ink);
-                 filter: none;
                }
                details.flip[open] > .flip-bar .flip-show { display: none; }
                details.flip[open] > .flip-bar .flip-hide { display: inline; }
@@ -2629,18 +2617,10 @@
                  position: relative;
                  width: 100%;
                }
-               .grade-btn:hover { background: var(--surface-2); filter: none; }
                .grade-btn:disabled { cursor: default; opacity: .55; }
                .grade-btn:active { transform: translateY(1px); }
                .grade-name { font-size: .84rem; font-weight: 650; }
-               .grade-again:hover .grade-name { color: var(--danger); }
-               .grade-hard:hover .grade-name { color: var(--warn); }
-               .grade-easy:hover .grade-name { color: var(--ok); }
                .grade-good { background: var(--ink); color: var(--bg); }
-               .grade-good:hover {
-                 background: var(--ink);
-                 filter: invert(12%);
-               }
                .grade-btn .key-hint {
                  position: absolute;
                  right: .5rem;
@@ -2683,7 +2663,6 @@
                  padding: .7rem 1.15rem;
                }
                .assistant-bar::-webkit-details-marker { display: none; }
-               .assistant-bar:hover { background: var(--surface-2); }
                .assistant-label { font-size: .88rem; font-weight: 650; }
                .assistant-body {
                  border-top: 1px solid var(--line);
@@ -2701,7 +2680,7 @@
                  display: none;
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .6rem;
+                 font-size: .75rem;
                  line-height: 1;
                  padding: .18rem .32rem;
                }
@@ -2710,7 +2689,7 @@
                  display: none;
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .68rem;
+                 font-size: .75rem;
                  gap: .45ch;
                  justify-content: center;
                  margin-top: 1rem;
@@ -2726,7 +2705,6 @@
                  text-decoration: underline;
                  text-underline-offset: 3px;
                }
-               .linkish:hover { color: var(--ink); filter: none; }
                /* Keyboard hints show only where the keys work: the script is
                   running and the primary pointer is a mouse or trackpad. A
                   phone or tablet never sees them, whatever its width. */
@@ -2735,7 +2713,8 @@
                  html.kb .key-line, html.kb .key-hint-button { display: flex; }
                  /* The bottom tab bar and the fixed utility nav have no room. */
                  @media (max-width: 650px) {
-                   html.kb .nav-key, html.kb .key-hint-button { display: none; }
+                   html.kb .nav-key, html.kb .key-hint-button,
+                   html.kb .key-hint, html.kb .key-line { display: none; }
                  }
                }
                dialog.key-help {
@@ -2775,7 +2754,7 @@
                  color: var(--ink);
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .68rem;
+                 font-size: .75rem;
                  font-weight: 600;
                  line-height: 1;
                  padding: .28rem .42rem;
@@ -2808,11 +2787,11 @@
                  display: inline-block;
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .72rem;
+                 font-size: .75rem;
                  margin-bottom: 1rem;
+                 padding-block: .5rem;
                  text-decoration: none;
                }
-               .breadcrumb:hover { color: var(--ink); }
                .action-row { display: flex; flex-wrap: wrap; gap: .55rem; }
                .stack-layout {
                  align-items: start;
@@ -2841,7 +2820,7 @@
                    background-color 160ms cubic-bezier(.16, 1, .3, 1),
                    box-shadow 160ms cubic-bezier(.16, 1, .3, 1);
                }
-               .item:hover, .item[open] { border-color: var(--line-strong); }
+               .item[open] { border-color: var(--line-strong); }
                .item[open] {
                  grid-column: 1 / -1;
                  min-width: 0;
@@ -2867,14 +2846,13 @@
                  padding: 1rem;
                }
                .item-summary::-webkit-details-marker { display: none; }
-               .item-summary:hover { background: var(--surface-2); }
                .item[open] .item-summary { min-height: 0; }
                .item-copy { display: grid; gap: .55rem; min-width: 0; }
                .item-id {
                  color: var(--muted);
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .66rem;
+                 font-size: .75rem;
                  overflow-wrap: anywhere;
                }
                .item-title {
@@ -3231,7 +3209,7 @@
                  color: var(--bg);
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .7rem;
+                 font-size: .75rem;
                  left: 50%;
                  max-width: calc(100vw - 2rem);
                  padding: .55rem .75rem;
@@ -3315,7 +3293,7 @@
                    top: 0;
                    z-index: 30;
                  }
-                 .brand-sub { font-size: .62rem; margin: 0; }
+                 .brand-sub { font-size: .75rem; margin: 0; }
                  .primary-nav {
                    backdrop-filter: blur(18px);
                    -webkit-backdrop-filter: blur(18px);
@@ -3335,9 +3313,10 @@
                    border: 0;
                    border-right: 1px solid var(--line);
                    color: var(--muted);
-                   display: grid;
-                   gap: .15rem;
-                   justify-items: center;
+                   display: flex;
+                   flex-wrap: wrap;
+                   gap: .25rem;
+                   justify-content: center;
                    min-height: 4.4rem;
                    padding: .72rem .25rem .62rem;
                    position: relative;
@@ -3347,7 +3326,7 @@
                    background: var(--surface);
                    box-shadow: inset 0 2px 0 var(--ink);
                  }
-                 .nav-count { font-size: .62rem; line-height: 1; }
+                 .nav-count { font-size: .75rem; line-height: 1; }
                  .nav-label { gap: .3rem; }
                  .nav-label > span { font-size: .88rem; }
                  .sidebar-foot { display: none; }
@@ -3370,7 +3349,7 @@
                  h2 { font-size: 1rem; }
                  .count { font-size: 1.55rem; }
                  .stat { min-width: 4.2rem; }
-                 .meta { font-size: .65rem; }
+                 .meta { font-size: .75rem; }
                  button, .button {
                    border-radius: 6px;
                    font-size: .88rem;
@@ -3385,7 +3364,7 @@
                  }
                  textarea { min-height: 8.5rem; }
                  form { gap: 1rem; }
-                 label { font-size: .72rem; gap: .45rem; }
+                 label { font-size: .875rem; gap: .45rem; }
                  .desktop-only { display: none; }
                  .mobile-only { display: block; }
                  .panel, .stack-list, .review-card, .mobile-compose {
@@ -3394,7 +3373,7 @@
                  .stack-list { overflow: clip; }
                  .stack-link { min-height: 4.9rem; padding: 1rem; }
                  .stack-name { gap: .22rem; }
-                 .row-end { font-size: .62rem; }
+                 .row-end { font-size: .75rem; }
                  .empty {
                    border-style: solid;
                    border-radius: 9px;
@@ -3415,7 +3394,6 @@
                    padding: .85rem 1rem;
                  }
                  .compose-trigger::-webkit-details-marker { display: none; }
-                 .compose-trigger:hover { background: var(--surface-2); }
                  .compose-title { display: grid; gap: .2rem; }
                  .compose-trigger::after {
                    color: var(--muted);
@@ -3546,9 +3524,6 @@
                .context-add > summary::-webkit-details-marker {
                  display: none;
                }
-               .context-summary:hover, .context-add > summary:hover {
-                 background: var(--surface-2);
-               }
                .context-summary-copy {
                  display: grid;
                  gap: .18rem;
@@ -3569,7 +3544,7 @@
                  flex: none;
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .66rem;
+                 font-size: .75rem;
                  font-variant-numeric: tabular-nums;
                }
                .context-body {
@@ -3606,18 +3581,18 @@
                  color: var(--muted);
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .6rem;
+                 font-size: .75rem;
                  text-transform: uppercase;
                }
                .context-locator {
                  color: var(--muted);
-                 font-size: .72rem;
+                 font-size: .75rem;
                  line-height: 1.4;
                  overflow-wrap: anywhere;
                }
                .context-source-status {
                  color: var(--muted);
-                 font-size: .72rem;
+                 font-size: .75rem;
                  line-height: 1.4;
                }
                .context-source-status[data-status="ready"] { color: var(--ok); }
@@ -3655,10 +3630,6 @@
                  min-width: 2rem;
                  padding: 0;
                }
-               .icon-button:hover {
-                 border-color: var(--danger);
-                 color: var(--danger);
-               }
                .icon-button:focus-visible {
                  outline: 2px solid var(--danger);
                  outline-offset: 1px;
@@ -3671,11 +3642,8 @@
                .context-members-summary {
                  color: var(--muted);
                  cursor: pointer;
-                 font-size: .72rem;
+                 font-size: .75rem;
                  list-style: none;
-               }
-               .context-members-summary:hover {
-                 color: var(--ink);
                }
                .context-member-list {
                  display: grid;
@@ -3694,13 +3662,13 @@
                .context-member-path {
                  color: var(--muted);
                  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-                 font-size: .72rem;
+                 font-size: .75rem;
                  overflow-wrap: anywhere;
                }
                .context-member-on {
                  color: var(--ok);
                  flex: none;
-                 font-size: .66rem;
+                 font-size: .75rem;
                }
                .context-empty {
                  color: var(--muted);
@@ -3752,7 +3720,7 @@
                .context-stale {
                  color: var(--muted);
                  display: block;
-                 font-size: .72rem;
+                 font-size: .75rem;
                  font-style: italic;
                  margin-top: .15rem;
                }
@@ -3764,8 +3732,7 @@
                }
                .clay-results li { margin: .12rem 0; }
                .clay-results a { text-decoration: none; }
-               .clay-results a:hover { text-decoration: underline; }
-               .clay-results-meta { color: var(--muted); font-size: .72rem; }
+               .clay-results-meta { color: var(--muted); font-size: .75rem; }
                a.clay-file.clay-dir { color: var(--ink); font-weight: 600; }
                #clay-results-box { max-height: 16rem; overflow-y: auto; }
                .clay-search {
@@ -3793,7 +3760,7 @@
                }
                [data-context-file-status] {
                  color: var(--muted);
-                 font-size: .72rem;
+                 font-size: .75rem;
                  line-height: 1.4;
                  min-height: 1rem;
                }
@@ -3810,7 +3777,7 @@
                  color: var(--muted);
                  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
                    Consolas, monospace;
-                 font-size: .66rem;
+                 font-size: .75rem;
                  padding: 0 .35rem 0 0;
                }
                .context-choice-list {
@@ -3826,7 +3793,7 @@
                  cursor: pointer;
                  display: inline-flex;
                  font-family: inherit;
-                 font-size: .72rem;
+                 font-size: .75rem;
                  gap: .4rem;
                  line-height: 1.2;
                  padding: .38rem .55rem;
@@ -3842,7 +3809,7 @@
                  padding: 0;
                  width: auto;
                }
-               .context-choice .context-scope { font-size: .55rem; }
+               .context-choice .context-scope { font-size: .75rem; }
                .item-detail > .context-panel {
                  border-left: 0;
                  border-radius: 0;
@@ -3874,7 +3841,7 @@
                  padding: .7rem .75rem;
                  text-decoration: none;
                }
-               .utility-nav a:hover, .utility-nav a[aria-current="page"] {
+               .utility-nav a[aria-current="page"] {
                  background: var(--surface);
                  color: var(--ink);
                }
@@ -3893,9 +3860,7 @@
                  padding: .45rem .6rem;
                  text-align: left;
                }
-               .key-hint-button:hover { background: var(--surface); color: var(--ink); }
                .quiet-link { color: var(--muted); text-underline-offset: .2em; }
-               .quiet-link:hover { color: var(--ink); }
                .disclosure-body {
                  display: grid;
                  gap: 1rem;
@@ -3942,7 +3907,6 @@
                  padding: 1.25rem .5rem;
                }
                .activity-row > summary::-webkit-details-marker { display: none; }
-               .activity-row > summary:hover { background: var(--surface-2); }
                .activity-copy { display: grid; gap: .35rem; min-width: 0; }
                .activity-copy strong { font-size: .9375rem; font-weight: 650; }
                .activity-description { color: var(--muted); font-size: .875rem; line-height: 1.55; max-width: 65ch; }
@@ -4079,6 +4043,69 @@
                  .composer > summary::after { transition: none; }
                }
                '''
+        ;style:'''
+               @media (hover: hover) and (pointer: fine) {
+                 button:hover, .button:hover { filter: invert(12%); }
+                 input:hover, textarea:hover, select:hover {
+                   border-color: var(--ink);
+                 }
+                 .nav-link:hover {
+                   background: var(--surface);
+                   color: var(--ink);
+                 }
+                 .nav-link:hover .nav-key {
+                   border-color: var(--line-strong);
+                   color: var(--muted);
+                 }
+                 .stack-link:hover { background: var(--surface-2); }
+                 details.flip > .flip-bar:hover { filter: invert(12%); }
+                 details.flip[open] > .flip-bar:hover {
+                   color: var(--ink);
+                   filter: none;
+                 }
+                 .grade-btn:hover { background: var(--surface-2); filter: none; }
+                 .grade-again:hover .grade-name { color: var(--danger); }
+                 .grade-hard:hover .grade-name { color: var(--warn); }
+                 .grade-easy:hover .grade-name { color: var(--ok); }
+                 .grade-good:hover {
+                   background: var(--ink);
+                   filter: invert(12%);
+                 }
+                 .assistant-bar:hover { background: var(--surface-2); }
+                 .linkish:hover { color: var(--ink); filter: none; }
+                 .breadcrumb:hover { color: var(--ink); }
+                 .item:hover { border-color: var(--line-strong); }
+                 .item-summary:hover { background: var(--surface-2); }
+                 .compose-trigger:hover { background: var(--surface-2); }
+                 .context-summary:hover, .context-add > summary:hover {
+                   background: var(--surface-2);
+                 }
+                 .icon-button:hover {
+                   border-color: var(--danger);
+                   color: var(--danger);
+                 }
+                 .context-members-summary:hover {
+                   color: var(--ink);
+                 }
+                 .clay-results a:hover { text-decoration: underline; }
+                 .utility-nav a:hover {
+                   background: var(--surface);
+                   color: var(--ink);
+                 }
+                 .key-hint-button:hover { background: var(--surface); color: var(--ink); }
+                 .quiet-link:hover { color: var(--ink); }
+                 .activity-row > summary:hover { background: var(--surface-2); }
+               }
+               @media (pointer: coarse) {
+                 input, textarea, select { font-size: 1rem; }
+                 button, .button, .context-source-actions button, .icon-button,
+                 .breadcrumb, summary { min-height: 2.75rem; }
+                 .icon-button { min-width: 2.75rem; }
+               }
+               .skip { position: fixed; top: -10rem; left: 1rem; z-index: 50; }
+               .skip:focus { top: 1rem; }
+               .poll-region { overflow-anchor: none; }
+               '''
       ==
       ;body
         =hx-boost   "true"
@@ -4088,6 +4115,7 @@
         ;main#seer-app.app-shell
           =hx-indicator            "#request-status"
           =hx-on-htmx-before-swap  stale-shell-reload
+          ;a.skip.button(href "#content", hx-boost "false"): Skip to content
           ;aside.sidebar
             ;a.brand(href "/apps/seer/review")
               ;span: Seer
@@ -4102,7 +4130,7 @@
                   ;span: Review
                   ;kbd.nav-key(aria-hidden "true"): g r
                 ==
-                ;span.nav-count: {<(lent reviews)>}
+                ;span#review-count.nav-count: {<(lent reviews)>}
               ==
               ;a
                 =class         ?:(inbox-active "nav-link active" "nav-link")
@@ -4155,7 +4183,7 @@
           ==
           ;div.workspace
             ;+  [[%div status-attrs] ~]
-            ;div.content
+            ;div#content.content(tabindex "-1")
               ;+
               ?~  notice
                 ;div#request-notice(role "alert");
@@ -4308,7 +4336,7 @@
             ;+  ?^  available-models  ;span.hidden;
                 ;p.muted
                   ;a(href "/apps/seer/settings"): Connect an assistant
-                  ; to request a change.
+                  ;+  ;/(" to request a change.")
                 ==
             ;+  ?~  available-models  ;span.hidden;
                 ;form.command-form
@@ -4702,7 +4730,7 @@
     =/  total  (lent reviews)
     ?~  reviews
       review-empty
-    ;section.review-session
+    ;section#session.review-session
       =data-review     ""
       =data-remaining  (a-co:co total)
       ;*  rwkv-loader
@@ -4738,14 +4766,17 @@
         "Every card is scheduled. Cards you miss return here "
         "on their own."
       ==
-    ;section.review-session
+    ;section#session.review-session
       =data-review     ""
       =data-remaining  "0"
       =hx-get          "/apps/seer/review"
       =hx-trigger      "every 5s"
-      =hx-target       "#seer-app"
-      =hx-select       "#seer-app"
+      =hx-target       "this"
+      =hx-select       "#session"
+      =hx-select-oob   "#review-count"
       =hx-swap         "outerHTML"
+      =hx-push-url     "false"
+      =hx-indicator    "this"
       ;*  rwkv-loader
       ;header.session-bar
         ;h1.session-title: Review
@@ -4846,11 +4877,13 @@
     :~
       ;summary.assistant-bar
         ;span.assistant-label: Assistant
-        ;+  ?:  waiting
-              ;span.pill.thinking-pill: thinking
-            ?:  ?=(^ rows)
-              ;span.pill: {<(lent rows)>} asked
-            ;kbd.key-hint: i
+        ;span#assistant-status
+          ;+  ?:  waiting
+                ;span.pill.thinking-pill: thinking
+              ?:  ?=(^ rows)
+                ;span.pill: {<(lent rows)>} asked
+              ;kbd.key-hint: i
+        ==
       ==
       ;div.assistant-body
         ;+
@@ -5774,26 +5807,37 @@
       ==
     ==
   ::
+  ++  poll-region
+    |=  [id=tape url=tape waiting=? body=manx]
+    ^-  manx
+    ?.  waiting
+      ;div.poll-region(id id)
+        ;+  body
+      ==
+    ;div.poll-region
+      =id             id
+      =hx-get         url
+      =hx-trigger     "every 2s"
+      =hx-target      "this"
+      =hx-select      "#{id}"
+      =hx-select-oob  ?:(review-active "#assistant-status,#review-count" "#review-count")
+      =hx-swap        "outerHTML"
+      =hx-push-url    "false"
+      =hx-indicator   "this"
+      ;div(hx-target "#seer-app", hx-select "#seer-app", hx-swap "outerHTML show:top", hx-indicator "#request-status")
+        ;+  body
+      ==
+    ==
+  ::
   ++  context-panel
     |=  [owner=@p stack-name=@tas card=(unit @tas)]
     ^-  manx
     =/  rows
       (ordered-contexts (~(get ja panel-sources) [%stack owner stack-name card]))
-    =/  waiting=?  (contexts-waiting rows)
     =/  scope-key=tape
       ?~(card "stack" "card|{(tas-tape u.card)}")
     =/  persist-key=tape
       "context|{(scow %p owner)}|{(tas-tape stack-name)}|{scope-key}"
-    ?:  waiting
-      ;details.context-panel
-        =data-persist  persist-key
-        =hx-get        (stack-url owner stack-name)
-        =hx-trigger    "every 2s"
-        =hx-target     "#seer-app"
-        =hx-select     "#seer-app"
-        =hx-swap       "outerHTML"
-        ;*  (context-panel-body owner stack-name card rows)
-      ==
     ;details.context-panel
       =data-persist  persist-key
       ;*  (context-panel-body owner stack-name card rows)
@@ -5837,11 +5881,15 @@
         ;+
         ?~  rows
           ;p.context-empty: {empty-copy}
-        ;div.context-list
-          ;*
-          %+  turn  rows
-          |=  [context-id=@tas source=context-source]
-          (context-source-row context-id source attached)
+        %:  poll-region
+          "sources-{(scow %ux (sham [owner stack-name card]))}"
+          (stack-url owner stack-name)
+          (contexts-waiting rows)
+          ;div.context-list
+            ;*  %+  turn  rows
+                |=  [context-id=@tas source=context-source]
+                (context-source-row context-id source attached)
+          ==
         ==
         ;+  (context-source-form owner stack-name card)
       ==
@@ -6107,22 +6155,18 @@
       ;+  ?~  rship  ;span.hidden;
           =/  entry  (~(get by remotes) u.rship)
           =/  poll-url=tape  "{page-base}?remote={remote-value}"
-          ?:  ?|  ?=(~ entry)
-                  &(=(0 rev.u.entry) =(*@da at.u.entry))
-              ==
-            ;p.muted: {unreachable-copy}
-          ?:  =(0 rev.u.entry)
-            ;div.clay-remote-loading
-              =hx-get      poll-url
-              =hx-trigger  "every 2s"
-              =hx-target   "#seer-app"
-              =hx-select   "#seer-app"
-              =hx-swap     "outerHTML"
-              ;p.muted
-                ; Asking {remote-value} for its shared files...
-                ;a(href poll-url): Check again
-              ==
+          =/  waiting=?  ?&(?=(^ entry) =(0 rev.u.entry) !=(*@da at.u.entry))
+          %-  poll-region
+          :-  "remote-files"
+          :-  poll-url
+          :-  waiting
+          ?:  waiting
+            ;p.muted
+              ;+  ;/("Asking {remote-value} for its shared files... ")
+              ;a(href poll-url): Check again
             ==
+          ?~  entry  ;p.muted: {unreachable-copy}
+          ?:  =(0 rev.u.entry)  ;p.muted: {unreachable-copy}
           ?~  entries.u.entry
             ;p.muted: {remote-value} shares nothing right now.
           ;ul.clay-browse
@@ -6315,29 +6359,6 @@
             chrome=?
         ==
     ^-  manx
-    =/  waiting=?  (questions-waiting rows)
-    ?:  waiting
-      ;section.ai-card
-        =hx-get      poll-url
-        =hx-trigger  "every 2s"
-        =hx-target   "#seer-app"
-        =hx-select   "#seer-app"
-        =hx-swap     "outerHTML"
-        ;+  (question-panel-body owner stack-name item-name return rows chrome)
-      ==
-    ;section.ai-card
-      ;+  (question-panel-body owner stack-name item-name return rows chrome)
-    ==
-  ::
-  ++  question-panel-body
-    |=  $:  owner=@p
-            stack-name=@tas
-            item-name=@tas
-            return=@t
-            rows=(list [@tas card-question])
-            chrome=?
-        ==
-    ^-  manx
     =/  question-attrs=mart
       :~  [%name "question"]
           [%required ""]
@@ -6345,7 +6366,7 @@
           [%id "ask-{(scow %p owner)}|{(tas-tape stack-name)}|{(tas-tape item-name)}"]
           [%hx-preserve "true"]
       ==
-    ;div
+    ;section.ai-card
       ;+
       ?.  chrome
         ;div.hidden;
@@ -6357,18 +6378,22 @@
       ;+
       ?~  rows
         ;div.hidden;
-      ;div.ai-history.section
-        ;*
-        %+  turn  rows
-        |=  [question-id=@tas job=card-question]
-        (question-row question-id job return)
+      %:  poll-region
+        "questions-{(scow %ux (sham [owner stack-name item-name]))}"
+        poll-url
+        (questions-waiting rows)
+        ;div.ai-history.section
+          ;*  %+  turn  rows
+              |=  [question-id=@tas job=card-question]
+              (question-row question-id job return)
+        ==
       ==
       ;+  (scope-learning-panel [%stack owner stack-name `item-name])
       ;+
       ?~  available-models
         ;p.muted
           ;a(href "/apps/seer/settings"): Connect an assistant in Settings
-          ; to ask questions about this card.
+          ;+  ;/(" to ask questions about this card.")
         ==
       ;form.ai-form.section
         =method   "post"

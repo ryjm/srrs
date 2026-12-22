@@ -5950,6 +5950,30 @@
   =/  stop  (need (find "\"" rest))
   $(out [(crip (scag stop rest)) out], html (slag stop rest))
 ::
+++  test-stack-polls-leave-composers-alone
+  ^-  tang
+  =/  core  +:(web-source core:connected-question %page 'https://example.com/a')
+  =/  st  (saved core)
+  =/  html
+    %-  en-xml:html
+    %:  render:index
+      ~zod  stacks.st  ~  ~  questions.st  contexts.st  evidence.st
+      models.st  ~  ~  ~  ~  [%stack ~zod %s1]  ~  ~  ~  ~  ~  ~  ~
+      operating.st  learning.st  ~  %.n
+    ==
+  =/  targets=(list ?)
+    |-
+    =/  at  (find "hx-trigger=\"every 2s\"" html)
+    ?~  at  ~
+    =/  rest  (slag u.at html)
+    =/  end  (need (find ">" rest))
+    =/  tag  (scag end rest)
+    :-  ?&  ?=(^ (find "hx-target=\"this\"" tag))
+            ?=(^ (find "hx-push-url=\"false\"" tag))
+        ==
+    $(html (slag end rest))
+  (expect-eq !>(~[%.y %.y]) !>(targets))
+::
 ++  test-cancel-returns-to-stack
   ^-  tang
   =/  core  core:connected-question
