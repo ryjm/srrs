@@ -2152,6 +2152,21 @@
                 });
                 '''
         ;script:'''
+                // The grades occupy the reveal button's exact rectangle.
+                // Keyboard activation and grade shortcuts have detail zero.
+                document.addEventListener("click", function (event) {
+                  if (event.detail === 0) return;
+                  const flip = event.target.closest("details.flip");
+                  if (!flip) return;
+                  if (!flip.open && event.target.closest(".flip-bar")) {
+                    flip.pointerGradeAfter = event.timeStamp + 300;
+                  } else if (event.timeStamp < flip.pointerGradeAfter
+                             && event.target.closest(".grade-row button")) {
+                    event.preventDefault();
+                  }
+                }, true);
+                '''
+        ;script:'''
                 document.addEventListener("keydown", function () {
                   document.documentElement.dataset.kbd = "";
                 }, true);

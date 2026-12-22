@@ -61,9 +61,9 @@ function review(revision) {
        </section>
        <dialog data-key-help><form method="dialog"><button>Close</button></form></dialog>`
     : `<section id="session" class="review-session" data-review="" data-remaining="1">
-          <header class="review-top"><div class="review-origin">Notes</div></header>
         <div><article class="review-card" data-review-card="" tabindex="-1"
           data-key-item="review|${CARD}">
+          <header class="review-top"><div class="review-origin">Notes</div></header>
           <div class="review-prompt">front</div>
           <details class="flip" data-persist="${reveal(revision)}">
             <summary class="flip-bar">Show answer</summary>
@@ -136,7 +136,8 @@ function emptyClayPicker() {
 
 // The review is at /apps/seer and /apps/seer/review; the inbox has no card.
 function page(path, revision, content) {
-  return `<!doctype html><html><head><script src="/htmx.js"></script>
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="/htmx.js"></script>
     <script>${shell}</script></head>
     <body hx-boost="true" hx-target="#seer-app" hx-select="#seer-app"
       hx-swap="outerHTML show:top"><main id="seer-app">
@@ -403,6 +404,56 @@ test("increased contrast gives panel dividers the same edge as inputs", async (t
     assert.equal(line, edge, value);
   }
 });
+test("a second tap on Show answer cannot grade, but a later tap or an immediate key can", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship("0v1");
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  server.render = () => `<style>${styles}</style>${review(server.revision)}`;
+  for (const [width, height, mobile] of [[1440, 900, false], [390, 844, true]]) {
+    await browser.send("Emulation.setDeviceMetricsOverride", { width, height, mobile, deviceScaleFactor: 1 });
+    await browser.send("Emulation.setTouchEmulationEnabled", { enabled: mobile });
+    await browser.send("Emulation.setEmulatedMedia", { features: [
+      { name: "prefers-reduced-motion", value: mobile ? "reduce" : "no-preference" },
+    ] });
+    for (const keyboard of [false, true]) {
+      server.revision = "0v1";
+      server.answers.push([200, "0v2"]);
+      await browser.open(server.origin + REVIEW);
+      const point = await browser.run(`(() => {
+        const r = document.querySelector(".flip-bar").getBoundingClientRect();
+        return { x: r.left + r.width * 0.625, y: r.top + r.height / 2 };
+      })()`);
+      const tap = async (clickCount) => {
+        if (mobile) {
+          await browser.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+          await browser.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        } else {
+          for (const type of ["mousePressed", "mouseReleased"]) {
+            await browser.send("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount });
+          }
+        }
+      };
+      const before = server.posts.length;
+      await tap(1);
+      assert.equal(await browser.revealed(), true);
+      if (keyboard) {
+        await browser.swap(() => browser.press("2"));
+      } else {
+        await sleep(60);
+        await tap(2);
+        await sleep(350);
+        assert.equal(await browser.grades(), 0);
+        assert.equal(await browser.revealed(), true);
+        await browser.swap(() => tap(1));
+      }
+      assert.deepEqual(server.posts.slice(before), [["0v1", keyboard ? "hard" : "good"]]);
+      assert.equal(await browser.revealed(), false);
+    }
+  }
+});
+
 test("revealing a long answer keeps the card and dock still on desktop and touch", async (t) => {
   const exe = chromium();
   if (!exe) { t.skip("no Chromium found"); return; }
