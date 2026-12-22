@@ -2229,8 +2229,24 @@
                     const form = event.detail.requestConfig.elt;
                     const add = document.querySelector(".card-composer");
                     if (add && form.matches("form.card-form")) {
+                      const notice = document.getElementById("request-notice");
+                      // A duplicate ID also returns a successful HTTP response.
+                      if (notice.querySelector("p")?.textContent !== "Card added.") {
+                        const fresh = add.querySelector(".card-form");
+                        // Keep the new operation envelope, not the refused one.
+                        for (const name of ["front", "back", "title", "name"]) {
+                          const field = fresh.elements.namedItem(name);
+                          const previous = form.elements.namedItem(name);
+                          field.value = previous.value;
+                          field.toggleAttribute("data-manual", previous.hasAttribute("data-manual"));
+                        }
+                        fresh.querySelector("[data-address]").value = fresh.elements.namedItem("name").value;
+                        fresh.querySelector(".address").open = true;
+                        notice.tabIndex = -1;
+                        notice.setAttribute("role", "alert");
+                        fresh.before(notice);
+                      }
                       add.open = true;
-                      add.querySelector('[name="front"]').focus();
                     } else if (event.target.id === "seer-app") {
                       inspect();
                     }
@@ -2243,6 +2259,12 @@
                   });
                   document.addEventListener("toggle", function (event) {
                     if (event.target.open && event.target.matches(".card-composer")) {
+                      const notice = event.target.querySelector("#request-notice");
+                      if (notice) {
+                        notice.focus({ preventScroll: true });
+                        notice.scrollIntoView({ block: "center" });
+                        return;
+                      }
                       event.target.querySelector('[name="front"]').focus();
                       if (!wide.matches) event.target.scrollIntoView({ block: "start" });
                     }

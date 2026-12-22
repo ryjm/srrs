@@ -135,7 +135,7 @@ function emptyClayPicker() {
 }
 
 // The review is at /apps/seer and /apps/seer/review; the inbox has no card.
-function page(path, revision, content) {
+function page(path, revision, content, notice) {
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
     <script src="/htmx.js"></script>
     <script>${shell}</script></head>
@@ -143,14 +143,21 @@ function page(path, revision, content) {
       hx-swap="outerHTML show:top"><main id="seer-app">
       <nav><a href="${REVIEW}">Review</a> <a href="${INBOX}">Inbox</a></nav>
       <span id="review-count">1</span><span id="request-status"></span>
-      <div id="request-notice" role="alert"></div>
+      ${notice ? `<div id="request-notice" class="flash" role="status"><p>${notice}</p>
+        <a href="${HOME}/activity">View activity</a></div>` : `<div id="request-notice" role="alert"></div>`}
       ${content ?? (path === LIBRARY ? "<h1>Library</h1>" :
         path === INBOX ? "<section>Inbox</section>" : path === STACK ? fileForm() + stackCards()
         : path === `${STACK}?add` || path === "/apps/seer/actions/new-item" ? `
-          <details class="card-composer"><summary>Add card</summary>
+          <style>${styles}</style>
+          <section style="min-height: 80vh">Stack</section>
+          <details class="card-composer"><summary class="add-card-trigger">Add card</summary>
             <form class="card-form" data-slug="card" hx-post="/apps/seer/actions/new-item">
+              <input type="hidden" name="operation-id" value="${notice ? "retry" : "initial"}">
               <textarea name="front" required></textarea><textarea name="back" required></textarea>
-              <input name="title" required><input name="name" required><output data-address></output>
+              <input name="title" required>
+              <details class="address"><summary>ID <output data-address></output></summary>
+                <input name="name" required>
+              </details>
               <button type="submit">Add card</button>
             </form>
           </details>`
@@ -181,8 +188,10 @@ async function ship(revision) {
       }
       const headers = { "content-type": "text/html" };
       let status = 200;
+      let notice;
       if (req.method === "POST" && req.url === "/apps/seer/actions/new-item") {
         state.created = Object.fromEntries(new URLSearchParams(body));
+        notice = state.addNotice ?? "Card added.";
       }
       if (req.method === "POST" && req.url === ANSWER) {
         const fields = new URLSearchParams(body);
@@ -191,7 +200,7 @@ async function ship(revision) {
         headers["hx-push-url"] = REVIEW;
       }
       res.writeHead(status, headers);
-      res.end(status === 500 ? "internal diagnostic" : page(req.url, state.revision, state.render?.(req)));
+      res.end(status === 500 ? "internal diagnostic" : page(req.url, state.revision, state.render?.(req), notice));
     });
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -520,11 +529,52 @@ test("a keyboard save derives the card title and ID and leaves Front ready for a
       type: "keyDown", key: "Enter", code: "Enter", modifiers, windowsVirtualKeyCode: 13,
     }));
     assert.deepEqual(server.created, { front: "What is Nock?", back: "A virtual machine",
-      title: "What is Nock?", name: "what-is-nock" });
+      title: "What is Nock?", name: "what-is-nock", "operation-id": modifiers === 2 ? "initial" : "retry" });
     assert.deepEqual(await browser.run(`[document.activeElement.name, document.activeElement.value,
       document.querySelector("details").open]`), ["front", "", true]);
   }
 });
+
+test("a refused mobile add keeps the notice and draft together and retries with the new operation", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  server.addNotice = "A card already uses this identifier in the stack. Open that card, or choose a different identifier for the new card.";
+  const browser = await tab(t, exe);
+  await browser.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, mobile: true, deviceScaleFactor: 1 });
+  await browser.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await browser.open(`${server.origin}${STACK}?add`);
+  await browser.run(`document.querySelector(".add-card-trigger").click()`);
+  const type = async (name, text) => {
+    await browser.run(`document.querySelector('[name="${name}"]').select()`);
+    await browser.send("Input.insertText", { text });
+  };
+  await type("front", "One?");
+  await type("back", "A response worth keeping.");
+  await type("title", "My title");
+  await browser.run(`document.querySelector(".address").open = true`);
+  await type("name", "one");
+  const save = () => browser.swap(() => browser.run(`document.querySelector(".card-form button").click()`));
+  await save();
+  assert.deepEqual(server.created, { front: "One?", back: "A response worth keeping.",
+    title: "My title", name: "one", "operation-id": "initial" });
+  assert.deepEqual(await browser.run(`(() => {
+    const notice = document.querySelector(".card-composer[open] #request-notice");
+    const r = notice.getBoundingClientRect();
+    return [notice.querySelector("p").innerText, r.top >= 0 && r.bottom <= innerHeight && r.height > 0,
+      document.activeElement.name !== "front", document.querySelector("[data-address]").value,
+      Object.fromEntries(new FormData(document.querySelector(".card-form")))];
+  })()`), [server.addNotice, true, true, "one", { ...server.created, "operation-id": "retry" }]);
+  server.addNotice = "Card added.";
+  await type("front", "Revised?");
+  await type("name", "two");
+  await save();
+  assert.deepEqual(server.created, { front: "Revised?", back: "A response worth keeping.",
+    title: "My title", name: "two", "operation-id": "retry" });
+  assert.deepEqual(await browser.run(`[document.activeElement.name, document.activeElement.value]`), ["front", ""]);
+});
+
 test("creation and subscription patterns reject malformed IDs in Chromium", async (t) => {
   const exe = chromium();
   if (!exe) { t.skip("no Chromium found"); return; }
