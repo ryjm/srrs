@@ -31,6 +31,8 @@ const ANSWER = "/apps/seer/actions/conditional-answer";
 const HOME = "/apps/seer";
 const REVIEW = "/apps/seer/review";
 const INBOX = "/apps/seer/inbox";
+const LIBRARY = "/apps/seer/stacks";
+const SETTINGS = "/apps/seer/settings";
 const STACK = "/apps/seer/stack/~zod/notes";
 const BROWSE = "/apps/seer/clay-browse";
 const CARD = "~nec|shared|card";
@@ -47,10 +49,18 @@ function review(revision) {
       <button type="submit" class="grade-btn grade-${grade}">${grade}</button>
     </form>`;
   return revision === null
-    ? `<section class="review-session" data-review="" data-remaining="0"
-         hx-get="${REVIEW}" hx-trigger="every 500ms" hx-swap="outerHTML"></section>
+    ? `<section id="session" class="review-session" data-review="" data-remaining="0"
+         hx-get="${REVIEW}" hx-trigger="every 500ms" hx-target="this" hx-select="#session"
+         hx-select-oob="#review-count" hx-disinherit="hx-select-oob" hx-swap="outerHTML"
+         hx-push-url="false" hx-indicator="this">
+         <div class="review-done" hx-target="#seer-app" hx-select="#seer-app"
+           hx-push-url="true" hx-swap="outerHTML show:top" hx-indicator="#request-status">
+           <div data-fresh><a href="${LIBRARY}">Open library</a></div>
+           <div data-complete hidden><a href="${LIBRARY}">Open library</a></div>
+         </div>
+       </section>
        <dialog data-key-help><form method="dialog"><button>Close</button></form></dialog>`
-    : `<section class="review-session" data-review="" data-remaining="1">
+    : `<section id="session" class="review-session" data-review="" data-remaining="1">
           <header class="review-top"><div class="review-origin">Notes</div></header>
         <div><article class="review-card" data-review-card="" tabindex="-1"
           data-key-item="review|${CARD}">
@@ -125,16 +135,18 @@ function emptyClayPicker() {
 }
 
 // The review is at /apps/seer and /apps/seer/review; the inbox has no card.
-function page(path, revision) {
+function page(path, revision, content) {
   return `<!doctype html><html><head><script src="/htmx.js"></script>
     <script>${shell}</script></head>
     <body hx-boost="true" hx-target="#seer-app" hx-select="#seer-app"
       hx-swap="outerHTML show:top"><main id="seer-app">
       <nav><a href="${REVIEW}">Review</a> <a href="${INBOX}">Inbox</a></nav>
+      <span id="review-count">1</span><span id="request-status"></span>
       <div id="request-notice" role="alert"></div>
-      ${path === INBOX ? "<section>Inbox</section>" : path === STACK ? fileForm() + stackCards()
+      ${content ?? (path === LIBRARY ? "<h1>Library</h1>" :
+        path === INBOX ? "<section>Inbox</section>" : path === STACK ? fileForm() + stackCards()
         : path === `${STACK}?pick` ? emptyClayPicker()
-        : path === `${STACK}?desk=base` ? clayPicker() : review(revision)}
+        : path === `${STACK}?desk=base` ? clayPicker() : review(revision))}
     </main></body></html>`;
 }
 
@@ -167,7 +179,7 @@ async function ship(revision) {
         headers["hx-push-url"] = REVIEW;
       }
       res.writeHead(status, headers);
-      res.end(status === 500 ? "internal diagnostic" : page(req.url, state.revision));
+      res.end(status === 500 ? "internal diagnostic" : page(req.url, state.revision, state.render?.(req)));
     });
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -316,7 +328,7 @@ async function tab(t, exe) {
     // run .act, then wait for the swap it starts to settle
     async swap(act) {
       const before = await run("window.settled");
-      await act();
+      if (act) await act();
       await until("settled", before, "the swap did not settle");
       await frame();
     },
@@ -561,6 +573,179 @@ test("a back left open is closed when Back brings its page back", async (t) => {
   await browser.swap(() => browser.press("3"));
   assert.equal(await browser.grades(), 1);
   assert.deepEqual(server.posts, [["0v1", "good"]]);
+});
+
+test("Open library replaces the app and pushes the URL from empty and finished reviews", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  for (const block of ["fresh", "complete"]) {
+    if (block === "complete") server.revision = "0v1";
+    await browser.open(`${server.origin}${REVIEW}`);
+    if (block === "complete") {
+      await browser.flip();
+      server.answers.push([200, null]);
+      await browser.swap(() => browser.press("3"));
+    }
+    const link = `[data-${block}] a`;
+    assert.ok(await browser.run(`document.querySelector("${link}").getClientRects().length`));
+    await browser.swap(() => browser.run(`document.querySelector("${link}").click()`));
+    assert.deepEqual(await browser.run(`[location.pathname, document.querySelector("h1")?.textContent,
+      !!document.querySelector("#review-count")]`), [LIBRARY, "Library", true]);
+  }
+});
+
+function pollRegion(id, path, body, waiting = true) {
+  if (!waiting) return `<div class="poll-region" id="${id}">${body}</div>`;
+  return `<div class="poll-region" id="${id}" hx-get="${path}" hx-trigger="every 250ms"
+    hx-target="this" hx-select="#${id}" hx-select-oob="#review-count" hx-disinherit="hx-select-oob"
+    hx-swap="outerHTML" hx-push-url="false" hx-indicator="this">
+    <div hx-target="#seer-app" hx-select="#seer-app" hx-swap="outerHTML show:top"
+      hx-indicator="#request-status">${body}</div></div>`;
+}
+
+test("sign-in and change polls advance after a click without losing the focused row", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  for (const [path, id, key, start, result] of [
+    [SETTINGS, "login-panel", "login|codex", "Sign in", "Open sign-in page"],
+    [SETTINGS, "provider-codex", "login|codex", "Sign in", "Open sign-in page"],
+    [INBOX, "change-0x4d1ad59d7e0f200fb6c82baa2df1699d", "change|update", "Prepare changes", "Ready to review"],
+  ]) {
+    let started = false;
+    server.render = (req) => {
+      const waiting = req.method === "POST";
+      if (waiting) started = true;
+      const action = path === SETTINGS ? "request-login" : "start-change";
+      const body = !started ? `<form hx-post="${HOME}/actions/${action}" hx-swap="outerHTML">
+        <button type="submit">${start}</button></form>` : waiting ? "Pending" : result;
+      const row = `<article data-key-item="${key}" tabindex="-1">${body}</article>`;
+      if (id !== "login-panel") return pollRegion(id, path, row, waiting);
+      return `<section id="login-panel">${waiting ? `<span hidden hx-get="${path}" hx-trigger="every 250ms"
+        hx-target="#login-panel" hx-select="#login-panel" hx-swap="outerHTML"></span>` : ""}${row}</section>`;
+    };
+    await browser.open(server.origin + path);
+    const point = await browser.run(`(() => {
+      const r = document.querySelector("button").getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    })()`);
+    await browser.swap(async () => {
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await browser.send("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount: 1 });
+      }
+    });
+    const row = () => browser.run(`[document.activeElement.dataset.keyItem,
+      document.querySelector("article").textContent]`);
+    assert.deepEqual(await row(), [key, "Pending"]);
+    await browser.swap();
+    assert.deepEqual(await row(), [key, result]);
+  }
+});
+
+test("polls protect active controls and unfocused drafts but not nested actions", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  let polls = 0;
+  server.render = req => {
+    if (req.method === "POST") return "<h1>Saved</h1>";
+    return pollRegion("change-1", INBOX, polls++ ? "Updated" : `
+      <form hx-post="${HOME}/actions/request-change">
+        <input><textarea></textarea><select><option>One</option></select>
+        <div contenteditable></div><button>Save</button>
+      </form>`);
+  };
+  await browser.open(server.origin + INBOX);
+  for (const selector of ["input", "select", "[contenteditable]", "textarea", "button"]) {
+    await browser.run(`document.querySelector("${selector}").focus(); true`);
+    if (selector === "textarea") await browser.send("Input.insertText", { text: "draft" });
+    await browser.run(`new Promise(resolve => document.addEventListener(
+      "htmx:afterRequest", () => resolve(true), { once: true }))`);
+    assert.equal(await browser.run(`document.activeElement.matches("${selector}")`), true);
+  }
+  assert.equal(await browser.run(`document.querySelector("textarea").value`), "draft");
+  await browser.swap(() => browser.press("Enter"));
+  assert.deepEqual(await browser.run(`[document.querySelector("h1").textContent,
+    !!document.querySelector("#review-count")]`), ["Saved", true]);
+});
+
+test("question polls keep a reveal only for the same card and revision", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship("0v1");
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  const id = "questions-0x1fbda772a27b84488f0dae4f4e1ecde2";
+  let next = "0v1";
+  let card = CARD;
+  let waiting = true;
+  server.render = req => {
+    if (req.method === "POST") return;
+    const history = pollRegion(card === CARD ? id : "questions-other", REVIEW,
+      waiting ? "Pending" : "Answered", waiting);
+    return review(next).replaceAll(CARD, card).replace(">front<", `>front ${next}<`)
+      .replace(">back<", `>back ${next}<`).replace("</article>",
+        `</article><div class="assistant">${history}<textarea></textarea></div>`);
+  };
+  await browser.open(server.origin + REVIEW);
+  await browser.flip();
+  await browser.run(`document.querySelector("textarea").value = "follow-up"`);
+  await browser.swap();
+  assert.equal(await browser.revealed(), true);
+  next = "0v2";
+  waiting = false;
+  await browser.swap();
+  assert.deepEqual(await browser.run(`[".review-prompt", ".review-answer", ".poll-region"]
+    .map(s => document.querySelector(s).textContent)`), ["front 0v2", "back 0v2", "Answered"]);
+  assert.equal(await browser.run(`document.querySelector("textarea").value`), "follow-up");
+  assert.equal(await browser.shown(), reveal(next));
+  assert.equal(await browser.revealed(), false);
+  await browser.press("3");
+  assert.equal(await browser.grades(), 0);
+  await browser.flip();
+  server.answers.push([200, null]);
+  await browser.swap(() => browser.press("3"));
+  assert.deepEqual(server.posts, [["0v2", "good"]]);
+
+  waiting = true;
+  await browser.open(server.origin + REVIEW);
+  await browser.flip();
+  card = "~nec|shared|other";
+  waiting = false;
+  await browser.swap();
+  assert.equal(await browser.shown(), `reveal|${card}|${next}`);
+  assert.equal(await browser.revealed(), false);
+});
+
+test("a completed question updates the inspector without replacing its drafts", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const server = await ship(null);
+  t.after(server.close);
+  const browser = await tab(t, exe);
+  let waiting = true;
+  server.render = () => {
+    const value = waiting ? "old" : "new";
+    return `<details class="item" open><summary class="item-summary">
+      <span class="item-copy">${value} title</span></summary>
+      <div class="card-content">${value} front and back</div>
+      ${pollRegion("questions-0x1234", STACK, value, waiting)}<textarea></textarea></details>`;
+  };
+  await browser.open(server.origin + STACK);
+  await browser.run(`document.querySelector("textarea").focus()`);
+  await browser.send("Input.insertText", { text: "draft" });
+  waiting = false;
+  await browser.swap();
+  assert.deepEqual(await browser.run(`[document.querySelector(".item-copy").textContent,
+    document.querySelector(".card-content").textContent, document.activeElement.value]`),
+    ["new title", "new front and back", "draft"]);
 });
 
 test("review polls leave keyboard help open and resume swaps after close", async (t) => {
