@@ -18,11 +18,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const desk = new URL("../desk/", import.meta.url);
 const index = (await readFile(new URL("app/seer/index.hoon", desk), "utf8")).split("\n");
-const shell = index.flatMap((line, start) => {
-  if (line.trim() !== ";script:'''") return [];
+const literals = (tag) => index.flatMap((line, start) => {
+  if (line.trim() !== `;${tag}:'''`) return [];
   const end = index.findIndex((row, at) => at > start && row.trim() === "'''");
   return index.slice(start + 1, end);
 }).join("\n");
+const shell = literals("script");
+const styles = literals("style");
 const htmx = await readFile(new URL("lib/web/htmx-min.js", desk), "utf8");
 
 const ANSWER = "/apps/seer/actions/conditional-answer";
@@ -378,6 +380,28 @@ exit 1
   await assert.rejects(tab(t, join(dir, "missing")), /ENOENT/);
 });
 
+function styledPage(content) {
+  const html = `<!doctype html><html><head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>${styles}</style><script>${htmx}</script><script>${shell}</script>
+    </head><body><main id="seer-app">${content}</main></body></html>`;
+  return `data:text/html;base64,${Buffer.from(html).toString("base64")}`;
+}
+
+test("increased contrast gives panel dividers the same edge as inputs", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const browser = await tab(t, exe);
+  await browser.open(styledPage('<div class="panel"><input></div>'));
+  for (const value of ["light", "dark"]) {
+    await browser.send("Emulation.setEmulatedMedia", { features: [
+      { name: "prefers-color-scheme", value }, { name: "prefers-contrast", value: "more" },
+    ] });
+    const [line, edge] = await browser.run(`['.panel', 'input'].map(selector =>
+      getComputedStyle(document.querySelector(selector)).borderTopColor)`);
+    assert.equal(line, edge, value);
+  }
+});
 test("creation and subscription patterns reject malformed IDs in Chromium", async (t) => {
   const exe = chromium();
   if (!exe) { t.skip("no Chromium found"); return; }
