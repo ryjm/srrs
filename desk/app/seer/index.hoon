@@ -1897,23 +1897,20 @@
                   });
                   document.addEventListener("htmx:afterSwap", function (e) {
                     sync();
-                    if (e.target.matches(".poll-region")) { return; }
-                    requestAnimationFrame(function () {
+                    const key = e.detail.requestConfig.pollKey;
+                    if (key !== undefined) { return focusTarget(findTarget(key), true); }
+                    requestAnimationFrame(() => {
                       if (typing(document.activeElement)) { return; }
-                      var restored = findTarget(lastTargetKey);
-                      if (restored) { focusTarget(restored, true); return; }
-                      if (lastTargetKey.indexOf("item:") === 0) {
+                      const restored = findTarget(lastTargetKey);
+                      if (restored) { return focusTarget(restored, true); }
+                      if (lastTargetKey.startsWith("item:")) {
                         var rows = items();
                         if (rows.length) {
-                          focusTarget(
-                            rows[Math.min(lastItemIndex, rows.length - 1)], true
-                          );
-                          return;
+                          return focusTarget(rows[Math.min(lastItemIndex, rows.length - 1)], true);
                         }
                       }
                       var card = q("[data-review-card]");
-                      if (card && (document.activeElement === null
-                        || document.activeElement === document.body)) {
+                      if (card && (!document.activeElement || document.activeElement === document.body)) {
                         focusTarget(card);
                       }
                     });
@@ -2100,11 +2097,63 @@
                 });
                 '''
         ;script:'''
+                document.addEventListener("input", function (event) {
+                  const field = event.target;
+                  if (field.closest(".poll-region")) {
+                    field.toggleAttribute("data-unsaved", field.value !== field.defaultValue);
+                  }
+                });
                 document.addEventListener("htmx:beforeSwap", function (e) {
-                  var d = e.detail;
+                  const d = e.detail;
                   if (!d.requestConfig.elt.matches('[hx-trigger^="every "]')) { return; }
-                  if (d.target.querySelector("[data-key-help][open], :focus-within")) {
+                  const active = document.activeElement;
+                  const inside = d.target.contains(active);
+                  const editable = inside && active.closest("input, textarea, select, [contenteditable]");
+                  if (editable || document.querySelector("[data-key-help][open]")
+                    || d.target.querySelector("[data-unsaved]")) {
                     e.preventDefault();
+                    return;
+                  }
+                  // Snapshot only focus this swap will remove, not the last
+                  // keyboard selection elsewhere on the page.
+                  if (d.target.id !== "session") {
+                    const row = inside && active.closest("[data-key-item]");
+                    d.requestConfig.pollKey = row ? "item:" + row.dataset.keyItem : "";
+                  }
+                });
+                '''
+        ;script:'''
+                // A question may commit an edit. Its history is a separate
+                // swap target so the composer can keep an unsent follow-up.
+                document.addEventListener("htmx:beforeSwap", function (event) {
+                  const d = event.detail;
+                  if (event.defaultPrevented || !d.shouldSwap
+                    || !d.target.id.startsWith("questions-")) { return; }
+                  const page = document.createElement("template");
+                  page.innerHTML = d.serverResponse;
+                  const session = d.target.closest("[data-review]");
+                  if (session) {
+                    const card = session.querySelector("[data-review-card]");
+                    const next = page.content.querySelector("[data-review-card]");
+                    if (!next || card.dataset.keyItem !== next.dataset.keyItem) {
+                      // The assistant and its actions belong to the old card.
+                      d.target.setAttribute("hx-select-oob", "#review-count");
+                      d.target = session;
+                      d.selectOverride = "#session";
+                    } else if (card.querySelector(".flip").dataset.persist !==
+                               next.querySelector(".flip").dataset.persist) {
+                      card.replaceWith(next);
+                      htmx.process(next);
+                    }
+                    return;
+                  }
+                  const item = d.target.closest(".item");
+                  const updated = page.content.getElementById(d.target.id)?.closest(".item");
+                  if (!updated) { return; }
+                  for (const selector of [".item-copy", ".card-content"]) {
+                    const current = item.querySelector(selector);
+                    const replacement = updated.querySelector(selector);
+                    if (!current.isEqualNode(replacement)) { current.replaceWith(replacement); }
                   }
                 });
                 '''
@@ -4736,6 +4785,7 @@
       =hx-target       "this"
       =hx-select       "#session"
       =hx-select-oob   "#review-count"
+      =hx-disinherit   "hx-select-oob"
       =hx-swap         "outerHTML"
       =hx-push-url     "false"
       =hx-indicator    "this"
@@ -4743,7 +4793,7 @@
       ;header.session-bar
         ;h1.session-title: Review
       ==
-      ;div.review-done
+      ;div.review-done(hx-target "#seer-app", hx-select "#seer-app", hx-push-url "true", hx-swap "outerHTML show:top", hx-indicator "#request-status")
         ;div.done-block(data-fresh "")
           ;h2.done-title: Nothing to review
           ;p.done-copy: {fresh-copy}
@@ -5772,6 +5822,8 @@
   ++  poll-region
     |=  [id=tape url=tape waiting=? body=manx]
     ^-  manx
+    ::  Group separators in %ux are class selectors in a CSS id.
+    =.  id  (skip id |=(c=@t =('.' c)))
     ?.  waiting
       ;div.poll-region(id id)
         ;+  body
@@ -5783,6 +5835,7 @@
       =hx-target      "this"
       =hx-select      "#{id}"
       =hx-select-oob  ?:(review-active "#assistant-status,#review-count" "#review-count")
+      =hx-disinherit  "hx-select-oob"
       =hx-swap        "outerHTML"
       =hx-push-url    "false"
       =hx-indicator   "this"
