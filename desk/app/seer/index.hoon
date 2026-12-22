@@ -152,6 +152,13 @@
   =/  review-active=?  ?=(%review -.page)
   =/  inbox-active=?  ?=(%inbox -.page)
   =/  shared-active=?  ?=(%subscriptions -.page)
+  =/  due-by-stack=(map [@p @tas] @ud)
+    ?.  ?|(library-active shared-active)  ~
+    %+  roll  reviews
+    |=  [rev=review counts=(map [@p @tas] @ud)]
+    =/  key  [who.rev stack.rev]
+    =/  due  (fall (~(get by counts) key) 0)
+    (~(put by counts) key +(due))
   =/  activity-active=?  ?=(%activity -.page)
   =/  settings-active=?  ?=(%settings -.page)
   =/  card-panels=?
@@ -2174,6 +2181,32 @@
                   delete document.documentElement.dataset.kbd;
                 }, true);
                 '''
+        ;script:'''
+                (function () {
+                  function slug(text, prefix) {
+                    const key = text.trim().normalize("NFKD").toLowerCase()
+                      .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+                    if (!key) return text.trim() ? prefix : "";
+                    const id = /^[0-9]/.test(key) ? prefix + "-" + key : key;
+                    return id.slice(0, 48).replace(/-$/, "");
+                  }
+                  document.addEventListener("input", function (event) {
+                    const field = event.target;
+                    const form = field.closest("form[data-slug]");
+                    if (!form) return;
+                    const id = form.elements.namedItem("name");
+                    if (field === id) id.toggleAttribute("data-manual", !!id.value);
+                    if (field !== id && !id.hasAttribute("data-manual")) {
+                      id.value = slug(form.elements.namedItem("title").value, form.dataset.slug);
+                    }
+                    form.querySelector("[data-address]").textContent = id.value;
+                  });
+                  document.addEventListener("invalid", function (event) {
+                    const fold = event.target.closest("details.address");
+                    if (fold) fold.open = true;
+                  }, true);
+                })();
+                '''
         ;style:'''
                :root {
                  color-scheme: light dark;
@@ -2434,11 +2467,6 @@
                }
                .page-copy { display: grid; gap: .45rem; }
                .muted { color: var(--muted); line-height: 1.5; }
-               .stat { min-width: 5rem; text-align: right; }
-               .count {
-                 font-size: 1.8rem;
-                 line-height: 1;
-               }
                .meta {
                  color: var(--muted);
                  font-size: .75rem;
@@ -2971,7 +2999,7 @@
                  outline: none;
                }
                .capture[data-vim-active] { background: var(--cursor-tint); }
-               .stack-link[data-vim-active], .stack-row[data-vim-active],
+               .stack-row[data-vim-active],
                .proposal[data-vim-active], .activity-row[data-vim-active],
                .account-list > .panel[data-vim-active],
                .composer > summary[data-vim-active] {
@@ -2979,7 +3007,6 @@
                  outline: none;
                  position: relative;
                }
-               .stack-link[data-vim-active]::before,
                .stack-row[data-vim-active]::before,
                .proposal[data-vim-active]::before,
                .activity-row[data-vim-active]::before,
@@ -3153,8 +3180,6 @@
                  .page-copy { gap: .35rem; min-width: 0; }
                  .page-copy .muted { font-size: .9rem; }
                  h2 { font-size: 1rem; }
-                 .count { font-size: 1.55rem; }
-                 .stat { min-width: 4.2rem; }
                  .meta { font-size: .75rem; }
                  button, .button {
                    font-size: .88rem;
@@ -3857,11 +3882,11 @@
         ;style:'''
                h1, h2, h3, h4 { text-wrap: balance; }
                p, .review-prompt, .review-answer, .prompt, .answer { text-wrap: pretty; }
-               h1, .stack-name strong, .item-title, .review-title, .prompt, .answer {
+               h1, .stack-name h2, .item-title, .review-title, .prompt, .answer {
                  font-family: var(--font-card);
                  font-optical-sizing: auto;
                }
-               .stack-name strong, .review-title, .item-title { font-size: 1.125rem; }
+               .stack-name h2, .review-title, .item-title { font-size: 1.125rem; }
                #review-count { color: var(--accent); font-weight: 650; }
                kbd { font-family: var(--font-ui); }
                code, pre { font-family: var(--font-mono); }
@@ -4032,6 +4057,121 @@
                  button:active, .button:active, .review-answer, [data-finished] .done-block { transform: none !important; }
                  button, .button, .session-progress-fill, .flip::details-content { transition: none; }
                  .review-answer, [data-finished] .done-block { transition: opacity 120ms; }
+               }
+               '''
+        ;style:'''
+               .pile[data-ink="moss"] { --edge-ink: #6B7D4F; }
+               .pile[data-ink="indigo"] { --edge-ink: #4A5590; }
+               .pile[data-ink="plum"] { --edge-ink: #7A4F6E; }
+               .pile[data-ink="ochre"] { --edge-ink: #A87D2E; }
+               .pile[data-ink="teal"] { --edge-ink: #3F7A78; }
+               .pile[data-ink="brick"] { --edge-ink: #9C4F3C; }
+               @media (prefers-color-scheme: dark) {
+                 .pile[data-ink="moss"] { --edge-ink: #8FA36D; }
+                 .pile[data-ink="indigo"] { --edge-ink: #8590CC; }
+                 .pile[data-ink="plum"] { --edge-ink: #B285A6; }
+                 .pile[data-ink="ochre"] { --edge-ink: #D1A65A; }
+                 .pile[data-ink="teal"] { --edge-ink: #6FB0AD; }
+                 .pile[data-ink="brick"] { --edge-ink: #CF826D; }
+               }
+               .library-head, .library-actions, .creation header, .address summary {
+                 display: flex;
+                 align-items: center;
+                 gap: .75rem;
+                 flex-wrap: wrap;
+               }
+               .library-head { border: 0; padding: 0; }
+               .library-actions { gap: .5rem; }
+               .piles { display: grid; gap: 1.25rem; }
+               .pile { position: relative; isolation: isolate; padding-bottom: 6px; min-width: 0; }
+               .pile::before, .pile::after {
+                 content: "";
+                 position: absolute;
+                 inset: auto .5rem 3px;
+                 height: 1rem;
+                 border-radius: 0 0 var(--r-panel) var(--r-panel);
+                 background: var(--edge-ink);
+                 z-index: -1;
+               }
+               .pile::before { border-bottom: 1px solid var(--bg); }
+               .pile::after { inset: auto 1rem 0; z-index: -2; }
+               .pile .stack-link {
+                 background: var(--card);
+                 border: 1px solid var(--line);
+                 border-radius: var(--r-panel);
+                 padding: 1.15rem 1.25rem;
+                 overflow-wrap: anywhere;
+               }
+               .stack-name h2 { font-size: 1.25rem; }
+               .stack-facts { display: flex; flex-wrap: wrap; gap: .25rem .75rem; color: var(--muted); font-size: .875rem; }
+               .due { color: var(--accent); font-weight: 650; }
+               .pile progress {
+                 appearance: none;
+                 border: 0;
+                 background: var(--line);
+                 width: min(22%, 9rem);
+                 height: 3px;
+                 flex: none;
+               }
+               .pile progress::-webkit-progress-bar { background: var(--line); }
+               .pile progress::-webkit-progress-value { background: var(--accent); }
+               .pile progress::-moz-progress-bar { background: var(--accent); }
+               @media (hover: hover) and (pointer: fine) {
+                 .pile .stack-link:hover { border-color: var(--edge); }
+               }
+               .library-head [popovertarget] { anchor-name: --create; }
+               .creation {
+                 position: fixed;
+                 inset: 7rem max(2rem, (100vw - 76rem) / 2) auto auto;
+                 margin: 0;
+                 color: var(--ink);
+                 width: min(24rem, 94vw);
+                 max-height: 80dvh;
+                 padding: 1.25rem;
+                 background: var(--card);
+                 border: 1px solid var(--edge);
+                 border-radius: var(--r-panel);
+                 transform-origin: top right;
+                 opacity: 0;
+                 transform: scale(.97);
+                 transition: opacity 120ms, transform 120ms var(--ease-out),
+                   display 120ms allow-discrete, overlay 120ms allow-discrete;
+               }
+               @supports (top: anchor(bottom)) {
+                 .creation {
+                   position-anchor: --create;
+                   top: calc(anchor(bottom) + .5rem);
+                   right: max(1rem, anchor(right));
+                   position-try-fallbacks: flip-inline;
+                 }
+               }
+               .creation:popover-open { opacity: 1; transform: none; transition-duration: 160ms; }
+               @starting-style { .creation:popover-open { opacity: 0; transform: scale(.97); } }
+               .creation header { justify-content: space-between; margin-bottom: 1rem; }
+               .creation .two { grid-template-columns: 1fr; }
+               .address { min-width: 0; }
+               .address summary { justify-content: space-between; cursor: pointer; font-size: .875rem; }
+               .address summary span { text-decoration: underline; text-underline-offset: .18em; }
+               .address output { overflow-wrap: anywhere; color: var(--muted); font: .8125rem var(--font-mono); }
+               .address label { margin-top: .5rem; }
+               @media (max-width: 650px) {
+                 .library-actions > * { padding-inline: .65rem; }
+                 .creation {
+                   position-anchor: auto;
+                   inset: auto 0 0;
+                   width: 100%;
+                   border-radius: var(--r-panel) var(--r-panel) 0 0;
+                   padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+                   transform: translateY(100%);
+                   transition-duration: 280ms;
+                   transition-timing-function: var(--ease-drawer);
+                 }
+                 .creation:popover-open { transform: none; transition-duration: 280ms; }
+                 @starting-style { .creation:popover-open { transform: translateY(100%); } }
+                 .creation::backdrop { background: rgb(0 0 0 / .25); }
+               }
+               @media (prefers-reduced-motion: reduce) {
+                 .creation, .creation:popover-open { transform: none !important; transition: opacity 120ms; }
                }
                '''
       ==
@@ -5256,113 +5396,88 @@
   ::
   ++  stacks-page
     ^-  manx
-    =/  stack-list  ~(tap by stacks)
+    =/  rows  ~(tap by stacks)
     ;section
-      ;div.page-head
-        ;div.page-copy
-          ;h1: Library
-          ;p.muted: Stacks stored on this ship.
-        ==
-        ;div.stat
-          ;div.count: {<stack-count>}
-          ;div.meta: {?:(=(stack-count 1) "stack" "stacks")}
+      ;header.page-head.library-head
+        ;h1: Library
+        ;div.library-actions
+          ;button.secondary(type "button", popovertarget "create"): New stack
+          ;+  ?~  reviews  ;span.hidden;
+              ;a.button(href "/apps/seer/review"): Review {<(lent reviews)>}
         ==
       ==
-      ;div.stack-list
-        ;+
-        ?~  stack-list
-          ;div.empty
-            ;h2: No stacks
-            ;p: Create a stack below to add cards.
+      ;+  (creation-popup "New stack" new-stack-form)
+      ;+  ?~  rows  ;p.empty: Create a stack to add cards.
+          ;div.piles
+            ;*  %+  turn  rows
+                |=  [name=@tas =stack]
+                (stack-card our name stack)
           ==
-        ;div
-          ;*
-          %+  turn  stack-list
-          |=  [name=@tas =stack]
-          (stack-card our name stack)
-        ==
-      ==
-      ;section.panel.form-panel.desktop-only
-        ;div.form-head
-          ;h2: New stack
-          ;p.muted: Give your stack a name and a short ID for its address.
-        ==
-        ;+  new-stack-form
-      ==
-      ;details.mobile-compose.mobile-only
-        ;summary.compose-trigger
-          ;span.compose-title
-            ;strong: New stack
-          ==
-        ==
-        ;div.compose-body
-          ;p.muted: Enter a stable stack ID and display name.
-          ;+  new-stack-form
-        ==
-      ==
     ==
   ::
   ++  subscriptions-page
     ^-  manx
-    =/  sub-list  ~(tap by subscriptions)
+    =/  rows  ~(tap by subscriptions)
     ;section
-      ;div.page-head
-        ;div.page-copy
-          ;h1: Shared
-          ;p.muted: Stacks followed from other ships.
-        ==
-        ;div.stat
-          ;div.count: {<subscription-count>}
-          ;div.meta: {?:(=(subscription-count 1) "subscription" "subscriptions")}
-        ==
+      ;header.page-head.library-head
+        ;h1: Shared
+        ;button.secondary(type "button", popovertarget "create"): Follow a stack
       ==
-      ;div.stack-list
-        ;+
-        ?~  sub-list
-          ;div.empty
-            ;h2: No subscriptions
-            ;p: Follow a public stack by ship and stack ID.
+      ;+  (creation-popup "Follow a stack" subscription-form)
+      ;+  ?~  rows  ;p.empty: Follow a public stack by ship and stack ID.
+          ;div.piles
+            ;*  %+  turn  rows
+                |=  [[owner=@p name=@tas] =stack]
+                (stack-card owner name stack)
           ==
-        ;div
-          ;*
-          %+  turn  sub-list
-          |=  [[owner=@p name=@tas] =stack]
-          (stack-card owner name stack)
-        ==
+    ==
+  ::
+  ++  creation-popup
+    |=  [title=tape form=manx]
+    ^-  manx
+    ;section#create.creation(popover "auto", aria-labelledby "create-title")
+      ;header
+        ;h2#create-title: {title}
+        ;button.secondary(type "button", popovertarget "create", popovertargetaction "hide"): Cancel
       ==
-      ;section.panel.form-panel.desktop-only
-        ;div.form-head
-          ;h2: Follow a remote stack
-        ==
-        ;+  subscription-form
-      ==
-      ;details.mobile-compose.mobile-only
-        ;summary.compose-trigger
-          ;span.compose-title
-            ;strong: Follow a stack
-          ==
-        ==
-        ;div.compose-body
-          ;p.muted: Add a public stack from another ship.
-          ;+  subscription-form
-        ==
-      ==
+      ;+  form
+    ==
+  ::
+  ::  FNV-1a on the address bytes, with the same unsigned wrap as iOS.
+  ++  stack-ink
+    |=  [owner=@p name=@tas]
+    ^-  tape
+    =/  bytes  "{(scow %p owner)}/{(tas-tape name)}"
+    =/  hash=@  14.695.981.039.346.656.037
+    |-  ^-  tape
+    ?~  bytes
+      (snag (mod hash 6) `(list tape)`~["moss" "indigo" "plum" "ochre" "teal" "brick"])
+    $(bytes t.bytes, hash (end [3 8] (mul (mix hash i.bytes) 1.099.511.628.211)))
+  ::
+  ++  stack-facts
+    |=  [count=@ud due=@ud owner=@p]
+    ^-  manx
+    ;div.stack-facts
+      ;span: {(card-count count)}
+      ;+  ?:  =(due 0)  ;span.hidden;
+          ;span.due: {<due>} due
+      ;+  ?:  =(owner our)  ;span.hidden;
+          ;span: from {(scow %p owner)}
     ==
   ::
   ++  stack-card
     |=  [owner=@p name=@tas =stack]
     ^-  manx
-    =/  item-count=@ud  ~(wyt by items.stack)
-    ;article.stack-row
+    =/  count=@ud  ~(wyt by items.stack)
+    =/  due  (fall (~(get by due-by-stack) [owner name]) 0)
+    ;article.pile(data-ink (stack-ink owner name))
       ;a.stack-link(href (stack-url owner name), data-key-item "stack|{(scow %p owner)}|{(tas-tape name)}")
         ;div.stack-name
-          ;h2: {(stack-title stack)}
-          ;div.meta: /{(tas-tape name)}
+          ;h2(dir "auto"): {(stack-title stack)}
+          ;+  (stack-facts count due owner)
         ==
-        ;div.row-end
-          ;span: {(card-count item-count)}
-          ;span: Open
-        ==
+        ;+  ?:  =(count 0)  ;span.hidden;
+            ;progress(max (a-co:co count), value (a-co:co (sub count (min count due))), aria-label "Cards not due");
       ==
     ==
   ::
@@ -5592,14 +5707,19 @@
       =method   "post"
       =action   "/apps/seer/actions/new-stack"
       =hx-post  "/apps/seer/actions/new-stack"
-      ;div.two
-        ;label
-          ;span: stack ID
-          ;+  [[%input name-attrs] ~]
+      =data-slug  "stack"
+      ;label
+        ;span: Name
+        ;input(name "title", required "", autofocus "");
+      ==
+      ;details.address
+        ;summary
+          ;span: Change address
+          ;output(data-address "");
         ==
         ;label
-          ;span: display name
-          ;input(name "title", required "", placeholder "Urbit basics");
+          ;span: Address
+          ;+  [[%input name-attrs] ~]
         ==
       ==
       ;button(type "submit"): Create stack
@@ -5609,6 +5729,7 @@
     ^-  manx
     =/  ship-attrs=mart
       :~  [%name "ship"]
+          [%autofocus ""]
           [%required ""]
           [%pattern "~[a-z\\-]+"]
           [%placeholder "~sampel-palnet"]
@@ -5631,11 +5752,11 @@
       =hx-post  "/apps/seer/actions/import"
       ;div.two
         ;label
-          ;span: ship
+          ;span: Ship
           ;+  [[%input ship-attrs] ~]
         ==
         ;label
-          ;span: stack
+          ;span: Stack ID
           ;+  [[%input stack-attrs] ~]
         ==
       ==
