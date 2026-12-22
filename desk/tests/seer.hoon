@@ -2029,7 +2029,7 @@
     =/  st  (saved core)
     %-  en-xml:html
     %:  render:index
-      ~zod  stacks.st  stack-subs.st  ~  ~  ~  *evidence-state  ~  ~  ~  ~  ~
+      ~zod  stacks.st  stack-subs.st  ~  ~  ~  *evidence-state  ~  ~  ~  (peek-queue core)  ~
       page  ~  ~  ~  ~  ~  ~  ~  *agent-state  *learning-state  ~  %.n
     ==
   =/  check
@@ -2045,16 +2045,18 @@
   =/  rows  (render two [%stacks ~])
   =/  review  -:(show one)
   ;:  weld
-    (check library ">stack<")
+    (check library "data-ink=\"moss\"")
+    (check library ">Review 1<")
+    (expect-eq !>(%.n) !>(?=(^ (find "1 due<" library))))
     (check library ">1 card<")
-    (check shared ">subscription<")
+    (check shared "data-ink=\"indigo\"")
+    (check shared ">1 due<")
     (check shared ">1 card<")
     (check (render one [%stack ~zod %shared]) ">1 card · owned by ~zod<")
     (check (render one [%stack-browse ~nec %shared 'base' '' '' '']) ">1 card · owned by ~nec<")
-    (check rows ">stacks<")
     (check rows ">0 cards<")
     (check rows ">2 cards<")
-    (check (render ag [%subscriptions ~]) ">subscriptions<")
+    (check (render ag [%subscriptions ~]) ">Follow a public stack by ship and stack ID.<")
     (check (trip q:(need data.review)) ">· 1 left<")
   ==
 ::

@@ -411,6 +411,24 @@ test("revealing a long answer keeps the card and dock still on desktop and touch
     assert.equal(await browser.run(`getComputedStyle(document.querySelector('.review-answer')).transitionDuration`), "0s");
   }
 });
+test("stack names derive an editable address without overwriting a manual choice", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const browser = await tab(t, exe);
+  await browser.open(styledPage(`<form data-slug="stack">
+    <input name="title"><output data-address></output><input name="name"></form>`));
+  const type = (field, text) => browser.run(`(() => {
+    const form = document.querySelector("form");
+    const input = form.elements.namedItem("${field}");
+    input.value = ${JSON.stringify(text)};
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    return [form.elements.namedItem("name").value, form.querySelector("output").value];
+  })()`);
+  assert.deepEqual(await type("title", "Urbit basics!"), ["urbit-basics", "urbit-basics"]);
+  assert.deepEqual(await type("title", "2 + 2"), ["stack-2-2", "stack-2-2"]);
+  await type("name", "sums");
+  assert.deepEqual(await type("title", "Arithmetic"), ["sums", "sums"]);
+});
 test("creation and subscription patterns reject malformed IDs in Chromium", async (t) => {
   const exe = chromium();
   if (!exe) { t.skip("no Chromium found"); return; }
