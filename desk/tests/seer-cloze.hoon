@@ -68,8 +68,8 @@
     (expect-eq !>(stacks.initial) !>(stacks.st))
     (expect-eq !>(1) !>(~(wyt by review-items.stk)))
   ==
-::  An assistant action from the revealed card must come back to it, not to
-::  the masked one; an unreadable revision never reaches the push header.
+::  An assistant action from the revealed card comes back to it, but the
+::  address stays the plain review, as for the reveal link itself.
 ++  test-question-keeps-the-reveal
   ^-  tang
   =/  core  (make 'A {{c1::NebulaXYZ}}')
@@ -96,12 +96,14 @@
     ?:  =('HX-Push-Url' key.i.heads)  `value.i.heads
     $(heads t.heads)
   =/  kept  (delete (cat 3 'review%2F' revision))
-  =/  bad  (delete 'review%2F0v1%0Ax')
+  =/  stale  (delete 'review%2F0v1')
   ;:  weld
-    (expect-eq !>(`(cat 3 '/apps/seer/review/reveal?head=' revision)) !>((pushed kept)))
+    (contains before "hx-history=\"false\"" %.y)
+    (contains before "hx-push-url=\"false\"" %.y)
     (contains (trip q:(need data.kept)) "NebulaXYZ" %.y)
-    (expect-eq !>(``@t`'/apps/seer/review') !>((pushed bad)))
-    (contains (trip q:(need data.bad)) "NebulaXYZ" %.n)
+    (contains (trip q:(need data.stale)) "NebulaXYZ" %.n)
+    (expect-eq !>(``@t`'/apps/seer/review') !>((pushed kept)))
+    (expect-eq !>(``@t`'/apps/seer/review') !>((pushed stale)))
   ==
 ++  test-review-ordinary
   ^-  tang

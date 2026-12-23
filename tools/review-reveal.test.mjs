@@ -1256,16 +1256,16 @@ test("RWKV loads newly pinned bytes at still-cached URLs in Chromium", async (t)
 // the reveal link is followed.
 function cloze(revision, shown, history = "") {
   const bar = shown
-    ? `<a class="flip-bar" href="${REVIEW}">Hide answer</a>
+    ? `<a class="flip-bar" href="${REVIEW}" hx-push-url="false">Hide answer</a>
        <div class="review-answer">back</div>
        <div class="grade-row">${review(revision).match(/<form class="grade"[^]*?<\/form>/g).join("")}</div>`
-    : `<a class="flip-bar" href="${REVIEW}/reveal?head=${revision}">Show answer</a>`;
+    : `<a class="flip-bar" href="${REVIEW}/reveal?head=${revision}" hx-push-url="false">Show answer</a>`;
   return `<style>${styles}</style>
     <section id="session" class="review-session" data-review="" data-remaining="1"><div>
       <article class="review-card" data-review-card="" tabindex="-1" data-key-item="review|${CARD}">
         <header class="review-top"><div class="review-origin">Notes</div></header>
         <div class="review-prompt">${shown ? "Paris" : "[...]"}</div>
-        <div class="flip cloze" data-persist="${reveal(revision)}"${shown ? ' data-shown=""' : ""}>${bar}</div>
+        <div class="flip cloze" hx-history="false" data-persist="${reveal(revision)}"${shown ? ' data-shown=""' : ""}>${bar}</div>
       </article>${shown ? `<div class="assistant">${history}</div>` : ""}</div></section>`;
 }
 
@@ -1342,4 +1342,21 @@ test("a question poll keeps a cloze card revealed until the card changes", async
   await browser.swap();
   assert.equal(await prompt(), "[...]");
   assert.equal(await browser.run(`document.querySelector(".assistant")`), null);
+});
+
+test("revealing a cloze card keeps the address and history, and Back masks it again", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const { server, browser, prompt } = await clozeReview(t, exe);
+  await browser.open(server.origin + REVIEW);
+  const length = await browser.run("history.length");
+  for (const text of ["Paris", "[...]", "Paris"]) {
+    await browser.swap(() => browser.run(`document.querySelector(".flip-bar").click(); true`));
+    assert.equal(await prompt(), text);
+    assert.deepEqual(await browser.run("[location.pathname, history.length]"), [REVIEW, length]);
+  }
+  await browser.follow(INBOX);
+  await browser.back();
+  assert.equal(await prompt(), "[...]");
+  assert.equal(await browser.run(`document.querySelectorAll(".grade-row").length`), 0);
 });

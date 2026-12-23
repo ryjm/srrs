@@ -1754,10 +1754,7 @@
   ^-  (unit page:index)
   ?:  =('review' target)  `[%review ~]
   ?.  =('review/' (end [3 7] target))  ~
-  =/  revision  (rsh [3 7] target)
-  ::  it goes into a response header
-  ?~  (slaw %uv revision)  `[%review ~]
-  `[%review `revision]
+  `[%review `(rsh [3 7] target)]
 ::
 ++  form-return
   |=  fields=(map @t @t)
@@ -1870,10 +1867,7 @@
   |=  page=page:index
   ^-  @t
   ?-  -.page
-    %review
-      ?~  reveal.page  '/apps/seer/review'
-      (cat 3 '/apps/seer/review/reveal?head=' u.reveal.page)
-  ::
+    %review         '/apps/seer/review'
     %inbox          '/apps/seer/inbox'
     %stacks         '/apps/seer/stacks'
     %subscriptions  '/apps/seer/subscriptions'

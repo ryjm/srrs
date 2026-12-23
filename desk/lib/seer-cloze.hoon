@@ -33,6 +33,7 @@
   |=  raw=@t
   ^-  [found=? prompt=tape filled=tape]
   =/  src  (trip raw)
+  ?~  (find "\7b\7bc" src)  [%.n src src]
   =|  out=[found=? prompt=tape filled=tape]
   =.  found.out  %.n
   |-

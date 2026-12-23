@@ -5039,6 +5039,8 @@
     =/  attrs=mart
       :*  [%class "flip cloze"]
           [%data-persist "reveal|{card-key}|{(trip revision)}"]
+          ::  Back must ask the ship again, not restore a revealed answer
+          [%hx-history "false"]
           ?:(shown [[%data-shown ""] ~] ~)
       ==
     ;div
@@ -5057,12 +5059,12 @@
         ;+
         :-  [%div attrs]
         ?.  shown
-          :~  ;a.flip-bar(href url)
+          :~  ;a.flip-bar(href url, hx-push-url "false")
                 ;span: Show answer
                 ;kbd.key-hint: space
               ==
           ==
-        :~  ;a.flip-bar(href "/apps/seer/review"): Hide answer
+        :~  ;a.flip-bar(href "/apps/seer/review", hx-push-url "false"): Hide answer
             ;div.review-answer(dir "auto"): {(trip (clean-body:effects back.content.item))}
             ;div.grade-row
               ;+  (grade-form rev revision box.learn.item %again "Again" "1")
