@@ -437,6 +437,7 @@
   =.  entry  entry(policy-revision policy-revision.u.source)
   ?.  (scope-applies scope.u.source scope.request)
     entry(reason `%out-of-scope)
+  ?:  ?=(%toil provider.profile.request)  entry(reason `%egress-denied)
   ?.  (~(has in egress.u.source) provider.profile.request)
     entry(reason `%egress-denied)
   =/  snap=(unit evidence-snapshot)
@@ -551,6 +552,10 @@
     ==
   ?.  ?&((request-valid request) =(our owner.work.request))
     [packet(request *packet-request, blocked `%invalid-request) store]
+  ::  Even excluded entries disclose source IDs. Toil gets no source metadata.
+  ?:  ?&(=(%toil provider.profile.request) (lien selections.request |=(s=evidence-selection include.s)))
+    [packet(request request(selections ~), blocked `%toil-sources) store]
+  =?  request  =(%toil provider.profile.request)  request(selections ~)
   ?:  (gth (lent (scag 65 selections.request)) 64)
     [packet(request request(selections ~), blocked `%selection-limit) store]
   =/  selections
@@ -659,6 +664,7 @@
   =/  source  (~(get by sources) source.entry)
   ?~  source  `%missing
   ?.  (scope-applies scope.u.source scope.request.packet)  `%out-of-scope
+  ?:  ?=(%toil provider.profile.request.packet)  `%egress-denied
   ?.  (~(has in egress.u.source) provider.profile.request.packet)
     `%egress-denied
   ?.  =(policy-revision.entry policy-revision.u.source)  `%policy-changed

@@ -58,7 +58,7 @@
 ::
 ::  A dispatchable historical packet is not necessarily current retrieval.
 ++  packet-current-error
-  |=  [packet=context-packet provider=ai-provider sources=(map @tas context-source) store=evidence-state]
+  |=  [packet=context-packet provider=generation-provider sources=(map @tas context-source) store=evidence-state]
   ^-  (unit @tas)
   ?.  =(provider provider.profile.request.packet)  `%provider-mismatch
   =/  error  (packet-egress-error:ev packet sources store)
@@ -432,7 +432,7 @@
   (drop-oldest-observation store)
 ::
 ++  artifact-error
-  |=  [artifact=learning-artifact provider=ai-provider sources=(map @tas context-source) evidence=evidence-state versions=(map entity-key entity-version)]
+  |=  [artifact=learning-artifact provider=generation-provider sources=(map @tas context-source) evidence=evidence-state versions=(map entity-key entity-version)]
   ^-  (unit @tas)
   ?.  available.artifact  `%purged
   ?~  packet.artifact  `%missing-packet
@@ -575,7 +575,7 @@
 ++  lookup-artifacts
   |=  $:  scope=context-scope
           objective=@t
-          provider=ai-provider
+          provider=generation-provider
           limit=@ud
           max-bytes=@ud
           content=[title=@t front=@t back=@t]

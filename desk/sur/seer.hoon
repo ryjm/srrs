@@ -258,7 +258,7 @@
       updated-at=@da
       checkpoint=work-checkpoint
       deadline=(unit @da)
-      provider=(unit ai-provider)
+      provider=(unit generation-provider)
       model-id=@tas
       model-revision=@ud
       packet=(unit @ux)
@@ -526,6 +526,8 @@
   ==
 ::
 +$  ai-provider  $?(%codex %claude)
+::  Toil is a local agent, never an account or a source egress grant.
++$  generation-provider  $?(%codex %claude %toil)
 ::
 ::  provider accounts live on this ship. a slot holds one method's
 ::  credential; renewal rotates oauth tokens in place. token material
@@ -569,7 +571,7 @@
 ::
 +$  assistant-model
   $:  id=@tas
-      provider=ai-provider
+      provider=generation-provider
       role=omp-role
       selector=@t
       model=@t

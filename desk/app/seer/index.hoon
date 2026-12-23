@@ -193,6 +193,7 @@
     =/  model-rank
       |=  profile=assistant-model
       ^-  @ud
+      ?:  =(%toil provider.profile)  4
       ?:  ?&(=(%codex provider.profile) =(preferred-codex-model:seer model.profile) (~(has by accounts) %codex))
         0
       ?-  role.profile
@@ -474,7 +475,7 @@
     ==
   ::
   ++  learning-panel
-    |=  [scope=context-scope objective=@t provider=ai-provider]
+    |=  [scope=context-scope objective=@t provider=generation-provider]
     ^-  manx
     =/  projection
       %:  lookup-artifacts:memory
@@ -895,6 +896,7 @@
   ++  capture-packet-form
     |=  [capture-id=@tas prepared=?]
     ^-  manx
+    =.  available-models  (skip available-models |=([id=@tas m=assistant-model] =(%toil provider.m)))
     ?~  available-models
       ;p.muted
         ;a(href "/apps/seer/settings"): Connect an assistant
@@ -4446,11 +4448,7 @@
                     ==
                     ;label
                       ;span: Assistant
-                      ;select(name "model", required "")
-                        ;*  %+  turn  available-models
-                            |=  [model-id=@tas profile=assistant-model]
-                            ;option(value (tas-tape model-id)): {(model-option-label profile)}
-                      ==
+                      ;+  assistant-picker
                     ==
                   ==
                   ;button(type "submit"): Create change request
@@ -4520,8 +4518,9 @@
         ?-  status.request
           %draft
             ;div
-              ;p.muted: Add sources, then prepare changes for review.
-              ;+  (work-context-panel [%change change-id])
+              ;p.muted: You will review the result before it changes your library.
+              ;+  ?:  =(%toil provider.profile.request)  ;span.hidden;
+                  (work-context-panel [%change change-id])
               ;p.muted: Your AI provider may charge for this request.
               ;form.inline
                 =data-key-actions  ""
@@ -4555,7 +4554,8 @@
                 ;p.readable-text: {(trip response.request)}
               ==
               ;p.muted: Check the request activity before trying again. A second request may incur another charge.
-              ;+  (work-context-panel [%change change-id])
+              ;+  ?:  =(%toil provider.profile.request)  ;span.hidden;
+                  (work-context-panel [%change change-id])
               ;div.decision-row(data-key-actions "")
                 ;form.inline
                   =method   "post"
@@ -6483,16 +6483,7 @@
           ==
           ;label
             ;span: Assistant
-            ;select(name "model", required "")
-              ;*
-              %+  turn  available-models
-              |=  [model-id=@tas profile=assistant-model]
-              ;option
-                =value  (tas-tape model-id)
-                =title  (trip description.profile)
-                ;+  ;/  (model-option-label profile)
-              ==
-            ==
+            ;+  assistant-picker
           ==
         ==
         ;div.ai-send
@@ -6692,9 +6683,25 @@
       %slow     "Deep"
     ==
   ::
+  ++  assistant-picker
+    ^-  manx
+    ;select(name "model", required "")
+      ;*  ?.  ?=([[%toil *] ~] available-models)  ~
+          :_  ~
+          ;option(value "", selected "", disabled ""): Choose an assistant
+      ;*  %+  turn  available-models
+          |=  [model-id=@tas profile=assistant-model]
+          ;option
+            =value  (tas-tape model-id)
+            =title  (trip description.profile)
+            ;+  ;/  (model-option-label profile)
+          ==
+    ==
+  ::
   ++  model-option-label
     |=  profile=assistant-model
     ^-  tape
+    ?:  ?=(%toil provider.profile)  "Toil · saves chats, uses its own tools · no sources"
     =/  provider-name=tape
       ?-  provider.profile
         %codex   "Codex"

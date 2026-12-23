@@ -20,6 +20,15 @@ Reviews use SM-2 by default. With [RWKV scheduling](RWKV.md) enabled and configu
   content before approving it. Preparing draft sources does not invoke AI:
   continue in an assistant connected to Seer using the message shown in the draft,
   then return to Inbox to review its suggestions.
+- **Toil** is an optional assistant for card questions, edits, and Inbox
+  change requests. If the local [Toil agent](https://github.com/ryjm/toil)
+  advertises contract 7 and an active signed-in provider, select Toil in
+  **Assistant**. It saves a conversation and uses its own providers, budget,
+  and tool permissions. Seer sends the question and card or the change
+  request and relevant library observations, never attached sources or Seer
+  credentials. Deselect sources first. Without Toil, the usual direct models
+  remain available. Seer never resends a Toil request to a direct provider
+  after an error or timeout.
 - **Activity** at `/apps/seer/activity` shows actions and their results.
   Routine study events stay under Background updates; failures and uncertain
   outcomes remain in the main list. Technical details stay collapsed. The lookup
@@ -116,8 +125,8 @@ Gall reloads an installed `%seer` agent. For the first installation, run `|insta
 
 The reload keeps the saved state; upgrading over a save `%seer` recognizes
 never needs a nuke. `on-save` tags the state with its version, currently
-`%3`. `on-load` reads saves tagged `%3`, `%2`, `%1`, and `%0`, plus untagged
-`seer-state-1` and `seer-state-0` saves. It migrates older saves to `%3`. Every
+`%4`. `on-load` reads saves tagged `%4`, `%3`, `%2`, `%1`, and `%0`, plus untagged
+`seer-state-1` and `seer-state-0` saves. It migrates older saves to `%4`. Every
 field the older save has carries over, among them stacks, items,
 subscriptions, and provider accounts. Fields added after that save start at
 their defaults: a `%0` save starts with an empty review log, a `%1` save with

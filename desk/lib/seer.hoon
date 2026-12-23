@@ -3,6 +3,9 @@
 ::
 ++  seer-schema-version  3
 ++  preferred-codex-model  'gpt-6.3-astra'
+++  toil-model
+  ^-  assistant-model
+  [%toil %toil %default 'toil' 'toil' 'Toil' 'Uses Toil’s provider and tool permissions. Toil saves the conversation.' 'local' *@da]
 ::
 ::  Display text only; action tags and receipts remain the machine contract.
 ++  operation-title
@@ -137,6 +140,10 @@
       'The related request was not found. Check Activity and the current task list before starting new work.'
     ?(%change-not-draft %capture-complete %work-already-settled %work-not-queued %action-not-applicable)
       'This action is not available in the current state. Open the related item to see its latest status and available actions.'
+    %toil-sources
+      'Toil cannot use attached sources. Deselect them or choose a direct provider.'
+    %toil-unavailable
+      'Toil is unavailable. Choose another assistant or check Toil on this ship.'
     ?(%model-unavailable %model-changed)
       'The selected AI model is no longer available with these settings. Check the AI connection in Settings and choose an available model.'
     %provider-unavailable
@@ -936,7 +943,7 @@
     =/  model-version=(unit entity-version)
       ?~  profile.inputs  ~
       (~(get by versions.control) [%model owner %root id.u.profile.inputs])
-    =/  provider=(unit ai-provider)
+    =/  provider=(unit generation-provider)
       ?^  profile.inputs  `provider.u.profile.inputs
       ?.  =(%login kind.key)  ~
       =/  login  (~(get by logins.after) id.key)

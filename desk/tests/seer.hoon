@@ -425,7 +425,7 @@
     =/  res  (on-peek:loaded /x/revlog)
     ?>  ?=([~ ~ *] res)
     =/  log  (need ((soft (list (pair @ud review-event))) q.q.u.u.res))
-    ::  Add the second note after reloading the upgraded %3 save.
+    ::  Add the second note after reloading the upgraded save.
     =/  next  (saved (note (at-time loaded in-one-hour) %second))
     ;:  weld
       (expect-eq !>(`(list (pair @ud review-event))`~) !>(log))
@@ -512,7 +512,7 @@
   =/  after  (saved loaded)
   =/  again  (on-load:ag on-save:loaded)
   =/  bad  (mule |.((on-load:ag !>((save-v2 cur [~ 0 fixed-now 42])))))
-  =/  unknown  (mule |.((on-load:ag !>([%4 cur]))))
+  =/  unknown  (mule |.((on-load:ag !>([%5 cur]))))
   ;:  weld
     (expect-eq !>(%ready) !>(status:(~(got by changes.cur) %plan)))
     (expect-eq !>(`(list @da)`~[fixed-now]) !>(~(val by pending-show.after)))
@@ -593,7 +593,19 @@
 ::  not; the response eyre would send, every card, and the next core
 ::
 ++  exchange
-  |=  $:  core=agent:gall
+  |=  [core=agent:gall who=[src=ship authed=?] request=request:http]
+  (exchange-with-toil 0 core who request)
+::
+::  The fixture bowl's ~zod and fixed time must never reach the host's
+::  Gall namespace. Run the same poke as the browser, without a reload.
+++  browser-poke
+  |=  [version=@ud core=agent:gall id=@ta request=inbound-request:eyre]
+  ^-  [(list card:agent:gall) agent:gall]
+  (with-toil version |.((on-poke:core %handle-http-request !>([id request]))))
+::
+++  exchange-with-toil
+  |=  $:  version=@ud
+          core=agent:gall
           who=[src=ship authed=?]
           [method=method:http url=@t headers=header-list:http body=(unit octs)]
       ==
@@ -602,7 +614,7 @@
   =/  agent  +:(on-load:shell on-save:core)
   =/  request=inbound-request:eyre
     %*(. *inbound-request:eyre authenticated authed.who, request [method url headers body])
-  =/  res  (on-poke:agent %handle-http-request !>(['blob' request]))
+  =/  res  (browser-poke version agent 'blob' request)
   =/  facts=(list cage)
     %+  murn  -.res
     |=  =card:agent:gall
@@ -842,7 +854,7 @@
     %*(. *inbound-request:eyre authenticated %.y, request [%'GET' url ~ ~])
   =/  poke
     |=  =bowl:gall
-    |.((on-poke:(agent-via core bowl) %handle-http-request !>(['blob' request])))
+    |.((browser-poke 0 (agent-via core bowl) 'blob' request))
   =/  watch
     |=  =bowl:gall
     |.((on-watch:(agent-via core bowl) /http-response/blob))
@@ -1549,7 +1561,7 @@
     ==
   =/  shell  ~(. seer-agent %*(. bol sap /eyre))
   =/  browser  +:(on-load:shell on-save:core)
-  =/  res  (on-poke:browser %handle-http-request !>(['rwkv' request]))
+  =/  res  (browser-poke 0 browser 'rwkv' request)
   =/  codes=(list @ud)
     %+  murn  -.res
     |=  =card:agent:gall
@@ -2153,7 +2165,7 @@
     ==
   =/  shell  ~(. seer-agent %*(. bol sap /eyre))
   =.  core  +:(on-load:shell on-save:core)
-  =.  core  +:(on-poke:core %handle-http-request !>(['review' request]))
+  =.  core  +:(browser-poke 0 core 'review' request)
   =.  core  (at-time core in-one-hour)
   =/  ans
     |=  [c=agent:gall g=recall-grade]
@@ -3416,6 +3428,133 @@
     (expect-eq !>(%.y) !>((~(has by models) %codex-gpt-6-3-astra)))
     (expect-eq !>(%.y) !>((~(has by models) %codex-model-127)))
     (expect-eq !>(%.n) !>((~(has by models) %codex-model-128)))
+  ==
+::
+::  Supply the same two local reads as Toil's v7 contract. All transport,
+::  packet construction, commands and returned facts run through Gall arms.
++$  poke-result  [(list card:agent:gall) agent:gall]
+++  with-toil
+  |=  [version=@ud attempt=(trap poke-result)]
+  ^-  poke-result
+  =/  result
+    %+  mink  [attempt %9 2 %0 1]
+    |=  [ref=* pax=*]
+    ^-  (unit (unit))
+    ?+  pax  [~ ~]
+      [%gu %'~zod' %toil @ %$ ~]  ``!=(version 0)
+      [%gx %'~zod' %toil @ %contract %json ~]
+        ``(json-object ~[['contract_version' (numb:enjs:format version)]])
+      [%gx %'~zod' %toil @ %providers %json ~]
+        ``[%a ~[(json-object ~[['active' b+%.y] ['sign_in_again' b+%.n]])]]
+    ==
+  ?>  ?=(%0 -.result)
+  ::  The formula above calls only the typed trap's $ arm. Preserve the
+  ::  resulting agent battery; applying its mold would replace that core.
+  !<(poke-result [p:!>(*poke-result) product.result])
+::
+++  test-toil-generation
+  ^-  tang
+  =/  core  (do ag [%new-stack %s1 'Stack' ~])
+  =.  core  (do core [%new-item ~zod ~zod %s1 %c1 'Card' *perm-config 'front' 'back'])
+  =/  old  (saved core)
+  =.  core  +:(on-load:ag !>([%3 old]))
+  ?>  =(old (saved core))
+  =/  act=action  [%ask-card %q1 ~zod %s1 %c1 %ask toil-model 'Explain' ~ 65.536 32.768]
+  =/  sent  (with-toil 7 |.((run core act)))
+  =/  passes-out  (passes -.sent)
+  ?>  ?=([[%pass * %agent [%0 %toil] %watch [%turns @ ~]] *] passes-out)
+  =/  route  +<.i.passes-out
+  ?>  ?=([%seer-toil %question %q1 @ ~] route)
+  =/  cid  (snag 3 `path`route)
+  =/  pending  +.sent
+  =/  init  (on-agent:pending route [%fact %toil-turn-event !>([%init 0])])
+  =/  prompts  (passes -.init)
+  ?>  ?=([[%pass * %agent [%0 %toil] %poke %toil-prompt *] ~] prompts)
+  =/  prompt  !<([cid=@t text=@t rid=(unit @t)] q.cage.task.q.i.prompts)
+  =/  reply
+    |=  [a=agent:gall conversation=@t text=@t]
+    =/  turn  [%turn conversation 1 fixed-now %provider 'test' %text text]
+    (on-agent:a route [%fact %toil-turn-event !>(turn)])
+  =/  text  '{"answer":"Here it is","citations":[]}'
+  =/  completed  (reply +.init cid text)
+  =/  question  (~(got by questions:(peek-ai +.completed)) %q1)
+  =/  invalid  (reply +.init cid 'not JSON')
+  =/  late  (arvo (when +.init (add fixed-now ~m3)) (deadline-wire %question %q1 1) wake)
+  =/  blocked  (with-toil 6 |.((run core act)))
+  ;:  weld
+    (expect-eq !>(~) !>((requests -.sent)))
+    (expect-eq !>([cid `cid]) !>([cid.prompt rid.prompt]))
+    (expect-eq !>(%.y) !>(?=(^ (find "Explain" (trip text.prompt)))))
+    (expect-eq !>([%answered 'Here it is']) !>([status.question response.question]))
+    (expect-eq !>(~[[%pass route %agent [~zod %toil] %leave ~]]) !>((passes -.completed)))
+    (expect-eq !>((saved +.init)) !>((saved +:(reply +.init 'other' text))))
+    (expect-eq !>((saved +.completed)) !>((saved +:(reply +.completed cid text))))
+    (expect-eq !>(%failed) !>(status:(~(got by questions:(peek-ai +.invalid)) %q1)))
+    (expect-eq !>(`%timeout) !>(stop-reason:(need (peek-work +.late %question %root %q1))))
+    (expect-eq !>((saved +.late)) !>((saved +:(reply +.late cid text))))
+    (expect-eq !>(~) !>((passes -.blocked)))
+  ==
+::
+++  test-toil-selection
+  ^-  tang
+  =/  core  (connect rwkv-deck %codex)
+  =/  page
+    |=  version=@ud
+    =/  shown  (exchange-with-toil version core owner %'GET' '/apps/seer/review' ~ ~)
+    (trip q:(need data.res.shown))
+  =/  ordinary  (page 0)
+  =/  both  (page 7)
+  =/  direct  (need (find "value=\"codex-test\"" both))
+  =/  local  (need (find "value=\"toil\"" both))
+  =/  source  (do core [%add-context-source %secret [%stack ~zod %s1 ~] %note 'Private' '' 'secret'])
+  =.  source  (do source [%set-context-egress %secret (silt `(list ai-provider)`~[%codex %claude])])
+  =/  act=action  [%ask-card %q1 ~zod %s1 %c2 %ask toil-model 'Explain' ~[[%secret 0 ~ %.y %.n]] 65.536 32.768]
+  =/  sent  (with-toil 7 |.((run source act)))
+  ;:  weld
+    (expect-eq !>(~) !>((find "value=\"toil\"" ordinary)))
+    (expect-eq !>(%.y) !>((lth direct local)))
+    (expect-eq !>(~) !>((passes -.sent)))
+    (expect-eq !>('toil-sources') !>(response:(~(got by questions:(peek-ai +.sent)) %q1)))
+  ==
+::
+++  test-toil-web-choice
+  ^-  tang
+  =/  core  (connect rwkv-deck %codex)
+  =/  submit
+    |=  [version=@ud model=@t]
+    =/  fields  'return=review&owner=~zod&stack=s1&item=c2&question=Explain&mode=ask&max-bytes=65536&excerpt-bytes=32768'
+    =/  body  (crip "{(trip fields)}&model={(trip model)}&idempotency-epoch={(trip (peek-epoch core))}&operation-id=ask")
+    =/  sent  (exchange-with-toil version core owner %'POST' '/apps/seer/actions/ask-card' ~ `(as-octs:mimes:html body))
+    (passes cards.sent)
+  =/  local  (submit 7 'toil')
+  =/  direct  (submit 7 'codex-test')
+  =/  absent  (submit 0 'codex-test')
+  ;:  weld
+    (expect-eq !>(%.y) !>(?=([[%pass * %agent [%0 %toil] %watch *] *] local)))
+    (expect-eq !>(~) !>((requests local)))
+    (expect-eq !>(1) !>((lent (requests absent))))
+    (expect-eq !>((requests absent)) !>((requests direct)))
+    (expect-eq !>(~) !>((submit 0 'toil')))
+  ==
+::
+++  test-toil-change
+  ^-  tang
+  =/  act=action  [%request-change %plan %desk toil-model 'Improve review' %.y]
+  =/  sent  (with-toil 7 |.((run ag act)))
+  =/  moves  (passes -.sent)
+  ?>  ?=([[%pass [%seer-toil %change %plan @ ~] %agent [%0 %toil] %watch *] *] moves)
+  =/  route  +<.i.moves
+  =/  cid  (snag 3 `path`route)
+  =/  core  +.sent
+  =/  pending  +:(on-agent:core route [%fact %toil-turn-event !>([%init 0])])
+  =/  turn  [%turn cid 1 fixed-now %provider 'test' %text '{"summary":"Review","artifact":"A brief","citations":[]}']
+  =/  done  +:(on-agent:pending route [%fact %toil-turn-event !>(turn)])
+  =/  plan  (~(got by changes:(peek-ai done)) %plan)
+  =/  lost  (on-agent:pending route [%kick ~])
+  ;:  weld
+    (expect-eq !>([%ready 'A brief']) !>([status.plan artifact.plan]))
+    (expect-eq !>(%unknown) !>(effect:(need (peek-work +.lost %change %root %plan))))
+    (expect-eq !>(~) !>((requests -.lost)))
   ==
 ::
 ++  test-assistant-form-choices
@@ -4986,7 +5125,7 @@
   =/  web-bowl  bol
   =/  shell  ~(. seer-agent web-bowl(sap /eyre))
   =/  browser  +:(on-load:shell on-save:core)
-  =/  prepared  +:(on-poke:browser %handle-http-request !>(['web-check' request]))
+  =/  prepared  +:(browser-poke 0 browser 'web-check' request)
   (expect-eq !>('ok') !>((json-text (peek-receipt prepared cmd) 'status')))
 ::
 ++  test-model-slug-lookup
@@ -5045,7 +5184,7 @@
   =/  web-bowl  bol
   =/  shell  ~(. seer-agent web-bowl(sap /eyre))
   =/  browser  +:(on-load:shell on-save:ag)
-  =/  cards  -:(on-poke:browser %handle-http-request !>(['aero' request]))
+  =/  cards  -:(browser-poke 0 browser 'aero' request)
   =/  facts=(map mark vase)
     %-  malt
     %+  murn  cards
@@ -5793,11 +5932,11 @@
   =/  pending  outstanding-keens:(saved core)
   =/  before  (peek-ai core)
   =/  source  (~(got by contexts.before) %orphan)
-  ::  Preserve the current saved vase/mold ([%3 seer-state]); remove the
+  ::  Preserve the current saved vase/mold ([%4 seer-state]); remove the
   ::  first state field's parent
   ::  without invoking deletion. This is not an old-state migration fixture.
   =/  snapshot  on-save:core
-  =.  snapshot  snapshot(q [%3 (~(del by stacks.before) %orphan) +>.q.snapshot])
+  =.  snapshot  snapshot(q [%4 (~(del by stacks.before) %orphan) +>.q.snapshot])
   =.  core  +:(on-load:ag snapshot)
   =.  core  (do core [%archive-orphan-contexts ~])
   =/  swept  (peek-ai core)
@@ -5928,7 +6067,7 @@
 ++  saved
   |=  core=agent:gall
   ^-  seer-state
-  +:(need ((soft ,[%3 seer-state]) q:on-save:core))
+  +:(need ((soft ,[%4 seer-state]) q:on-save:core))
 ::  +show: GET the review page as the owner's browser does; the page
 ::  records when it first showed its head card. the core comes back
 ::  under +bol, so a later +do acts as the operator: eyre's bowl names

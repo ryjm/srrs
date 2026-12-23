@@ -305,6 +305,11 @@
     |=  [=wire =sign:agent:gall]
     ^-  (quip card _this)
     =.  operating.state  operating.state(changed ~, failure ~)
+    ?:  ?=([%seer-toil ?(%question %change) @ @ ~] wire)
+      ?.  =(our.bol src.bol)  [~ this]
+      =^  cards  state  (take-toil:sc i.t.wire i.t.t.wire i.t.t.t.wire sign)
+      =^  more  state  flush:sc
+      [(weld cards more) this]
     =/  current-fetch
       ?.  ?=([%shared-fetch @ @ ~] wire)  %.y
       =/  source  (~(get by contexts.state) i.t.wire)
@@ -470,7 +475,7 @@
     =^  more  state  flush:sc
     [(weld cards more) this]
   ::
-  ++  on-save  !>([%3 state])
+  ++  on-save  !>([%4 state])
   ++  on-load
     |=  old=vase
     ^-  (quip card _this)
@@ -478,8 +483,10 @@
     ::  ~ collides with %0, so bare molds are tried before tagged %0
     ::
     =/  new=(unit seer-state)
-      =/  v3  ((soft ,[%3 seer-state]) q.old)
-      ?^  v3  `+.u.v3
+      ::  %4 widens the generation provider in profiles and jobs only.
+      ::  Every %3 noun already fits; no accounts or grants are converted.
+      =/  current  ((soft ,[?(%3 %4) seer-state]) q.old)
+      ?^  current  `+.u.current
       %+  bind
         ^-  (unit seer-state-2)
         =/  v2  ((soft ,[%2 seer-state-2]) q.old)
@@ -1354,7 +1361,7 @@
     =/  prompt  (form-got fields 'prompt')
     =/  target  (need ((soft change-target) (form-got fields 'target')))
     =/  model-id  (slav %tas (form-got fields 'model'))
-    =/  maybe-profile  (~(get by models.state) model-id)
+    =/  maybe-profile  (generation-model model-id)
     ?~  maybe-profile
       =/  message=@t
         %+  rap  3
@@ -1370,7 +1377,7 @@
       eyre-id
       [%request-change change-id target u.maybe-profile prompt %.n]
       [%inbox ~]
-      `'Draft created. Add sources, then choose Prepare changes.'
+      `'Draft created. Choose Prepare changes when ready.'
     ==
   ::
       [[~ [%apps %seer %actions %apply-change ~]] ~]
@@ -1514,7 +1521,7 @@
         [%review ~]
       [%stack owner stack-name]
     =/  model-id  (slav %tas (form-got fields 'model'))
-    =/  maybe-profile  (~(get by models.state) model-id)
+    =/  maybe-profile  (generation-model model-id)
     ?~  maybe-profile
       =/  message=@t
         %+  rap  3
@@ -1922,6 +1929,33 @@
   ^-  (quip card _state)
   [(give-simple-payload:app eyre-id payload) state]
 ::
+::  Toil v7 exposes the noun prompt and /turns protocol. Discovery is
+::  local and read-only; it never registers a provider or changes a default.
+++  toil-ready
+  ^-  ?
+  =/  base=path  [(scot %p our.bol) %toil (scot %da now.bol) ~]
+  ?.  =(`%.y (mole |.(.^(? %gu (weld base `path`~[%$])))))  %.n
+  =/  read-json
+    |=  suffix=path
+    ^-  (unit json)
+    (mole |.((need ((soft json) .^(* %gx (weld base suffix))))))
+  =/  info  (read-json /contract/json)
+  ?~  info  %.n
+  ?.  =(`7 (get-number:net u.info 'contract_version'))  %.n
+  =/  rows  (read-json /providers/json)
+  ?.  ?=([~ %a *] rows)  %.n
+  %+  lien  p.u.rows
+  |=  row=json
+  ?&  =(`[%b %.y] (get:net row 'active'))
+      =(`[%b %.n] (get:net row 'sign_in_again'))
+  ==
+::
+++  generation-model
+  |=  id=@tas
+  ^-  (unit assistant-model)
+  ?.  =(%toil id)  (~(get by models.state) id)
+  ?:(toil-ready `toil-model ~)
+::
 ++  render-page
   |=  [page=page:index notice=(unit @t) reviews=(list review)]
   ^-  simple-payload:http
@@ -1952,6 +1986,8 @@
     questions.state
     contexts.state
     evidence.state
+    ?:  ?&(?=(?(%review %stack %stack-browse %inbox) -.page) toil-ready)
+      (~(put by models.state) %toil toil-model)
     models.state
     changes.state
     redacted-logins
@@ -2657,7 +2693,7 @@
   =/  key=entity-key  [%card owner.question stack.question card.question]
   =/  version  (~(get by versions.operating.state) key)
   ?~  version  (block-question question %subject-version-unavailable)
-  =/  profile  (~(get by models.state) id.profile.question)
+  =/  profile  (generation-model id.profile.question)
   ?~  profile  (block-question question %model-unavailable)
   ?.  =(u.profile(origin '', registered-at 0) profile.question(origin '', registered-at 0))
     (block-question question %model-unavailable)
@@ -2766,13 +2802,13 @@
     %begin-capture          %.y
     %prepare-capture        %.y
     %stage-card             %.y
-    %request-change         !start.act
+    %request-change         ?&(!start.act !=(%toil provider.profile.act))
     %propose-change         %.y
     %add-context-source     %.y
     %refresh-context-source  %.y
     %remove-context-source  %.y
     %rename-context-source  %.y
-    %ask-card               =(%ask mode.act)
+    %ask-card               ?&(=(%ask mode.act) !=(%toil provider.profile.act))
   ==
 ::
 ::  +system-command: apply one of the ship's own transitions with a
@@ -3775,6 +3811,7 @@
       [~ state(models catalog)]
     =/  profile  i.rows
     ?.  ?&  !=(0 id.profile)
+            !=(%toil id.profile)
             (bounded-text:ev id.profile 128)
             =(provider.act provider.profile)
             !=('' selector.profile)
@@ -3903,7 +3940,7 @@
     ?:  (~(has by changes.state) id.act)  (fail-action %conflict %change-id-in-use)
     ?.  ?&(!=('' prompt.act) (bounded-text:ev prompt.act 131.072))
       (fail-action %invalid %invalid-change-prompt)
-    =/  profile  (~(get by models.state) id.profile.act)
+    =/  profile  (generation-model id.profile.act)
     ?~  profile  (fail-action %blocked %model-unavailable)
     ?.  =(u.profile(origin '', registered-at 0) profile.act(origin '', registered-at 0))
       (fail-action %conflict %model-changed)
@@ -4440,6 +4477,13 @@
 ++  cancel-cards
   |=  [key=entity-key attempt=@ud]
   ^-  (list card)
+  =/  job  (~(get by jobs.operating.state) key)
+  ?:  ?&(?=(^ job) =(`%toil provider.u.job) =(attempt attempt.u.job))
+    =/  cid  (toil-id key attempt packet.u.job (need deadline.u.job))
+    =/  route  (toil-wire key cid)
+    :~  [%pass route %agent [our.bol %toil] %leave ~]
+        [%pass route %agent [our.bol %toil] %poke %toil-cancel !>(cid)]
+    ==
   ?.  =(%login kind.key)  ~[(cancel-card:net (request-wire key attempt))]
   =/  req  (~(get by logins.state) id.key)
   ?~  req  ~
@@ -4609,12 +4653,17 @@
 ::
 ++  dispatch-provider-work
   ^-  (quip card _state)
-  =/  providers=(list ai-provider)  ~[%codex %claude]
+  =/  providers=(list generation-provider)  ~[%codex %claude %toil]
   =|  moves=(list card)
   |-
   ?~  providers  [moves state]
   =/  provider  i.providers
-  ?.  (account-usable provider)  $(providers t.providers)
+  ?.  ?:  ?=(%toil provider)
+        ?|  (~(any by questions.state) |=(q=card-question ?&(=(%pending status.q) =(%toil provider.profile.q))))
+            (~(any by changes.state) |=(c=change-request ?&(=(%pending status.c) =(%toil provider.profile.c))))
+        ==
+      (account-usable provider)
+    $(providers t.providers)
   =/  running=?
     ?|  %+  lien  ~(tap by questions.state)
         |=([id=@tas q=card-question] ?&(=(%working status.q) =(provider provider.profile.q)))
@@ -4719,13 +4768,17 @@
   =/  error  (question-input-error question)
   ?^  error  (block-question question u.error)
   =/  provider  provider.profile.question
-  =/  account  (~(get by accounts.state) provider)
-  ?~  account  (block-question question %sign-in-required)
   =/  packet  (need (question-packet question))
   =/  attempt  +(attempt.question)
   =.  questions.state
     (~(put by questions.state) id question(status %working, attempt attempt, updated-at now.bol))
-  (provider-request-cards [%question our.bol %root id] attempt provider u.account model.profile.question packet)
+  =/  key=entity-key  [%question our.bol %root id]
+  ?:  ?=(%toil provider)
+    ?.  toil-ready  (block-question question %toil-unavailable)
+    (toil-request key attempt packet)
+  =/  account  (~(get by accounts.state) provider)
+  ?~  account  (block-question question %sign-in-required)
+  (provider-request-cards key attempt provider u.account model.profile.question packet)
 ::
 ++  dispatch-change
   |=  id=@tas
@@ -4735,14 +4788,15 @@
   =/  request  u.found
   ?.  =(%pending status.request)  (fail-action %blocked %work-not-queued)
   =/  provider  provider.profile.request
-  =/  account  (~(get by accounts.state) provider)
+  =/  account  ?:(?=(%toil provider) ~ (~(get by accounts.state) provider))
   =/  attempt  +(attempt.request)
   =.  changes.state
     (~(put by changes.state) id request(status %working, attempt attempt, packet ~, plan ~, updated-at now.bol))
-  ?~  account
+  ?.  ?:(?=(%toil provider) toil-ready ?=(^ account))
+    =/  reason  ?:(?=(%toil provider) %toil-unavailable %sign-in-required)
     =.  changes.state
-      (~(put by changes.state) id request(status %failed, attempt attempt, response 'sign-in-required', updated-at now.bol))
-    (fail-action %blocked %sign-in-required)
+      (~(put by changes.state) id request(status %failed, attempt attempt, response reason, updated-at now.bol))
+    (fail-action %blocked reason)
   =^  ignored  state  (freeze-change-packet id attempt)
   =/  failure  failure.operating.state
   ?^  failure
@@ -4758,7 +4812,91 @@
     =.  changes.state
       (~(put by changes.state) id current(status %failed, response 'packet-unavailable', updated-at now.bol))
     (fail-action %blocked %packet-unavailable)
-  (provider-request-cards [%change our.bol %root id] attempt provider u.account model.profile.request u.packet)
+  =/  key=entity-key  [%change our.bol %root id]
+  ?:  ?=(%toil provider)  (toil-request key attempt u.packet)
+  (provider-request-cards key attempt provider (need account) model.profile.request u.packet)
+::
+::  Each attempt owns one local conversation. The deadline distinguishes
+::  a re-created work ID even when its first attempt reuses a packet.
+++  toil-id
+  |=  [key=entity-key attempt=@ud packet=(unit @ux) deadline=@da]
+  ^-  @t
+  (cat 3 'seer-' (scot %uv (sham [epoch.operating.state key attempt packet deadline])))
+::
+++  toil-wire
+  |=  [key=entity-key cid=@t]
+  ^-  wire
+  /seer-toil/[kind.key]/[id.key]/[cid]
+::
+++  toil-request
+  |=  [key=entity-key attempt=@ud packet=context-packet]
+  ^-  (quip card _state)
+  =/  deadline  (add now.bol (work-window kind.key))
+  =/  cid  (toil-id key attempt `id.packet deadline)
+  :_  state
+  :~  [%pass (toil-wire key cid) %agent [our.bol %toil] %watch /turns/[cid]]
+      (wait-card:net (deadline-wire key attempt) deadline)
+  ==
+::
+++  take-toil
+  |=  [kind=?(%question %change) id=@tas cid=@t =sign:agent:gall]
+  ^-  (quip card _state)
+  =/  key=entity-key  [kind our.bol %root id]
+  =/  found  (~(get by jobs.operating.state) key)
+  ?~  found  [~ state]
+  =/  job  u.found
+  ?.  ?&  =(%running execution.job)
+          =(`%toil provider.job)
+          ?=(^ deadline.job)
+          =(cid (toil-id key attempt.job packet.job u.deadline.job))
+      ==
+    [~ state]
+  =/  route  (toil-wire key cid)
+  =/  leave=card  [%pass route %agent [our.bol %toil] %leave ~]
+  ?:  (provider-deadline-due key)
+    (take-deadline kind id attempt.job)
+  =/  fail
+    |=  reason=@tas
+    ^-  (quip card _state)
+    =^  moves  state
+      ?:  =(%question kind)
+        (system-command [%fail-card-question id attempt.job reason])
+      (system-command [%fail-change id attempt.job reason])
+    =?  state  =(%outcome-unknown reason)  (mark-unknown key reason)
+    ?:  ?=(?(%kick %watch-ack) -.sign)  [moves state]
+    [[leave moves] state]
+  ?-  -.sign
+    %watch-ack  ?~(p.sign [~ state] (fail %toil-unavailable))
+    %poke-ack   ?~(p.sign [~ state] (fail %toil-unavailable))
+    %kick       (fail %outcome-unknown)
+    %fact
+      ?.  =(%toil-turn-event p.cage.sign)  [~ state]
+      =/  event  q.q.cage.sign
+      ::  Wait for the subscription's empty transcript before sending.
+      ::  Toil deduplicates the request ID if the watch is re-established.
+      ?:  ?=([%init @] event)
+        ?.  =(0 +.event)  (fail %outcome-unknown)
+        =/  packet  (~(get by packets.evidence.state) (need packet.job))
+        ?~  packet  (fail %packet-unavailable)
+        ?^  entries.u.packet  (fail %toil-sources)
+        =/  text  (prompt:ev u.packet evidence.state)
+        :_  state
+        ~[[%pass route %agent [our.bol %toil] %poke %toil-prompt !>([cid text `cid])]]
+      ?.  ?=([%turn @ @ @ *] event)  [~ state]
+      ?.  =(cid +<.event)  [~ state]
+      =/  dat  +>+>.event
+      ?:  ?=([%error @] dat)  (fail %provider-error)
+      ?:  ?=([%cancel ~] dat)  (fail %cancelled)
+      ?.  ?=([%provider *] dat)  [~ state]
+      ?.  ?=([%provider @ %text @] dat)  (fail %invalid-provider-output)
+      =/  text=@t  +>+.dat
+      ?:  (gth (met 3 text) (response-cap kind))  (fail %output-limit)
+      =^  moves  state
+        ?:  =(%question kind)
+          (finish-question (~(got by questions.state) id) text ~)
+        (finish-plan (~(got by changes.state) id) text ~)
+      [[leave moves] state]
+  ==
 ::
 ++  provider-request-cards
   |=  $:  key=entity-key
@@ -5061,6 +5199,7 @@
   =/  question  u.found
   ?.  ?&(=(%working status.question) =(attempt attempt.question))  [~ state]
   =/  key=entity-key  [%question our.bol %root id]
+  ?:  ?=(%toil provider.profile.question)  [~ state]
   ?-    -.res
       %progress
     ?.  (gth bytes-read.res (response-cap %question))  [~ state]
@@ -5078,19 +5217,26 @@
     =/  result  (provider-result provider.profile.question u.whole)
     =/  problem  (result-failure result)
     ?^  problem  (system-command [%fail-card-question id attempt u.problem])
-    =/  parsed  (parse-question-output mode.question (need text.result))
-    ?~  parsed  (system-command [%fail-card-question id attempt %invalid-provider-output])
-    =/  citations  (anchor-citations:ev citations.u.parsed evidence.state)
-    =^  moves  state
-      ?-  mode.question
-        %ask   (system-command [%answer-card-question id attempt answer.u.parsed citations usage.result])
-        %edit  (system-command [%apply-card-edit id attempt title.u.parsed front.u.parsed back.u.parsed answer.u.parsed citations usage.result])
-      ==
-    =/  after  (~(get by questions.state) id)
-    ?.  ?&(?=(^ after) =(%working status.u.after))  [moves state]
-    =^  more  state  (system-command [%fail-card-question id attempt %invalid-provider-output])
-    [(weld moves more) state]
+    (finish-question question (need text.result) usage.result)
   ==
+::
+++  finish-question
+  |=  [question=card-question text=@t usage=(unit @ud)]
+  ^-  (quip card _state)
+  =/  id  id.question
+  =/  attempt  attempt.question
+  =/  parsed  (parse-question-output mode.question text)
+  ?~  parsed  (system-command [%fail-card-question id attempt %invalid-provider-output])
+  =/  citations  (anchor-citations:ev citations.u.parsed evidence.state)
+  =^  moves  state
+    ?-  mode.question
+      %ask   (system-command [%answer-card-question id attempt answer.u.parsed citations usage])
+      %edit  (system-command [%apply-card-edit id attempt title.u.parsed front.u.parsed back.u.parsed answer.u.parsed citations usage])
+    ==
+  =/  after  (~(get by questions.state) id)
+  ?.  ?&(?=(^ after) =(%working status.u.after))  [moves state]
+  =^  more  state  (system-command [%fail-card-question id attempt %invalid-provider-output])
+  [(weld moves more) state]
 ::
 ++  take-change
   |=  [id=@tas attempt=@ud res=client-response:iris]
@@ -5100,6 +5246,7 @@
   =/  request  u.found
   ?.  ?&(=(%working status.request) =(attempt attempt.request))  [~ state]
   =/  key=entity-key  [%change our.bol %root id]
+  ?:  ?=(%toil provider.profile.request)  [~ state]
   ?-    -.res
       %progress
     ?.  (gth bytes-read.res (response-cap %change))  [~ state]
@@ -5117,18 +5264,25 @@
     =/  result  (provider-result provider.profile.request u.whole)
     =/  problem  (result-failure result)
     ?^  problem  (system-command [%fail-change id attempt u.problem])
-    =/  parsed  (parse-plan-output target.request (need text.result))
-    ?~  parsed  (system-command [%fail-change id attempt %invalid-provider-output])
-    =.  citations.u.parsed  (anchor-citations:ev citations.u.parsed evidence.state)
-    ?:  ?&(=(%library target.request) ?=(~ operations.u.parsed))
-      (system-command [%fail-change id attempt %no-supported-candidate])
-    =^  moves  state
-      (system-command [%finish-change id attempt summary.u.parsed artifact.u.parsed operations.u.parsed citations.u.parsed usage.result])
-    =/  after  (~(get by changes.state) id)
-    ?.  ?&(?=(^ after) =(%working status.u.after))  [moves state]
-    =^  more  state  (system-command [%fail-change id attempt %invalid-provider-output])
-    [(weld moves more) state]
+    (finish-plan request (need text.result) usage.result)
   ==
+::
+++  finish-plan
+  |=  [request=change-request text=@t usage=(unit @ud)]
+  ^-  (quip card _state)
+  =/  id  id.request
+  =/  attempt  attempt.request
+  =/  parsed  (parse-plan-output target.request text)
+  ?~  parsed  (system-command [%fail-change id attempt %invalid-provider-output])
+  =.  citations.u.parsed  (anchor-citations:ev citations.u.parsed evidence.state)
+  ?:  ?&(=(%library target.request) ?=(~ operations.u.parsed))
+    (system-command [%fail-change id attempt %no-supported-candidate])
+  =^  moves  state
+    (system-command [%finish-change id attempt summary.u.parsed artifact.u.parsed operations.u.parsed citations.u.parsed usage])
+  =/  after  (~(get by changes.state) id)
+  ?.  ?&(?=(^ after) =(%working status.u.after))  [moves state]
+  =^  more  state  (system-command [%fail-change id attempt %invalid-provider-output])
+  [(weld moves more) state]
 ::
 ++  take-fetch
   |=  [id=@tas attempt=@ud res=client-response:iris]
