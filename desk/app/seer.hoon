@@ -1113,6 +1113,10 @@
     (respond-page eyre-id [%review ~] ~)
       [[~ [%apps %seer %review ~]] ~]
     (respond-page eyre-id [%review ~] ~)
+  ::  the review page with the answers of one cloze card revision
+  ::
+      [[~ [%apps %seer %review %reveal ~]] *]
+    (respond-page eyre-id [%review (get-arg args.request-line 'head')] ~)
       [[~ [%apps %seer %inbox ~]] ~]
     (respond-page eyre-id [%inbox ~] ~)
       [[[~ %png] [%apps %seer %tile ~]] ~]
@@ -1517,9 +1521,7 @@
     =/  prompt         (form-got fields 'question')
     =/  mode           (need ((soft assistant-mode) (form-got fields 'mode')))
     =/  target-page=page:index
-      ?:  =('review' (form-got fields 'return'))
-        [%review ~]
-      [%stack owner stack-name]
+      (fall (review-return (form-got fields 'return')) [%stack owner stack-name])
     =/  model-id  (slav %tas (form-got fields 'model'))
     =/  maybe-profile  (generation-model model-id)
     ?~  maybe-profile
@@ -1639,9 +1641,7 @@
     =/  owner        (slav %p (form-got fields 'owner'))
     =/  stack-name   (slug-reference (form-got fields 'stack'))
     =/  target-page=page:index
-      ?:  =('review' (form-got fields 'return'))
-        [%review ~]
-      [%stack owner stack-name]
+      (fall (review-return (form-got fields 'return')) [%stack owner stack-name])
     %:  apply-web-action
       eyre-id
       [%retry-card-question question-id]
@@ -1654,9 +1654,7 @@
     =/  owner        (slav %p (form-got fields 'owner'))
     =/  stack-name   (slug-reference (form-got fields 'stack'))
     =/  target-page=page:index
-      ?:  =('review' (form-got fields 'return'))
-        [%review ~]
-      [%stack owner stack-name]
+      (fall (review-return (form-got fields 'return')) [%stack owner stack-name])
     %:  apply-web-action
       eyre-id
       [%delete-card-question question-id]
@@ -1749,12 +1747,22 @@
   =/  card  (optional-form-text fields 'card')
   [%stack (slav %p (form-got fields 'owner')) (slug-reference (form-got fields 'stack')) (bind card slug-reference)]
 ::
+::  'review', or 'review/' and the card revision to keep revealed
+::
+++  review-return
+  |=  target=@t
+  ^-  (unit page:index)
+  ?:  =('review' target)  `[%review ~]
+  ?.  =('review/' (end [3 7] target))  ~
+  `[%review `(rsh [3 7] target)]
+::
 ++  form-return
   |=  fields=(map @t @t)
   ^-  page:index
   =/  target  (form-got fields 'return')
   ?:  =('inbox' target)  [%inbox ~]
-  ?:  =('review' target)  [%review ~]
+  =/  study  (review-return target)
+  ?^  study  u.study
   ?:  =('settings' target)  [%settings ~]
   =/  owner  (slaw %p (form-got fields 'owner'))
   =/  stack  (form-got fields 'stack')

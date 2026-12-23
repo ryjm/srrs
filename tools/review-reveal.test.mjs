@@ -1251,3 +1251,112 @@ test("RWKV loads newly pinned bytes at still-cached URLs in Chromium", async (t)
   })()`);
   assert.deepEqual(result, { loaded: ["engine-v2", "weights-v2"], artifact: hash(manifest) });
 });
+
+// A cloze card, shaped like +cloze-card: the ship sends the answer only when
+// the reveal link is followed.
+function cloze(revision, shown, history = "") {
+  const bar = shown
+    ? `<a class="flip-bar" href="${REVIEW}" hx-push-url="false">Hide answer</a>
+       <div class="review-answer">back</div>
+       <div class="grade-row">${review(revision).match(/<form class="grade"[^]*?<\/form>/g).join("")}</div>`
+    : `<a class="flip-bar" href="${REVIEW}/reveal?head=${revision}" hx-push-url="false">Show answer</a>`;
+  return `<style>${styles}</style>
+    <section id="session" class="review-session" data-review="" data-remaining="1"><div>
+      <article class="review-card" data-review-card="" tabindex="-1" data-key-item="review|${CARD}">
+        <header class="review-top"><div class="review-origin">Notes</div></header>
+        <div class="review-prompt">${shown ? "Paris" : "[...]"}</div>
+        <div class="flip cloze" hx-history="false" data-persist="${reveal(revision)}"${shown ? ' data-shown=""' : ""}>${bar}</div>
+      </article>${shown ? `<div class="assistant">${history}</div>` : ""}</div></section>`;
+}
+
+async function clozeReview(t, exe, history) {
+  const server = await ship("0v1");
+  t.after(server.close);
+  server.render = (req) =>
+    cloze(server.revision, req.url === `${REVIEW}/reveal?head=${server.revision}`, history?.());
+  const browser = await tab(t, exe);
+  const prompt = () => browser.run(`document.querySelector(".review-prompt").textContent`);
+  return { server, browser, prompt };
+}
+
+test("keys reveal, hide and grade a cloze card, and nothing grades while it is masked", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const { server, browser, prompt } = await clozeReview(t, exe);
+  await browser.open(server.origin + REVIEW);
+  await browser.press("3");
+  assert.equal(await browser.grades(), 0);
+  await browser.swap(() => browser.press(" "));
+  assert.equal(await prompt(), "Paris");
+  assert.equal(await browser.run(`getComputedStyle(document.querySelector(".review-answer")).opacity`), "1");
+  for (const [hide, show] of [["Escape", "l"], ["h", " "]]) {
+    await browser.swap(() => browser.press(hide));
+    assert.equal(await prompt(), "[...]");
+    await browser.swap(() => browser.press(show));
+    assert.equal(await prompt(), "Paris");
+  }
+  server.answers.push([200, "0v2"]);
+  await browser.swap(() => browser.press(" "));
+  assert.deepEqual(server.posts, [["0v1", "good"]]);
+  assert.equal(await prompt(), "[...]");
+  await browser.run(`document.querySelector(".flip-bar").focus(); true`);
+  await browser.swap(() => browser.press(" "));
+  assert.equal(await prompt(), "Paris");
+});
+
+test("a second tap on a cloze card's Show answer cannot grade, but a later tap can", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const { server, browser, prompt } = await clozeReview(t, exe);
+  await browser.open(server.origin + REVIEW);
+  const point = await browser.run(`(() => {
+    const r = document.querySelector(".flip-bar").getBoundingClientRect();
+    return { x: r.left + r.width * 0.625, y: r.top + r.height / 2 };
+  })()`);
+  const tap = async (clickCount) => {
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await browser.send("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount });
+    }
+  };
+  await browser.swap(() => tap(1));
+  assert.equal(await browser.run(`document.elementFromPoint(${point.x}, ${point.y}).closest(".grade")?.dataset.grade`),
+    "good");
+  await tap(2);
+  await sleep(350);
+  assert.equal(await browser.grades(), 0);
+  assert.equal(await prompt(), "Paris");
+  server.answers.push([200, "0v2"]);
+  await browser.swap(() => tap(1));
+  assert.deepEqual(server.posts, [["0v1", "good"]]);
+});
+
+test("a question poll keeps a cloze card revealed until the card changes", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const { server, browser, prompt } = await clozeReview(t, exe, () =>
+    pollRegion("questions-0x1", `${REVIEW}/reveal?head=0v1`, "Pending", true));
+  await browser.open(`${server.origin}${REVIEW}/reveal?head=0v1`);
+  await browser.swap();
+  assert.equal(await prompt(), "Paris");
+  server.revision = "0v2";
+  await browser.swap();
+  assert.equal(await prompt(), "[...]");
+  assert.equal(await browser.run(`document.querySelector(".assistant")`), null);
+});
+
+test("revealing a cloze card keeps the address and history, and Back masks it again", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const { server, browser, prompt } = await clozeReview(t, exe);
+  await browser.open(server.origin + REVIEW);
+  const length = await browser.run("history.length");
+  for (const text of ["Paris", "[...]", "Paris"]) {
+    await browser.swap(() => browser.run(`document.querySelector(".flip-bar").click(); true`));
+    assert.equal(await prompt(), text);
+    assert.deepEqual(await browser.run("[location.pathname, history.length]"), [REVIEW, length]);
+  }
+  await browser.follow(INBOX);
+  await browser.back();
+  assert.equal(await prompt(), "[...]");
+  assert.equal(await browser.run(`document.querySelectorAll(".grade-row").length`), 0);
+});

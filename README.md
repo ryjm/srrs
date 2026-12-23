@@ -11,6 +11,12 @@ Reviews use SM-2 by default. With [RWKV scheduling](RWKV.md) enabled and configu
 ## Browser workflows
 
 - **Review** is for studying due cards; **Library** is for managing stacks.
+  Hide part of a card's front by writing `{{c1::answer}}` or
+  `{{c1::answer::hint}}` in it. Review shows `[...]` or `[hint]` until you
+  choose **Show answer**. All deletions in a card open together, and the number
+  has no other effect. The masked page contains neither the answer nor the
+  card's title, ID, back or assistant history. Other text in braces is shown as
+  written.
 - **Copy stack** merges a followed stack into the local stack of the same name.
   Local-only cards stay. Matching cards get the publisher's content but keep
   your progress and queue status. New cards start with no local grades.
@@ -196,6 +202,7 @@ with `node --test tools/check-ship-alignment.test.mjs`.
 - GET routes render the review queue, library, shared stacks, and stack details.
 - POST routes decode typed commands and record authoritative effect receipts before rendering the result.
 - A review grade form posts to `/apps/seer/actions/conditional-answer` with `head-revision`, the revision of the card it shows; `/seer/stacks.json` returns the same value beside `review`. The ship records the answer only while that card is still the review head at that revision, its row is stored under its own name, and, for a card in one of the ship's own stacks, the review slot under its name holds no other card. Otherwise it records an `answered-item` receipt with status `conflict` and reason `review-head-moved`, `review-card-changed`, `review-card-misfiled` or `review-slot-taken`, logs and schedules nothing, and answers 409. The last two hold at the current revision until the stored rows change, so the review page shows such a card without grade forms. A desk without that route answers 404 and grades nothing. Old pages post to `/apps/seer/actions/answer`, which grades the named card as before.
+- `GET /apps/seer/review/reveal?head=REVISION` renders the review page with a cloze card's answers while that card is the review head at that revision; for any other revision it renders the review page as usual, with a cloze card masked.
 - `hx-boost`, `hx-target`, `hx-select`, and `hx-swap` replace the `#seer-app` fragment.
 - Pages and ordinary forms work without JavaScript. Selecting a local file and computing RWKV predictions require JavaScript.
 - The shared app shell adds Vim-style navigation: `j`/`k` move between targets and wrap through stack cards, `J`/`K` and `d`/`u` scroll, `gg`/`G` jump, `gr`/`gi`/`gl`/`gs` change sections, `za`/`zo`/`zc`/`zR`/`zM` control disclosures, `i` enters a focused form, `ga` opens the assistant, and `?` opens the shortcut guide.

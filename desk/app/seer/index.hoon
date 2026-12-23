@@ -1,5 +1,5 @@
 /-  *seer
-/+  seer, ev=seer-evidence, effects=seer-effects, memory=seer-learning
+/+  seer, ev=seer-evidence, effects=seer-effects, memory=seer-learning, cloze=seer-cloze
 ::
 ::  seer's browser ui is deliberately server-rendered. htmx is the only
 ::  client-side runtime: links and forms ask the agent for fresh html and
@@ -7,7 +7,7 @@
 ::
 |%
 +$  page
-  $%  [%review ~]
+  $%  [%review reveal=(unit @t)]
       [%inbox ~]
       [%stacks ~]
       [%subscriptions ~]
@@ -1225,6 +1225,12 @@
                   }
                   function root() { return q("[data-review]"); }
                   function flip() { return q("[data-review] details.flip"); }
+                  // The ship holds a cloze card's answer back until its link
+                  // is followed, so its bar is a link and not a summary.
+                  function clozeBar(shown) {
+                    return q("[data-review] .cloze" + (shown ? "[data-shown]"
+                      : ":not([data-shown])") + " > .flip-bar");
+                  }
                   function typing(t) {
                     var tag = t && t.tagName ? t.tagName : "";
                     return tag === "INPUT" || tag === "TEXTAREA"
@@ -1521,7 +1527,7 @@
                   }
                   function grade(n) {
                     var f = flip();
-                    if (!f || !f.open) { return; }
+                    if (!(f && f.open) && !clozeBar(true)) { return; }
                     var b = document.querySelectorAll(
                       "[data-review] .grade-row button"
                     );
@@ -2028,6 +2034,8 @@
                         e.preventDefault();
                         reveal.open = true;
                       }
+                      var show = clozeBar(false);
+                      if (show) { e.preventDefault(); show.click(); }
                       return;
                     }
                     if (key === "h" || key === "Escape") {
@@ -2040,7 +2048,11 @@
                       }
                       if (setFold("close")) { e.preventDefault(); return; }
                       var shown = flip();
-                      if (shown && shown.open) {
+                      var hide = clozeBar(true);
+                      if (hide) {
+                        e.preventDefault();
+                        hide.click();
+                      } else if (shown && shown.open) {
                         e.preventDefault();
                         shown.open = false;
                         if (shown.contains(ae)) {
@@ -2082,9 +2094,19 @@
                     }
                     if (key === " ") {
                       var f = flip();
-                      if (!f || actionable(e.target)) { return; }
+                      var masked = clozeBar(false);
+                      // Space opens a focused summary but not a link.
+                      if (e.target.matches(".cloze > .flip-bar")) {
+                        e.preventDefault();
+                        e.target.click();
+                        return;
+                      }
+                      if (!(f || masked || clozeBar(true))
+                        || actionable(e.target)) { return; }
                       e.preventDefault();
-                      if (f.open) { grade(2); } else { f.open = true; }
+                      if (masked) { masked.click(); }
+                      else if (!f || f.open) { grade(2); }
+                      else { f.open = true; }
                       return;
                     }
                     if (key === "1" || key === "2"
@@ -2170,8 +2192,10 @@
                   if (session) {
                     const card = session.querySelector("[data-review-card]");
                     const next = page.content.querySelector("[data-review-card]");
-                    if (!next || card.dataset.keyItem !== next.dataset.keyItem) {
-                      // The assistant and its actions belong to the old card.
+                    if (!next || card.dataset.keyItem !== next.dataset.keyItem
+                      || !page.content.getElementById(d.target.id)) {
+                      // The assistant and its actions belong to the old card,
+                      // or to a cloze card that changed and is masked again.
                       d.target.setAttribute("hx-select-oob", "#review-count");
                       d.target = session;
                       d.selectOverride = "#session";
@@ -2203,6 +2227,24 @@
                     flip.pointerGradeAfter = event.timeStamp + 300;
                   } else if (event.timeStamp < flip.pointerGradeAfter
                              && event.target.closest(".grade-row button")) {
+                    event.preventDefault();
+                  }
+                }, true);
+                // A cloze card's grades arrive with a swap: wait from there.
+                let revealing = false;
+                let clozeGradeAfter = 0;
+                document.addEventListener("htmx:afterSwap", function () {
+                  if (revealing && document.querySelector(".cloze[data-shown]")) {
+                    clozeGradeAfter = performance.now() + 300;
+                  }
+                  revealing = false;
+                });
+                document.addEventListener("click", function (event) {
+                  if (event.detail === 0) return;
+                  if (event.target.closest(".cloze:not([data-shown]) > .flip-bar")) {
+                    revealing = true;
+                  } else if (event.timeStamp < clozeGradeAfter
+                             && event.target.closest(".cloze .grade-row button")) {
                     event.preventDefault();
                   }
                 }, true);
@@ -2971,7 +3013,7 @@
                }
                .item-summary[data-vim-active] { outline: none; }
                form[data-vim-active] { border-radius: var(--r-control); }
-               details.flip > .flip-bar[data-vim-active] { outline-offset: -4px; }
+               .flip > .flip-bar[data-vim-active] { outline-offset: -4px; }
                .capture[data-vim-active] {
                  border-color: var(--cursor);
                  outline: none;
@@ -3848,7 +3890,7 @@
                  font: clamp(1.375rem, 1.1rem + 1.2vw, 1.875rem)/1.4 var(--font-card);
                  font-optical-sizing: auto;
                }
-               details.flip { position: relative; border-top: 1px solid var(--line); }
+               .flip { position: relative; border-top: 1px solid var(--line); }
                .flip-bar, .grade-row {
                  position: absolute;
                  inset: auto .5rem .5rem;
@@ -3865,11 +3907,12 @@
                  color: var(--on-accent);
                  font-weight: 650;
                  list-style: none;
+                 text-decoration: none;
                }
                .flip-bar::-webkit-details-marker, .assistant-bar::-webkit-details-marker { display: none; }
                .flip-hide, details.flip[open] .flip-show, html.kb details.flip[open] .flip-bar .key-hint { display: none; }
                details.flip[open] .flip-hide { display: inline; }
-               details.flip[open] .flip-bar {
+               :is(details.flip[open], .cloze[data-shown]) .flip-bar {
                  inset: 0 .5rem auto auto;
                  height: 2.75rem;
                  padding-inline: .75rem;
@@ -3932,8 +3975,8 @@
                  .review-stack { text-align: start; }
                }
                @media (hover: hover) and (pointer: fine) {
-                 details.flip:not([open]) > .flip-bar:hover, .grade-good:hover { filter: brightness(1.12); }
-                 details.flip[open] > .flip-bar:hover, .assistant-bar:hover { color: var(--ink); }
+                 details.flip:not([open]) > .flip-bar:hover, .cloze:not([data-shown]) > .flip-bar:hover, .grade-good:hover { filter: brightness(1.12); }
+                 details.flip[open] > .flip-bar:hover, .cloze[data-shown] > .flip-bar:hover, .assistant-bar:hover { color: var(--ink); }
                  .grade-btn:not(.grade-good):hover { background: var(--surface-2); filter: none; }
                }
                button, .button { transition: transform 120ms var(--ease-out); }
@@ -3941,8 +3984,8 @@
                .review-answer { transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); }
                .grade-row { transition: opacity 120ms var(--ease-out); }
                .flip::details-content { transition: content-visibility 160ms allow-discrete; }
-               .flip:not([open]) .review-answer { opacity: 0; transform: translateY(4px); }
-               .flip:not([open]) .grade-row { opacity: 0; pointer-events: none; }
+               details.flip:not([open]) .review-answer { opacity: 0; transform: translateY(4px); }
+               details.flip:not([open]) .grade-row { opacity: 0; pointer-events: none; }
                @starting-style {
                  .flip[open] .review-answer { opacity: 0; transform: translateY(4px); }
                  .flip[open] .grade-row { opacity: 0; }
@@ -4939,6 +4982,12 @@
       ?:  =(who.rev our)
         (stack-title u.maybe-stack)
       "{(stack-title u.maybe-stack)} · {(scow %p who.rev)}"
+    =/  views  (parse:cloze (clean-body:effects front.content.current))
+    ?:  found.views
+      ::  a card's ID is usually made from its title, which can give the
+      ::  answer away
+      =/  opaque  (scow %uv (sham card-key))
+      (cloze-card rev revision current opaque origin [prompt filled]:views)
     ;div
       ;article.review-card
         =data-review-card  ""
@@ -4968,11 +5017,70 @@
           ==
         ==
       ==
-      ;+  (review-assistant rev)
+      ;+  (review-assistant rev "/apps/seer/review" 'review')
     ==
   ::
+  ::  A card whose front holds cloze deletions. Until the learner asks for
+  ::  this exact revision, the page holds none of the answer, back, title, ID
+  ::  or assistant history: hiding them on the page would still send them.
+  ++  cloze-card
+    |=  $:  rev=review
+            revision=@t
+            =item
+            card-key=tape
+            origin=tape
+            prompt=tape
+            filled=tape
+        ==
+    ^-  manx
+    =/  shown=?  ?&(?=(%review -.page) =(`revision reveal.page))
+    =/  url=tape  "/apps/seer/review/reveal?head={(trip revision)}"
+    =/  title=tape  ?:(shown (trip title.content.item) "Cloze")
+    =/  attrs=mart
+      :*  [%class "flip cloze"]
+          [%data-persist "reveal|{card-key}|{(trip revision)}"]
+          ::  Back must ask the ship again, not restore a revealed answer
+          [%hx-history "false"]
+          ?:(shown [[%data-shown ""] ~] ~)
+      ==
+    ;div
+      ;article.review-card
+        =data-review-card  ""
+        =tabindex          "-1"
+        =data-key-item     "review|{card-key}"
+        =aria-label        title
+        ;header.review-top
+          ;div.review-origin
+            ;strong.review-title(dir "auto"): {title}
+            ;span.review-stack: {origin}
+          ==
+        ==
+        ;div.review-prompt(dir "auto"): {?:(shown filled prompt)}
+        ;+
+        :-  [%div attrs]
+        ?.  shown
+          :~  ;a.flip-bar(href url, hx-push-url "false")
+                ;span: Show answer
+                ;kbd.key-hint: space
+              ==
+          ==
+        :~  ;a.flip-bar(href "/apps/seer/review", hx-push-url "false"): Hide answer
+            ;div.review-answer(dir "auto"): {(trip (clean-body:effects back.content.item))}
+            ;div.grade-row
+              ;+  (grade-form rev revision box.learn.item %again "Again" "1")
+              ;+  (grade-form rev revision box.learn.item %hard "Hard" "2")
+              ;+  (grade-form rev revision box.learn.item %good "Good" "3")
+              ;+  (grade-form rev revision box.learn.item %easy "Easy" "4")
+            ==
+        ==
+      ==
+      ;*  ?.  shown  ~
+          [(review-assistant rev url (cat 3 'review/' revision)) ~]
+    ==
+  ::
+  ::  .url and .return bring the learner back to the page the panel is on
   ++  review-assistant
-    |=  rev=review
+    |=  [rev=review url=tape return=@t]
     ^-  manx
     =/  rows=(list [@tas card-question])
       (card-questions who.rev stack.rev item.rev)
@@ -5009,8 +5117,8 @@
           stack.rev
           item.rev
           rows
-          "/apps/seer/review"
-          'review'
+          url
+          return
         ==
       ==
     ==
