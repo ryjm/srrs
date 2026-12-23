@@ -563,6 +563,37 @@
     (expect-eq !>(cur(rwkv-blobs ~)) !>(after))
   ==
 ::
+::  Start with an ordinary library command, not a hand-built save.
+::
+++  navigation
+  ^-  agent:gall
+  =/  core  (do ag [%new-stack %s1 'Coastal navigation' ~])
+  (do core [%new-item ~zod ~zod %s1 %c1 'Port' *perm-config 'Which side is port?' 'Left when facing forward.'])
+::
+++  test-reload-resumes-study
+  ^-  tang
+  =/  core  (do navigation [%new-item ~zod ~zod %s1 %c2 'Starboard' *perm-config 'Which side is starboard?' 'Right when facing forward.'])
+  =/  grade  (command-for core [%answered-item ~zod %s1 %c1 %easy])
+  =/  studied  (do-command core grade)
+  =/  receipt  (peek-receipt studied grade)
+  =/  loaded  (at-time studied in-one-hour)
+  =/  retried  (do-command loaded grade)
+  =/  different  (make-command epoch.grade operation.grade [%answered-item ~zod %s1 %c2 %hard])
+  =/  refused  (do-command retried different)
+  =/  resumed  (at-time refused in-one-hour)
+  =/  next  (do resumed [%answered-item ~zod %s1 %c2 %good])
+  ;:  weld
+    (expect-eq !>('committed') !>((json-text receipt 'effect')))
+    (expect-eq !>(receipt) !>((peek-receipt loaded grade)))
+    (expect-eq !>(~[0]) !>((rwkv-ids loaded)))
+    (expect-eq !>('operation-digest-conflict') !>((json-text (peek-receipt refused different) 'reason')))
+    (expect-eq !>(receipt) !>((peek-receipt resumed grade)))
+    (expect-eq !>((peek-stack studied %s1)) !>((peek-stack resumed %s1)))
+    (expect-eq !>(~[(card-in %c2)]) !>((peek-queue resumed)))
+    (expect-eq !>(~[0 1]) !>((rwkv-ids next)))
+    (expect-eq !>(`(list review)`~) !>((peek-queue next)))
+  ==
+::
 ::  rwkv artifact store over eyre
 ::
 ::  +eyre-bowl: the bowl gall gives a deal eyre makes for request
@@ -967,13 +998,18 @@
 ::
 ++  test-stack-feed-snapshot
   ^-  tang
-  =/  peer  stack-feed-peer
+  =/  peer  (do stack-feed-peer [%edit-item ~nec %shared %c1 'Port light' *perm-config 'What colour is the port light?' 'Red.'])
+  =.  peer  (do peer [%edit-item ~nec %shared %c2 'Starboard light' *perm-config 'What colour is the starboard light?' 'Green.'])
   =/  fresh  (need (peek-stack peer %shared))
   =.  peer  (do peer [%answered-item ~nec %shared %c1 %easy])
   =.  peer  (do peer [%answered-item ~nec %shared %c1 %hard])
   =/  full  (need (peek-stack peer %shared))
   =/  public  fresh(review-items ~)
+  =/  remote  (agent-via peer %*(. bol our ~nec, src ~zod, sap ~))
   ;:  weld
+    (expect-fail |.((on-watch:remote /seer-primary)))
+    (expect-eq !>(`fixed-now) !>(last-review:(~(got by items.full) %c1)))
+    (expect-eq !>(%.y) !>((~(has by review-items.full) %c2)))
     (expect-eq !>(full) q:(stack-feed-watch peer ~nec))
     (expect-eq !>(public) q:(stack-feed-watch peer ~zod))
     (expect-eq !>(public) q:(stack-feed-watch peer guest-id))
@@ -2445,6 +2481,59 @@
     (expect-eq !>(%.y) !>((~(has by review-items.committed) %card)))
     (expect-eq !>(version) !>(revision.origin))
     (expect-eq !>(origin) !>((~(got by provenance:(peek-ai edited)) [%planned %card])))
+  ==
+::
+::  Use the digest in the rendered Inbox form. An intervening edit, even
+::  one undone before approval, must also block the first operation.
+::
+++  test-inbox-plan-approval
+  ^-  tang
+  =/  core  navigation
+  =/  before  (need (peek-stack core %s1))
+  =/  create=state-operation
+    [%create-card %s1 %c2 'Starboard' 'Which side is starboard?' 'Right when facing forward.' '' '' '']
+  =/  edit=state-operation
+    :*  %edit-card  %s1  %c1  'Port light'  'What colour is the port light?'  'Red.'
+        'Port'  'Which side is port?'  'Left when facing forward.'
+    ==
+  =/  fences=(list entity-precondition)
+    :~  [[%stack ~zod %root %s1] (peek-version core %stack ~zod %root %s1) %.n %.n]
+        [[%card ~zod %s1 %c1] (peek-version core %card ~zod %s1 %c1) %.y %.n]
+        [[%card ~zod %s1 %c2] ~ %.y %.y]
+    ==
+  =/  proposal  (command-for core [%propose-change %lights 'Cover both sides' 'Add starboard and revise port' ~[create edit] fences])
+  =/  staged  (do-command (agent-via core %*(. bol sap /khan)) proposal)
+  =/  inbox  -:(send staged owner %'GET' '/apps/seer/inbox' ~ ~)
+  =/  digest  (slav %ux (snag 0 (form-values inbox "digest")))
+  =/  approve
+    |=  [c=agent:gall hash=@ux]
+    =/  epoch  (peek-epoch c)
+    =/  body  (crip "change-id=lights&digest={(scow %ux hash)}&idempotency-epoch={(trip epoch)}&operation-id=approve-lights")
+    =/  after  +:(send c owner %'POST' '/apps/seer/actions/apply-change' ~ `(as-octs:mimes:html body))
+    =/  cmd  (make-command (slav %da epoch) 'approve-lights' [%apply-change %lights hash])
+    [library=(need (peek-stack after %s1)) receipt=(peek-receipt after cmd)]
+  =/  wrong  (approve staged 0x0)
+  =/  revise
+    |=  [c=agent:gall text=@t]
+    (do c [%edit-item ~zod %s1 %c1 'Port' *perm-config text 'Left when facing forward.'])
+  =/  changed  (revise (agent-via staged bol) 'Which side is port on a boat?')
+  =/  restored  (revise changed 'Which side is port?')
+  =/  stale  (approve restored digest)
+  =/  applied  (approve staged digest)
+  ;:  weld
+    (expect-eq !>('staged') !>((json-text (peek-receipt staged proposal) 'effect')))
+    (expect-eq !>(`before) !>((peek-stack staged %s1)))
+    (expect-eq !>('plan-digest-mismatch') !>((json-text receipt.wrong 'reason')))
+    (expect-eq !>(before) !>(library.wrong))
+    (expect-eq !>('stale-precondition') !>((json-text receipt.stale 'reason')))
+    (expect-eq !>('none') !>((json-text receipt.stale 'effect')))
+    (expect-eq !>((need (peek-stack restored %s1))) !>(library.stale))
+    (expect-eq !>('committed') !>((json-text receipt.applied 'effect')))
+    (expect-eq !>((scot %ux digest)) !>((json-text receipt.applied 'plan_digest')))
+    (expect-eq !>('What colour is the port light?') !>((front-of library.applied %c1)))
+    %+  expect-eq  !>(`['Starboard' 'Which side is starboard?' 'Right when facing forward.'])
+    !>((bind (~(get by items.library.applied) %c2) item-text:effects))
+    (expect-eq !>(items.library.applied) !>(review-items.library.applied))
   ==
 ::
 ::  deleting our stack drops the provenance of its cards, as deleting a
@@ -7066,13 +7155,15 @@
 ::
 ++  test-conditional-answer-replay-keeps-its-receipt
   ^-  tang
-  =/  core  (do ag [%new-stack %s1 'Stack one' ~])
-  =.  core  (do core [%new-item ~zod ~zod %s1 %c1 'Card' *perm-config 'front' 'back'])
-  =.  core  +:(show core)
-  =/  shown  (head-revision-of core)
+  =/  [page=simple-payload:http core=agent:gall]  (show navigation)
+  =/  shown  (snag 0 (form-values page "head-revision"))
   =/  once  (answer-form core 'once' (card-in %c1) 'good' `shown)
   =/  receipt  (answer-receipt core.once 'once' (card-in %c1) %good `shown)
   =/  replayed  (answer-form core.once 'once' (card-in %c1) 'good' `shown)
+  =/  moved  (do core.replayed [%new-item ~zod ~zod %s1 %c2 'Bow' *perm-config 'Which end is the bow?' 'The forward end.'])
+  =/  stale  (answer-form moved 'stale-tab' (card-in %c1) 'easy' `shown)
+  =/  refusal  (answer-receipt core.stale 'stale-tab' (card-in %c1) %easy `shown)
+  =/  rows  (json-rows (peek-rwkv core.stale) 'revlog')
   ;:  weld
     (expect-eq !>('ok') !>((json-text receipt 'status')))
     (expect-eq !>(`(list review)`~) !>((peek-queue core.once)))
@@ -7080,6 +7171,12 @@
     (expect-eq !>(200) !>((status res.replayed)))
     (expect-eq !>(receipt) !>((answer-receipt core.replayed 'once' (card-in %c1) %good `shown)))
     (expect-eq !>(review-log:(saved core.once)) !>(review-log:(saved core.replayed)))
+    (expect-eq !>(409) !>((status res.stale)))
+    (expect-eq !>('review-head-moved') !>((json-text refusal 'reason')))
+    (expect-eq !>(~[(card-in %c2)]) !>((peek-queue core.stale)))
+    (expect-eq !>(1) !>((lent rows)))
+    (expect-eq !>('good') !>((json-text (snag 0 rows) 'grade')))
+    (expect-eq !>('c1') !>((json-text (snag 0 rows) 'item')))
   ==
 ::
 ::  the plain answer route grades the card it names as before, even off
