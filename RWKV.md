@@ -160,6 +160,8 @@ Those three allow `1e-4` in R and the check of `engine.wasm` against the native 
 
 `tools/verify-rwkv` is the required check. It builds the artifact into `rwkv-engine/dist/`, writes the native engine's output on the fixture beside it, runs the engine's tests against the committed fork numbers, and runs every Node test, which put the built artifact through the loader with a stubbed ship. It fails on any failure, missing input, or skipped test. Run alone, `node --test tools/*.test.mjs` fails when the artifact is missing; `RWKV_ARTIFACT_OPTIONAL=1` skips the artifact tests instead, for a local run that has not built it.
 
+Before releasing an engine, run `tools/verify-rwkv --release`. After the required check it runs `tools/check-rwkv-build` (including a rebuild from the packaged source) and `rwkv-engine/parity/run.sh` against the pinned fork. This needs Git, `protoc`, the fork's Rust toolchain and network access. Set `FORK_TOOLCHAIN` to select an installed toolchain for the fork alone.
+
 The pins are tested too. `tools/build-rwkv-artifact.test.mjs`, offline, runs the build against a stand-in download of other bytes and checks it stops with no manifest, weights or engine in `OUT`, and that `RWKV.md`, `NOTICE` and `parity/run.sh` name the pinned weights and commit. With the artifact built, `tools/rwkv-artifact.test.mjs` checks that `weights.bin` and `engine.wasm` are the pinned files and that the manifest names them.
 
 ### Weights: evaluation only
