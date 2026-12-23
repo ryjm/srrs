@@ -1,11 +1,16 @@
+# Local br state
+.br_recovery/
+beads.base.jsonl
+*.db*
+
 # Dolt database (managed by Dolt, not git)
 dolt/
 embeddeddolt/
 proxieddb/
 
 # Runtime files
-bd.sock
-bd.sock.startlock
+*.sock
+*.sock.startlock
 sync-state.json
 last-touched
 .exclusive-lock
@@ -44,7 +49,7 @@ ephemeral.sqlite3-journal
 ephemeral.sqlite3-wal
 ephemeral.sqlite3-shm
 
-# Dolt server management (auto-started by bd)
+# Dolt server management
 dolt-server.pid
 dolt-server.log
 dolt-server.lock
@@ -54,7 +59,7 @@ dolt-server.activity
 # Debug-mode pprof artifacts (written when dolt.debug: true in config.yaml)
 dolt-pprof/
 
-# Corrupt backup directories (created by bd doctor --fix recovery)
+# Corrupt backup directories
 *.corrupt.backup/
 
 # Backup data (auto-exported JSONL, local-only)
@@ -63,14 +68,7 @@ backup/
 # Per-project environment file (Dolt connection config, GH#2520)
 .env
 
-# Legacy files (from pre-Dolt versions)
-*.db
-*.db?*
-*.db-journal
-*.db-wal
-*.db-shm
 db.sqlite
-bd.db
 # NOTE: Do NOT add negation patterns here.
 # They would override fork protection in .git/info/exclude.
 # Config files (metadata.json, config.yaml) are tracked by git by default

@@ -3,7 +3,7 @@ dist
 maps
 full
 
-# Beads / Dolt files (added by bd init)
+# Beads / Dolt files
 .dolt/
 *.db
 .beads-credential-key

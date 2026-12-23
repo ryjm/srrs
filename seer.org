@@ -5,7 +5,7 @@ Zuse 408 application. Use =README.md= for current installation and development
 instructions.
 
 The current system direction is in [[file:SYSTEM_DESIGN.md][SYSTEM_DESIGN.md]].
-Use =bd ready= for actionable work. The TODO/NEXT markers below are historical
+Use =br ready= for actionable work. The TODO/NEXT markers below are historical
 annotations, not current tasks.
 
 * Archived tasks
