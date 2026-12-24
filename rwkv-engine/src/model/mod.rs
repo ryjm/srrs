@@ -3,6 +3,7 @@
 // Extracted from rslib/src/rwkv/engine.rs and rslib/src/rwkv/api.rs (Anki
 // fork, 17c63ab7f985).
 
+mod exp;
 mod features;
 mod network;
 mod weights;

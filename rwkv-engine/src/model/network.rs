@@ -5,6 +5,7 @@
 
 use std::io;
 
+use super::exp::exp_in_place;
 use super::features::CARD_FEATURES;
 use super::weights::WeightMap;
 
@@ -557,10 +558,7 @@ impl TimeMixer {
         self.lora_b_g.apply_into(gate_hidden, g);
 
         self.d_lora.apply_tanh_into(&mixed[3], lora_hidden, w);
-        for value in w.iter_mut() {
-            let decay = -0.5 - softplus(-*value);
-            *value = (-decay.exp()).exp();
-        }
+        decay_in_place(w, temp);
 
         normalize_heads_in_place(k);
         for head in 0..HEADS {
@@ -961,42 +959,65 @@ fn softmax_into(input: &[f32], out: &mut [f32]) {
         .copied()
         .fold(f32::NEG_INFINITY, |a, b| a.max(b));
     for (output, value) in out.iter_mut().zip(input) {
-        *output = (*value - max).exp();
+        *output = *value - max;
     }
+    exp_in_place(out);
     let sum = out.iter().sum::<f32>();
     for value in out {
         *value /= sum;
     }
 }
 
+/// The logistic function of each value, by way of `e` to its negative
+/// magnitude, which cannot overflow. The exponentials are taken together.
 fn sigmoid_in_place(values: &mut [f32]) {
-    for value in values {
-        *value = sigmoid(*value);
+    let mut exps = [0.0; HEAD_DIM];
+    let exps = &mut exps[..values.len()];
+    for (exp, value) in exps.iter_mut().zip(values.iter()) {
+        *exp = if *value >= 0.0 { -*value } else { *value };
+    }
+    exp_in_place(exps);
+    for (value, exp) in values.iter_mut().zip(exps.iter()) {
+        *value = if *value >= 0.0 {
+            1.0 / (1.0 + exp)
+        } else {
+            exp / (1.0 + exp)
+        };
     }
 }
 
-fn sigmoid(value: f32) -> f32 {
-    if value >= 0.0 {
-        1.0 / (1.0 + (-value).exp())
-    } else {
-        let exp = value.exp();
-        exp / (1.0 + exp)
+/// Each channel's decay `d` to its weight, `exp(-exp(-0.5 - softplus(-d)))`,
+/// three exponentials taken a slice at a time. `exps` is scratch.
+fn decay_in_place(values: &mut [f32; D_MODEL], exps: &mut [f32; D_MODEL]) {
+    for (exp, value) in exps.iter_mut().zip(values.iter()) {
+        *exp = -*value;
     }
-}
-
-fn softplus(value: f32) -> f32 {
-    if value > 20.0 {
-        value
-    } else if value < -20.0 {
-        value.exp()
-    } else {
-        value.exp().ln_1p()
+    exp_in_place(exps);
+    for (value, exp) in values.iter_mut().zip(exps.iter()) {
+        let negated = -*value;
+        let softplus = if negated > 20.0 {
+            negated
+        } else if negated < -20.0 {
+            *exp
+        } else {
+            exp.ln_1p()
+        };
+        *value = -0.5 - softplus;
     }
+    exp_in_place(values);
+    for value in values.iter_mut() {
+        *value = -*value;
+    }
+    exp_in_place(values);
 }
 
 fn silu_in_place(values: &mut [f32]) {
-    for value in values {
-        *value *= sigmoid(*value);
+    let mut gates = [0.0; HEAD_DIM];
+    let gates = &mut gates[..values.len()];
+    gates.copy_from_slice(values);
+    sigmoid_in_place(gates);
+    for (value, gate) in values.iter_mut().zip(gates.iter()) {
+        *value *= gate;
     }
 }
 
