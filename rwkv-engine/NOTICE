@@ -55,6 +55,10 @@ Modified 2026-12-24: add up each matrix-vector product in a local array
 that stays in registers, preserving the accumulation order for every
 score.
 
+Modified 2026-12-24: store each head's recurrence matrix by column and
+run the recurrence down a column for all rows at once, in answer replay
+and in queries; every row still adds its products in column order.
+
 Corresponding Source. tools/build-rwkv-artifact builds engine.wasm and
 writes, beside it, this NOTICE, LICENSE, THIRD-PARTY-LICENSES (the licenses
 of the crates compiled into engine.wasm, from Cargo.lock) and
