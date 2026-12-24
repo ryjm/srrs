@@ -1297,6 +1297,12 @@
                       ? item
                       : null;
                   }
+                  // A stack card is one ring stop: its summary speaks for
+                  // every control inside the card.
+                  function cardOf(el) {
+                    var card = el && el.closest(".item");
+                    return card && card.querySelector(".item-summary");
+                  }
                   function selectedItem() {
                     var t = activeTarget();
                     return t && t.matches("[data-key-item]")
@@ -1364,9 +1370,7 @@
                     if (!el) { return; }
                     clearTarget();
                     el.setAttribute("data-vim-active", "");
-                    var card = el.matches(".item-summary")
-                      ? el.closest(".item")
-                      : null;
+                    var card = el.closest(".item");
                     if (card) { card.setAttribute("data-vim-selected", ""); }
                     if (!el.hasAttribute("tabindex")
                       && !el.matches(
@@ -1401,7 +1405,7 @@
                   function moveTarget(step) {
                     var cards = qa(".item-list .item-summary").filter(visible);
                     if (cards.length) {
-                      var cardIndex = cards.indexOf(activeTarget());
+                      var cardIndex = cards.indexOf(cardOf(activeTarget()));
                       cardIndex = cardIndex < 0
                         ? (step > 0 ? 0 : cards.length - 1)
                         : (cardIndex + step + cards.length) % cards.length;
@@ -1967,13 +1971,13 @@
                     var t = e.target;
                     if (typing(t)) {
                       if (e.key === "Escape") {
-                        var form = t.closest("form");
+                        var back = cardOf(t) || t.closest("form");
                         var owner = keyItem(t);
                         t.blur();
                         if (owner) {
                           focusTarget(owner, true);
-                        } else if (form && form.matches(TARGETS)) {
-                          focusTarget(form);
+                        } else if (back && back.matches(TARGETS)) {
+                          focusTarget(back);
                         }
                       }
                       return;
@@ -2040,10 +2044,10 @@
                     }
                     if (key === "h" || key === "Escape") {
                       var ae = document.activeElement;
-                      var host = key === "Escape" && keyItem(ae);
+                      var host = key === "Escape" && (keyItem(ae) || cardOf(ae));
                       if (host && ae !== host) {
                         e.preventDefault();
-                        focusTarget(host, true);
+                        focusTarget(host, host.matches("[data-key-item]"));
                         return;
                       }
                       if (setFold("close")) { e.preventDefault(); return; }
@@ -4190,7 +4194,13 @@
                  .stack-menu { position: static; }
                  .stack-page { position: relative; }
                  .stack-options { inset: auto 0 auto 0; width: 100%; margin-top: .5rem; }
-                 .item-summary { padding-inline: .5rem; }
+                 /* The keyboard ring scrolls a card into view: keep it
+                    clear of the fixed title bar and tab bar. */
+                 .item-summary {
+                   padding-inline: .5rem;
+                   scroll-margin-block: calc(4.25rem + env(safe-area-inset-top))
+                     calc(5.05rem + env(safe-area-inset-bottom));
+                 }
                  .item-actions button { padding-inline: .45rem; }
                  .card-form { padding: .875rem; }
                }

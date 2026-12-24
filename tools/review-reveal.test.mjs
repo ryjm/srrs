@@ -108,6 +108,68 @@ function stackCards() {
   </div>`;
 }
 
+// A stack page shaped like +stack-page and +item-row inside the app shell:
+// the title bar and tab bar a narrow window fixes in place, and the cards of
+// one inspector group, each holding a nested disclosure and a form.
+function stackPage(count) {
+  const card = (n) => `<details class="item" name="inspector" data-persist="card|~zod|notes|c${n}">
+    <summary class="item-summary"><span class="item-copy">
+      <span class="item-title">Card ${n}</span><span class="item-snippet">back ${n}</span>
+    </span></summary>
+    <div class="item-detail">
+      <div class="card-content"><div class="prompt">front ${n}</div><div class="answer">back ${n}</div></div>
+      <div class="item-actions"><form class="inline" method="post" action="${HOME}/actions/raise-item"
+        hx-post="${HOME}/actions/raise-item"><button type="submit">Review next</button></form></div>
+      <details class="card-assistant" data-persist="assistant|~zod|notes|c${n}"><summary>Assistant</summary>
+        <form class="ai-form" method="post" action="${HOME}/actions/ask-card" hx-post="${HOME}/actions/ask-card">
+          <textarea name="question"></textarea><button type="submit">Send request</button>
+        </form>
+      </details>
+    </div>
+  </details>`;
+  return `<style>${styles}</style><div class="app-shell">
+    <aside class="sidebar"><a class="brand" href="${REVIEW}">Seer</a>
+      <nav class="primary-nav"><a class="nav-link" href="${REVIEW}">Review</a></nav></aside>
+    <div class="workspace"><div class="content"><div class="stack-layout"><div class="item-list">
+      ${Array.from({ length: count }, (_, n) => card(n)).join("")}
+    </div></div></div></div></div>`;
+}
+
+// The card ring as the page shows it: the selected cards, where focus is (a
+// card's title for its summary, else the element inside that card), and the
+// open cards.
+const cardRing = (browser) => browser.run(`(() => {
+  const title = (el) => el.closest(".item")?.querySelector(".item-title").textContent;
+  const at = document.activeElement;
+  return [
+    Array.from(document.querySelectorAll("[data-vim-selected]"), title).join(),
+    at.matches(".item-summary") ? title(at) : title(at) + " " + at.localName,
+    Array.from(document.querySelectorAll(".item[open]"), title).join(),
+  ];
+})()`);
+
+// Open the stack page with .count cards in a window of the given size; the
+// ship logs every request that is not a GET in .writes.
+async function stackRing(t, exe, count, width, height) {
+  const server = await ship(null);
+  t.after(server.close);
+  server.render = () => stackPage(count);
+  const browser = await tab(t, exe);
+  await browser.send("Emulation.setDeviceMetricsOverride", { width, height, mobile: false, deviceScaleFactor: 1 });
+  // scroll at once, so a card's place can be read right after a key
+  await browser.send("Emulation.setEmulatedMedia", { features: [
+    { name: "prefers-reduced-motion", value: "reduce" },
+  ] });
+  await browser.open(server.origin + STACK);
+  const keys = async (...list) => {
+    for (const key of list) await browser.press(key);
+    return cardRing(browser);
+  };
+  // put focus inside the open card, as Tab does
+  const enter = (selector) => browser.run(`document.querySelector(".item[open] ${selector}").focus(); true`);
+  return { server, browser, keys, enter };
+}
+
 function clayPicker() {
   const names = ["needle", ...Array.from({ length: 100 }, (_, i) => `f${i}`)];
   const links = names.map(name =>
@@ -170,11 +232,12 @@ function page(path, revision, content, notice) {
 // answered with the next of .answers, a [status, revision] pair, and pushes
 // the review URL, as +render-action-page does.
 async function ship(revision) {
-  const state = { revision, answers: [], posts: [], assets: new Map() };
+  const state = { revision, answers: [], posts: [], writes: [], assets: new Map() };
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", (chunk) => { body += chunk; });
     req.on("end", () => {
+      if (req.method !== "GET") state.writes.push(req.url);
       if (req.url === "/htmx.js") {
         res.writeHead(200, { "content-type": "text/javascript" });
         res.end(htmx);
@@ -1021,6 +1084,91 @@ test("the assistant shortcut follows the selected card past an open card", async
   await browser.press("g");
   await browser.press("a");
   assert.equal(await browser.run("document.activeElement.id"), "second-prompt");
+});
+
+test("j and k ring the stack cards and wrap at both ends, and o, l and h act on the selected card", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const { server, browser, keys } = await stackRing(t, exe, 3, 1000, 800);
+  assert.deepEqual(await keys("j"), ["Card 0", "Card 0", ""]);
+  assert.deepEqual(await keys("k"), ["Card 2", "Card 2", ""]);
+  assert.deepEqual(await keys("j"), ["Card 0", "Card 0", ""]);
+  assert.deepEqual(await keys("j"), ["Card 1", "Card 1", ""]);
+  // only the selected card draws the ring
+  assert.deepEqual(await browser.run(`Array.from(document.querySelectorAll(".item-summary"),
+    summary => getComputedStyle(summary).outlineStyle)`), ["none", "solid", "none"]);
+  assert.deepEqual(await keys("o"), ["Card 1", "Card 1", "Card 1"]);
+  assert.deepEqual(await keys("o"), ["Card 1", "Card 1", ""]);
+  assert.deepEqual(await keys("l"), ["Card 1", "Card 1", "Card 1"]);
+  assert.deepEqual(await keys("h"), ["Card 1", "Card 1", ""]);
+  assert.deepEqual(server.writes, []);
+});
+
+test("on a wide window the inspector shows the card the ring selects", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const { server, keys, enter } = await stackRing(t, exe, 3, 1440, 900);
+  assert.deepEqual(await keys("j"), ["Card 0", "Card 0", "Card 0"]);
+  assert.deepEqual(await keys("j"), ["Card 1", "Card 1", "Card 1"]);
+  assert.deepEqual(await keys("k", "k"), ["Card 2", "Card 2", "Card 2"]);
+  // from the detail pane, Escape returns to the card's row in the list
+  await enter(".card-assistant > summary");
+  assert.deepEqual(await keys("Escape"), ["Card 2", "Card 2", "Card 2"]);
+  assert.deepEqual(server.writes, []);
+});
+
+test("j, k and Escape start from the card that holds focus", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const { server, keys, enter } = await stackRing(t, exe, 4, 1000, 800);
+  await keys("j", "j", "l");
+  await enter(".card-assistant > summary");
+  assert.deepEqual(await keys("j"), ["Card 2", "Card 2", "Card 1"]);
+  await keys("l");
+  await enter(".item-actions button");
+  assert.deepEqual(await keys("k"), ["Card 1", "Card 1", "Card 2"]);
+  // i enters the selected card's assistant; Escape comes back to the card
+  assert.deepEqual(await keys("i"), ["Card 1", "Card 1 textarea", "Card 1"]);
+  assert.deepEqual(await keys("Escape"), ["Card 1", "Card 1", "Card 1"]);
+  await enter(".card-assistant > summary");
+  assert.deepEqual(await keys("Escape"), ["Card 1", "Card 1", "Card 1"]);
+  assert.deepEqual(await keys("j"), ["Card 2", "Card 2", "Card 1"]);
+  assert.deepEqual(server.writes, []);
+});
+
+test("a swap keeps the cursor on its card, wherever in the card focus was", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const { server, browser, keys, enter } = await stackRing(t, exe, 4, 1000, 800);
+  const refresh = () => browser.swap(() => browser.run(`htmx.ajax("GET", "${STACK}",
+    { target: "#seer-app", select: "#seer-app", swap: "outerHTML" }).then(() => true)`));
+  await keys("j", "j");
+  await refresh();
+  assert.deepEqual(await cardRing(browser), ["Card 1", "Card 1", ""]);
+  // the page keeps a card open across a swap once it has seen the toggle
+  const toggled = await browser.run("window.toggled");
+  await keys("l");
+  for (let tries = 0; tries < 200 && await browser.run("window.toggled") === toggled; tries += 1) await sleep(25);
+  await enter(".card-assistant > summary");
+  await refresh();
+  assert.deepEqual(await cardRing(browser), ["Card 1", "Card 1 summary", "Card 1"]);
+  assert.deepEqual(await keys("j"), ["Card 2", "Card 2", "Card 1"]);
+  assert.deepEqual(server.writes, []);
+});
+
+test("the ring keeps the selected card clear of a narrow window's fixed bars", async (t) => {
+  const exe = chromium();
+  if (!exe) { t.skip("no Chromium found"); return; }
+  const { browser, keys } = await stackRing(t, exe, 16, 600, 800);
+  // the focused card, and whether it is below the title bar and above the tab bar
+  const place = () => browser.run(`(() => {
+    const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const card = document.activeElement.getBoundingClientRect();
+    return [card.top >= box(".brand").bottom, card.bottom <= box(".primary-nav").top];
+  })()`);
+  // k wraps to the last card, below the fold; j wraps back to the first
+  assert.deepEqual([await keys("k"), await place()], [["Card 15", "Card 15", ""], [true, true]]);
+  assert.deepEqual([await keys("j"), await place()], [["Card 0", "Card 0", ""], [true, true]]);
 });
 
 test("clearing a local file discards its bytes and any pending read", async (t) => {
