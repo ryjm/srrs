@@ -785,6 +785,8 @@ impl Linear {
 
         // Specialize once per projection. Even the rank-2 and rank-4 columns
         // have a fixed width, and every output still sums in input order.
+        // The sums run in a local array, which stays in registers; adding
+        // into `out` itself would send every product through memory.
         match self.output {
             2 => self.accumulate::<2>(input, out),
             4 => self.accumulate::<4>(input, out),
@@ -798,15 +800,17 @@ impl Linear {
         let (columns, tail) = self.weight_by_input.as_chunks::<N>();
         debug_assert!(tail.is_empty());
         debug_assert_eq!(columns.len(), input.len());
-        let out = &mut out[..N];
+        let out: &mut [f32; N] = (&mut out[..N]).try_into().expect("N outputs");
+        let mut sums = *out;
         for (&scale, column) in input.iter().zip(columns) {
             if scale == 0.0 {
                 continue;
             }
-            for (output, weight) in out.iter_mut().zip(column) {
-                *output += weight * scale;
+            for (sum, weight) in sums.iter_mut().zip(column) {
+                *sum += weight * scale;
             }
         }
+        *out = sums;
     }
 }
 

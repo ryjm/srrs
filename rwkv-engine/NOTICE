@@ -51,6 +51,10 @@ validate the shared scale once per row instead of once per code.
 Modified 2026-12-12: share the time mixer's temporary buffers and
 projection code between answer replay and read-only queries.
 
+Modified 2026-12-24: add up each matrix-vector product in a local array
+that stays in registers, preserving the accumulation order for every
+score.
+
 Corresponding Source. tools/build-rwkv-artifact builds engine.wasm and
 writes, beside it, this NOTICE, LICENSE, THIRD-PARTY-LICENSES (the licenses
 of the crates compiled into engine.wasm, from Cargo.lock) and
