@@ -1,5 +1,5 @@
 /-  mcp, seer-types=seer
-/+  *server, *seer, *seer-json, *seer-mcp, reader=seer-read, ev=seer-evidence, effects=seer-effects, memory=seer-learning, oa=seer-oauth, net=seer-net, default-agent, agentio
+/+  *server, *seer, *seer-json, *seer-mcp, reader=seer-read, ev=seer-evidence, effects=seer-effects, memory=seer-learning, oa=seer-oauth, net=seer-net, form=seer-form, default-agent, agentio
 /=  index  /app/seer/index
 /*  seer-tile  %png  /lib/web/seer-tile/png
 ::  htmx 2.0.2 dist/htmx.min.js, pinned from unpkg;
@@ -1028,10 +1028,9 @@
       =/  body  (fall body.request.inbound-request *octs)
       ::  A form is text. Its atom must represent every declared byte.
       ?.  =(p.body (met 3 q.body))  ~
-      =/  raw  (trip q.body)
-      ?^  (find "%00" raw)  ~
+      ?^  (find "%00" (trip q.body))  ~
       ::  +malt keeps the last pair. Match +get-arg on the original order.
-      (malt (flop (fall (rust raw yquy:de-purl:html) ~)))
+      (malt (flop (pairs:form q.body)))
     =/  result=(each (quip card _state) tang)
       (mule |.((web-post(form-fields fields) eyre-id request-line fields)))
     ?:  ?=(%| -.result)
