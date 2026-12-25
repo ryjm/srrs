@@ -5059,6 +5059,44 @@
     (expect-eq !>(%.n) !>((created (dec size))))
   ==
 ::
+::  a page answers htmx with only the title in its head, and is otherwise
+::  the page any other request gets. both vary on the header htmx sends,
+::  so a cache never hands a tab the one without scripts and styles
+::
+++  test-htmx-page-head
+  ^-  tang
+  =/  core  rwkv-deck
+  =/  deck
+    %-  crip
+    "idempotency-epoch={(trip (peek-epoch core))}&operation-id=create&name=deck&title=Deck"
+  =/  page
+    |=  [method=method:http url=@t body=(unit octs) headers=header-list:http]
+    ^-  [vary=(unit @t) head=tape rest=tape]
+    =/  sent  (exchange core owner method url headers body)
+    =/  html  (trip q:(need data.res.sent))
+    =/  size  (add (lent "</head>") (need (find "</head>" html)))
+    :+  (get-header:http 'vary' headers.response-header.res.sent)
+      (scag size html)
+    (slag size html)
+  =/  requests=(list [method=method:http url=@t body=(unit octs)])
+    :~  [%'GET' '/apps/seer/review' ~]
+        [%'GET' '/apps/seer/inbox' ~]
+        [%'GET' '/apps/seer/stacks' ~]
+        [%'POST' '/apps/seer/actions/new-stack' `(as-octs:mimes:html deck)]
+    ==
+  %-  zing
+  %+  turn  requests
+  |=  [method=method:http url=@t body=(unit octs)]
+  ^-  tang
+  =/  full  (page method url body ~)
+  =/  swap  (page method url body ~[['hx-request' 'true']])
+  ;:  weld
+    (expect-eq !>([%.y %.y]) !>([?=(^ (find "<style" head.full)) ?=(^ (find "<script" head.full))]))
+    (expect-eq !>("<html lang=\"en\"><head><title>Seer</title></head>") !>(head.swap))
+    (expect-eq !>(rest.full) !>(rest.swap))
+    (expect-eq !>([`'HX-Request' `'HX-Request']) !>([vary.full vary.swap]))
+  ==
+::
 ++  test-numbered-work-forms
   ^-  tang
   =/  core  (do ag [%new-stack %s1 'Stack' ~])

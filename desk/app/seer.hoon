@@ -667,6 +667,7 @@
 ::  stak:  the current stack
 ::  answer-fence: the head-revision a conditional answer cites; set only
 ::    by its route, so every other command runs without it
+::  htmx-request: whether htmx sent the web request being answered
 ::
 =|  $:  cards=(list card)
         stak=stack
@@ -676,6 +677,7 @@
         acting-epoch=@da
         form-fields=(map @t @t)
         answer-fence=(unit @t)
+        htmx-request=$~(%.n ?)
     ==
 ::
 |_  bol=bowl:gall
@@ -1004,6 +1006,8 @@
   ::  +crip drops decoded NULs even inside a path or field. Check the
   ::  encoded bytes before dispatch so distinct inputs cannot alias.
   =/  raw-url  (trip url.request.inbound-request)
+  =.  htmx-request
+    =(`'true' (get-header:http 'hx-request' header-list.request.inbound-request))
   =/  =request-line
     (fall (rust raw-url ;~(plug apat:de-purl:html yque:de-purl:html)) *request-line)
   ?^  (find "%00" raw-url)
@@ -1990,7 +1994,7 @@
     ==
   =/  desks=(list @tas)
     ?:(?=(?(%stack %stack-browse) -.page) clay-desks ~)
-  %-  manx-response:gen
+  %-  page-response
   =/  stale=(map @tas ?(%stale %gone))
     ?.  ?=(?(%stack %stack-browse) -.page)  ~
     clay-source-stale
@@ -2025,6 +2029,23 @@
         ?=(^ artifact-hash.rwkv.state)
     ==
   ==
+::
+::  +page-response: the response that carries a page. htmx takes the body
+::  and the title of a response and drops the rest of its head: the
+::  scripts and styles every page shares, most of the text of a page. so
+::  its responses keep only the title there. a cache must not hand one of
+::  those to a tab loading the page, so a page varies on htmx's header.
+::
+++  page-response
+  |=  doc=manx
+  ^-  simple-payload:http
+  =?  doc  &(htmx-request ?=(^ c.doc))
+    =*  head  i.c.doc
+    doc(i.c head(c (skim c.head |=(=manx =(%title n.g.manx)))))
+  =/  payload  (manx-response:gen doc)
+  =.  headers.response-header.payload
+    [['vary' 'HX-Request'] headers.response-header.payload]
+  payload
 ::
 ++  get-arg
   |=  [args=(list [k=@t v=@t]) key=@t]
