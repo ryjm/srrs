@@ -43,6 +43,9 @@
   ::  .key is the key of the pair whose value .run is
   ::
   =|  [out=(list [p=@t q=@t]) key=(unit @t) run=tape]
+  ::  no step here can crash: skip the trace hint each would push
+  ::
+  !.
   |-  ^-  (unit (list [p=@t q=@t]))
   ?~  raw
     ?~  key

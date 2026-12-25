@@ -6138,6 +6138,9 @@
   =/  log  (bap:revlog-on review-log.state)
   =|  open=(map card-key ?)
   =|  out=(list [id=@ud ev=review-event])
+  ::  no step here can crash: skip the trace hint each would push
+  ::
+  !.
   |-  ^+  out
   ?~  log  out
   =/  [id=@ud ev=review-event]  i.log
