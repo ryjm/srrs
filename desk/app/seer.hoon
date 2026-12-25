@@ -1,5 +1,5 @@
 /-  mcp, seer-types=seer
-/+  *server, *seer, *seer-json, *seer-mcp, reader=seer-read, ev=seer-evidence, effects=seer-effects, memory=seer-learning, oa=seer-oauth, net=seer-net, default-agent, agentio
+/+  *server, *seer, *seer-json, *seer-mcp, reader=seer-read, ev=seer-evidence, effects=seer-effects, memory=seer-learning, oa=seer-oauth, net=seer-net, form=seer-form, default-agent, agentio
 /=  index  /app/seer/index
 /*  seer-tile  %png  /lib/web/seer-tile/png
 ::  htmx 2.0.2 dist/htmx.min.js, pinned from unpkg;
@@ -667,6 +667,7 @@
 ::  stak:  the current stack
 ::  answer-fence: the head-revision a conditional answer cites; set only
 ::    by its route, so every other command runs without it
+::  htmx-request: whether htmx sent the web request being answered
 ::
 =|  $:  cards=(list card)
         stak=stack
@@ -676,6 +677,7 @@
         acting-epoch=@da
         form-fields=(map @t @t)
         answer-fence=(unit @t)
+        htmx-request=$~(%.n ?)
     ==
 ::
 |_  bol=bowl:gall
@@ -1004,6 +1006,8 @@
   ::  +crip drops decoded NULs even inside a path or field. Check the
   ::  encoded bytes before dispatch so distinct inputs cannot alias.
   =/  raw-url  (trip url.request.inbound-request)
+  =.  htmx-request
+    =(`'true' (get-header:http 'hx-request' header-list.request.inbound-request))
   =/  =request-line
     (fall (rust raw-url ;~(plug apat:de-purl:html yque:de-purl:html)) *request-line)
   ?^  (find "%00" raw-url)
@@ -1028,10 +1032,9 @@
       =/  body  (fall body.request.inbound-request *octs)
       ::  A form is text. Its atom must represent every declared byte.
       ?.  =(p.body (met 3 q.body))  ~
-      =/  raw  (trip q.body)
-      ?^  (find "%00" raw)  ~
+      ?^  (find "%00" (trip q.body))  ~
       ::  +malt keeps the last pair. Match +get-arg on the original order.
-      (malt (flop (fall (rust raw yquy:de-purl:html) ~)))
+      (malt (flop (pairs:form q.body)))
     =/  result=(each (quip card _state) tang)
       (mule |.((web-post(form-fields fields) eyre-id request-line fields)))
     ?:  ?=(%| -.result)
@@ -1827,10 +1830,19 @@
   ^-  (unit action)
   =/  top  (rush (form-got fields 'head') dem)
   =/  artifact  (rush (form-got fields 'artifact') hex)
+  ::  the replay takes only answers to our own cards, so every row the
+  ::  loader sends names our ship: match its text before parsing a ship
+  ::
+  =/  our-text  (scot %p our.bol)
+  =/  parse-owner
+    |=  owner=@t
+    ^-  (unit @p)
+    ?:  =(our-text owner)  `our.bol
+    (rush owner ;~(pfix sig fed:ag))
   =/  rows
     %+  biff  (de:json:html (form-got fields 'predictions'))
     =,  dejs-soft:format
-    (ar (ot ~[owner+(su ;~(pfix sig fed:ag)) stack+so item+so ppm+ni]))
+    (ar (ot ~[owner+(ci parse-owner so) stack+so item+so ppm+ni]))
   ?~  top  ~
   ?~  artifact  ~
   ?~  rows  ~
@@ -1982,7 +1994,7 @@
     ==
   =/  desks=(list @tas)
     ?:(?=(?(%stack %stack-browse) -.page) clay-desks ~)
-  %-  manx-response:gen
+  %-  page-response
   =/  stale=(map @tas ?(%stale %gone))
     ?.  ?=(?(%stack %stack-browse) -.page)  ~
     clay-source-stale
@@ -2017,6 +2029,23 @@
         ?=(^ artifact-hash.rwkv.state)
     ==
   ==
+::
+::  +page-response: the response that carries a page. htmx takes the body
+::  and the title of a response and drops the rest of its head: the
+::  scripts and styles every page shares, most of the text of a page. so
+::  its responses keep only the title there. a cache must not hand one of
+::  those to a tab loading the page, so a page varies on htmx's header.
+::
+++  page-response
+  |=  doc=manx
+  ^-  simple-payload:http
+  =?  doc  &(htmx-request ?=(^ c.doc))
+    =*  head  i.c.doc
+    doc(i.c head(c (skim c.head |=(=manx =(%title n.g.manx)))))
+  =/  payload  (manx-response:gen doc)
+  =.  headers.response-header.payload
+    [['vary' 'HX-Request'] headers.response-header.payload]
+  payload
 ::
 ++  get-arg
   |=  [args=(list [k=@t v=@t]) key=@t]
@@ -6130,6 +6159,9 @@
   =/  log  (bap:revlog-on review-log.state)
   =|  open=(map card-key ?)
   =|  out=(list [id=@ud ev=review-event])
+  ::  no step here can crash: skip the trace hint each would push
+  ::
+  !.
   |-  ^+  out
   ?~  log  out
   =/  [id=@ud ev=review-event]  i.log

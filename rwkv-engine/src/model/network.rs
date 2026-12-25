@@ -5,6 +5,7 @@
 
 use std::io;
 
+use super::exp::exp_in_place;
 use super::features::CARD_FEATURES;
 use super::weights::WeightMap;
 
@@ -403,7 +404,6 @@ struct TimeMixerScratch {
     timestep_out: [f32; D_MODEL],
     temp: [f32; D_MODEL],
     lora_hidden: [f32; MAX_LORA_RANK],
-    next_row: [f32; HEAD_SIZE],
 }
 
 impl Default for TimeMixerScratch {
@@ -423,7 +423,6 @@ impl Default for TimeMixerScratch {
             timestep_out: [0.0; D_MODEL],
             temp: [0.0; D_MODEL],
             lora_hidden: [0.0; MAX_LORA_RANK],
-            next_row: [0.0; HEAD_SIZE],
         }
     }
 }
@@ -490,7 +489,7 @@ impl TimeMixer {
     }
 
     /// Answers write the normalized input and recurrence into the next
-    /// state. Queries use scratch only and discard each new matrix row.
+    /// state. Queries use scratch only and keep no new matrix.
     fn run_into(
         &self,
         input: &[f32],
@@ -515,7 +514,6 @@ impl TimeMixer {
             timestep_out,
             temp,
             lora_hidden,
-            next_row,
         } = scratch;
 
         let (x, next_matrix) = match next {
@@ -560,10 +558,7 @@ impl TimeMixer {
         self.lora_b_g.apply_into(gate_hidden, g);
 
         self.d_lora.apply_tanh_into(&mixed[3], lora_hidden, w);
-        for value in w.iter_mut() {
-            let decay = -0.5 - softplus(-*value);
-            *value = (-decay.exp()).exp();
-        }
+        decay_in_place(w, temp);
 
         normalize_heads_in_place(k);
         for head in 0..HEADS {
@@ -584,22 +579,14 @@ impl TimeMixer {
             k[channel] *= a[channel];
         }
 
-        let matrix = state.map(|state| state.matrix.as_slice());
-        if let Some(next_matrix) = next_matrix {
-            single_timestep_into(
-                r,
-                k,
-                v,
-                w,
-                a,
-                k_deformed,
-                matrix.unwrap_or(&[0.0; HEADS * HEAD_SIZE * HEAD_SIZE]),
-                timestep_out,
-                next_matrix,
-            );
-        } else {
-            single_timestep_query_into(r, k, v, w, a, k_deformed, matrix, timestep_out, next_row);
-        }
+        // An answer starts a stream that has no state from a zero matrix; a
+        // query of one has no matrix to read.
+        let matrix = match (state, &next_matrix) {
+            (Some(state), _) => Some(state.matrix.as_slice()),
+            (None, Some(_)) => Some(&NO_MATRIX[..]),
+            (None, None) => None,
+        };
+        single_timestep(r, k, v, w, a, k_deformed, matrix, timestep_out, next_matrix);
         self.out_group_norm.apply_into(timestep_out, temp);
 
         for head in 0..HEADS {
@@ -624,6 +611,7 @@ impl TimeMixer {
 #[derive(Clone)]
 struct TimeState {
     x_shift: Vec<f32>,
+    /// Each head's recurrence matrix, column after column.
     matrix: Vec<f32>,
 }
 
@@ -785,6 +773,8 @@ impl Linear {
 
         // Specialize once per projection. Even the rank-2 and rank-4 columns
         // have a fixed width, and every output still sums in input order.
+        // The sums run in a local array, which stays in registers; adding
+        // into `out` itself would send every product through memory.
         match self.output {
             2 => self.accumulate::<2>(input, out),
             4 => self.accumulate::<4>(input, out),
@@ -798,25 +788,18 @@ impl Linear {
         let (columns, tail) = self.weight_by_input.as_chunks::<N>();
         debug_assert!(tail.is_empty());
         debug_assert_eq!(columns.len(), input.len());
-        let out = &mut out[..N];
+        let out: &mut [f32; N] = (&mut out[..N]).try_into().expect("N outputs");
+        let mut sums = *out;
         for (&scale, column) in input.iter().zip(columns) {
             if scale == 0.0 {
                 continue;
             }
-            for (output, weight) in out.iter_mut().zip(column) {
-                *output += weight * scale;
+            for (sum, weight) in sums.iter_mut().zip(column) {
+                *sum += weight * scale;
             }
         }
+        *out = sums;
     }
-}
-
-#[inline(always)]
-fn dot_product(left: &[f32], right: &[f32]) -> f32 {
-    debug_assert_eq!(left.len(), right.len());
-    left.iter()
-        .zip(right)
-        .map(|(left, right)| left * right)
-        .sum()
 }
 
 pub(super) struct Norm {
@@ -860,77 +843,16 @@ impl Norm {
     }
 }
 
+const MATRIX_SIZE: usize = HEAD_SIZE * HEAD_SIZE;
+const NO_MATRIX: [f32; HEADS * MATRIX_SIZE] = [0.0; HEADS * MATRIX_SIZE];
+/// Where `Iterator::sum` starts an `f32` sum.
+const SUM_START: f32 = -0.0;
+
+/// One step of every head's recurrence: `out` from `state`, and the
+/// matrices that follow it into `next_state` when there is one. A head
+/// without `state` reads zeros and has no product with the key to take.
 #[allow(clippy::too_many_arguments)]
-fn single_timestep_into(
-    r: &[f32],
-    k: &[f32],
-    v: &[f32],
-    w: &[f32],
-    a: &[f32],
-    k_deformed: &[f32],
-    state: &[f32],
-    out: &mut [f32],
-    next_state: &mut [f32],
-) {
-    debug_assert_eq!(state.len(), HEADS * HEAD_SIZE * HEAD_SIZE);
-    debug_assert_eq!(next_state.len(), HEADS * HEAD_SIZE * HEAD_SIZE);
-    debug_assert_eq!(out.len(), D_MODEL);
-
-    for head in 0..HEADS {
-        let head_base = head * HEAD_SIZE;
-        let matrix_base = head * HEAD_SIZE * HEAD_SIZE;
-        let mut state_dot_k = [0.0_f32; HEAD_SIZE];
-        let key_deformed = &k_deformed[head_base..head_base + HEAD_SIZE];
-        let receptance = &r[head_base..head_base + HEAD_SIZE];
-
-        for (row, value) in state_dot_k.iter_mut().enumerate() {
-            let row_start = matrix_base + row * HEAD_SIZE;
-            let state_row = &state[row_start..row_start + HEAD_SIZE];
-            *value = dot_product(state_row, key_deformed);
-        }
-
-        update_recurrence_head(
-            &k[head_base..head_base + HEAD_SIZE],
-            &v[head_base..head_base + HEAD_SIZE],
-            &w[head_base..head_base + HEAD_SIZE],
-            &a[head_base..head_base + HEAD_SIZE],
-            key_deformed,
-            &state[matrix_base..matrix_base + HEAD_SIZE * HEAD_SIZE],
-            &state_dot_k,
-            &mut next_state[matrix_base..matrix_base + HEAD_SIZE * HEAD_SIZE],
-        );
-
-        for row in 0..HEAD_SIZE {
-            let row_start = matrix_base + row * HEAD_SIZE;
-            let state_row = &next_state[row_start..row_start + HEAD_SIZE];
-            out[head_base + row] = dot_product(state_row, receptance);
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn update_recurrence_head(
-    k: &[f32],
-    v: &[f32],
-    w: &[f32],
-    a: &[f32],
-    key_deformed: &[f32],
-    state: &[f32],
-    state_dot_k: &[f32; HEAD_SIZE],
-    next_state: &mut [f32],
-) {
-    for row in 0..HEAD_SIZE {
-        for column in 0..HEAD_SIZE {
-            let old = state[row * HEAD_SIZE + column];
-            next_state[row * HEAD_SIZE + column] = old * w[column]
-                - state_dot_k[row] * a[column] * key_deformed[column]
-                + v[row] * k[column];
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn single_timestep_query_into(
+fn single_timestep(
     r: &[f32],
     k: &[f32],
     v: &[f32],
@@ -939,39 +861,79 @@ fn single_timestep_query_into(
     k_deformed: &[f32],
     state: Option<&[f32]>,
     out: &mut [f32],
-    next_row: &mut [f32],
+    mut next_state: Option<&mut [f32]>,
 ) {
     debug_assert_eq!(out.len(), D_MODEL);
-    debug_assert_eq!(next_row.len(), HEAD_SIZE);
-    debug_assert!(
-        state.is_none() || state.is_some_and(|state| state.len() == HEADS * HEAD_SIZE * HEAD_SIZE)
-    );
+    debug_assert!(state.is_none_or(|state| state.len() == HEADS * MATRIX_SIZE));
+    let heads = |values| <[f32]>::as_chunks::<HEAD_SIZE>(values).0;
+    let (r, k, v) = (heads(r), heads(k), heads(v));
+    let (w, a, k_deformed) = (heads(w), heads(a), heads(k_deformed));
+    for (head, out) in out.as_chunks_mut::<HEAD_SIZE>().0.iter_mut().enumerate() {
+        let state = state.map(|state| &state.as_chunks::<MATRIX_SIZE>().0[head]);
+        let next_state = next_state
+            .as_deref_mut()
+            .map(|next| &mut next.as_chunks_mut::<MATRIX_SIZE>().0[head]);
+        recurrence_head(
+            &r[head],
+            &k[head],
+            &v[head],
+            &w[head],
+            &a[head],
+            &k_deformed[head],
+            state,
+            out,
+            next_state,
+        );
+    }
+}
 
-    for head in 0..HEADS {
-        let head_base = head * HEAD_SIZE;
-        let matrix_base = head * HEAD_SIZE * HEAD_SIZE;
-        let mut state_dot_k = [0.0_f32; HEAD_SIZE];
-        let key_deformed = &k_deformed[head_base..head_base + HEAD_SIZE];
-        let receptance = &r[head_base..head_base + HEAD_SIZE];
+/// One head. Its matrix is stored by column, so each loop below runs down
+/// a column for all rows at once, and every row still adds its products in
+/// column order, as a dot product along the row does.
+#[allow(clippy::too_many_arguments)]
+fn recurrence_head(
+    r: &[f32; HEAD_SIZE],
+    k: &[f32; HEAD_SIZE],
+    v: &[f32; HEAD_SIZE],
+    w: &[f32; HEAD_SIZE],
+    a: &[f32; HEAD_SIZE],
+    k_deformed: &[f32; HEAD_SIZE],
+    state: Option<&[f32; MATRIX_SIZE]>,
+    out: &mut [f32; HEAD_SIZE],
+    mut next_state: Option<&mut [f32; MATRIX_SIZE]>,
+) {
+    type Rows = [f32; HEAD_SIZE];
+    let columns = state.map(|state| state.as_chunks::<HEAD_SIZE>().0);
+    let v: Rows = *v;
 
-        if let Some(state) = state {
-            for (row, value) in state_dot_k.iter_mut().enumerate() {
-                let row_start = matrix_base + row * HEAD_SIZE;
-                *value = dot_product(&state[row_start..row_start + HEAD_SIZE], key_deformed);
+    // each row of the matrix times the key
+    let mut state_dot_k: Rows = [0.0; HEAD_SIZE];
+    if let Some(columns) = columns {
+        state_dot_k = [SUM_START; HEAD_SIZE];
+        for (old, key) in columns.iter().zip(k_deformed) {
+            for row in 0..HEAD_SIZE {
+                state_dot_k[row] += old[row] * key;
             }
-        }
-
-        for row in 0..HEAD_SIZE {
-            for (column, next) in next_row.iter_mut().enumerate().take(HEAD_SIZE) {
-                let channel = head_base + column;
-                let matrix_index = matrix_base + row * HEAD_SIZE + column;
-                let old = state.map_or(0.0, |state| state[matrix_index]);
-                *next = old * w[channel] - state_dot_k[row] * a[channel] * k_deformed[channel]
-                    + v[head_base + row] * k[channel];
-            }
-            out[head_base + row] = dot_product(next_row, receptance);
         }
     }
+
+    // each row of the next matrix times the receptance
+    let mut sums: Rows = [SUM_START; HEAD_SIZE];
+    for column in 0..HEAD_SIZE {
+        let old: Rows = columns.map_or([0.0; HEAD_SIZE], |columns| columns[column]);
+        let mut next: Rows = [0.0; HEAD_SIZE];
+        for row in 0..HEAD_SIZE {
+            next[row] = old[row] * w[column] - state_dot_k[row] * a[column] * k_deformed[column]
+                + v[row] * k[column];
+        }
+        for row in 0..HEAD_SIZE {
+            sums[row] += next[row] * r[column];
+        }
+        if let Some(next_state) = next_state.as_deref_mut() {
+            next_state.as_chunks_mut::<HEAD_SIZE>().0[column] = next;
+        }
+    }
+    *out = sums;
 }
 
 fn normalize_heads_in_place(values: &mut [f32]) {
@@ -997,42 +959,65 @@ fn softmax_into(input: &[f32], out: &mut [f32]) {
         .copied()
         .fold(f32::NEG_INFINITY, |a, b| a.max(b));
     for (output, value) in out.iter_mut().zip(input) {
-        *output = (*value - max).exp();
+        *output = *value - max;
     }
+    exp_in_place(out);
     let sum = out.iter().sum::<f32>();
     for value in out {
         *value /= sum;
     }
 }
 
+/// The logistic function of each value, by way of `e` to its negative
+/// magnitude, which cannot overflow. The exponentials are taken together.
 fn sigmoid_in_place(values: &mut [f32]) {
-    for value in values {
-        *value = sigmoid(*value);
+    let mut exps = [0.0; HEAD_DIM];
+    let exps = &mut exps[..values.len()];
+    for (exp, value) in exps.iter_mut().zip(values.iter()) {
+        *exp = if *value >= 0.0 { -*value } else { *value };
+    }
+    exp_in_place(exps);
+    for (value, exp) in values.iter_mut().zip(exps.iter()) {
+        *value = if *value >= 0.0 {
+            1.0 / (1.0 + exp)
+        } else {
+            exp / (1.0 + exp)
+        };
     }
 }
 
-fn sigmoid(value: f32) -> f32 {
-    if value >= 0.0 {
-        1.0 / (1.0 + (-value).exp())
-    } else {
-        let exp = value.exp();
-        exp / (1.0 + exp)
+/// Each channel's decay `d` to its weight, `exp(-exp(-0.5 - softplus(-d)))`,
+/// three exponentials taken a slice at a time. `exps` is scratch.
+fn decay_in_place(values: &mut [f32; D_MODEL], exps: &mut [f32; D_MODEL]) {
+    for (exp, value) in exps.iter_mut().zip(values.iter()) {
+        *exp = -*value;
     }
-}
-
-fn softplus(value: f32) -> f32 {
-    if value > 20.0 {
-        value
-    } else if value < -20.0 {
-        value.exp()
-    } else {
-        value.exp().ln_1p()
+    exp_in_place(exps);
+    for (value, exp) in values.iter_mut().zip(exps.iter()) {
+        let negated = -*value;
+        let softplus = if negated > 20.0 {
+            negated
+        } else if negated < -20.0 {
+            *exp
+        } else {
+            exp.ln_1p()
+        };
+        *value = -0.5 - softplus;
     }
+    exp_in_place(values);
+    for value in values.iter_mut() {
+        *value = -*value;
+    }
+    exp_in_place(values);
 }
 
 fn silu_in_place(values: &mut [f32]) {
-    for value in values {
-        *value *= sigmoid(*value);
+    let mut gates = [0.0; HEAD_DIM];
+    let gates = &mut gates[..values.len()];
+    gates.copy_from_slice(values);
+    sigmoid_in_place(gates);
+    for (value, gate) in values.iter_mut().zip(gates.iter()) {
+        *value *= gate;
     }
 }
 

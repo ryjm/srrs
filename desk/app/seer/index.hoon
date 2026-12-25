@@ -45,9 +45,9 @@
       ?:  (gte k (lent stem))  acc
       $(acc (~(put in acc) (scag k stem)), k +(k))
     aor
-  =/  matches  ?:(?=([* ~] hits) "1 match" "{<(lent hits)>} matches")
-  =/  files  ?:(=(total 1) "1 file" "{<total>} files")
-  =/  meta=tape  "showing {<(lent shown)>} of {matches} · {files} in {(trip dek)}"
+  =/  matches  ?:(?=([* ~] hits) "1 match" "{(scow %ud (lent hits))} matches")
+  =/  files  ?:(=(total 1) "1 file" "{(scow %ud total)} files")
+  =/  meta=tape  "showing {(scow %ud (lent shown))} of {matches} · {files} in {(trip dek)}"
   ;ul.clay-results
     ;li.clay-results-meta
       ; {meta}
@@ -286,7 +286,7 @@
     =/  months=(list tape)
       ~["Jan" "Feb" "Mar" "Apr" "May" "Jun" "Jul" "Aug" "Sep" "Oct" "Nov" "Dec"]
     =/  month  (snag (dec m.date) months)
-    "{<d.t.date>} {month} {(trip (decimal-text:seer y.date))}, {(two-digits h.t.date)}:{(two-digits m.t.date)} UTC"
+    "{(scow %ud d.t.date)} {month} {(trip (decimal-text:seer y.date))}, {(two-digits h.t.date)}:{(two-digits m.t.date)} UTC"
   ::
   ++  iso-time
     |=  when=@da
@@ -303,7 +303,7 @@
   ++  two-digits
     |=  value=@ud
     ^-  tape
-    ?:  (lth value 10)  "0{<value>}"
+    ?:  (lth value 10)  "0{(scow %ud value)}"
     (scow %ud value)
   ::
   ++  effect-panel
@@ -671,7 +671,7 @@
       ==
       ;+  ?~  background  ;span.hidden;
           ;details.reveal
-            ;summary: Background updates · {<(lent background)>}
+            ;summary: Background updates · {(scow %ud (lent background))}
             ;div.disclosure-body
               ;p.muted: Routine study activity, model checks, and assistant progress. Showing the latest 20.
               ;div.activity-list
@@ -738,7 +738,7 @@
               ==
               ;div
                 ;dt: State revision
-                ;dd: {<revision.receipt>}
+                ;dd: {(scow %ud revision.receipt)}
               ==
               ;div
                 ;dt: Approved plan
@@ -806,17 +806,17 @@
     ;details.reveal
       ;summary: Latest assistant task
       ;div.disclosure-body
-        ;p: Attempt {<attempt.work>} · {(trip execution.work)} · {(trip checkpoint.work)}
+        ;p: Attempt {(scow %ud attempt.work)} · {(trip execution.work)} · {(trip checkpoint.work)}
         ;p: Model: {(trip model-id.work)}
-        ;p: Calls: {<invocations.work>} of {<max-invocations.work>}
-        ;p: Input: {<input-bytes.work>} of {<max-input-bytes.work>} bytes
-        ;p: Output: {<consumed-output-bytes.work>} of {<max-output-bytes.work>} bytes
+        ;p: Calls: {(scow %ud invocations.work)} of {(scow %ud max-invocations.work)}
+        ;p: Input: {(scow %ud input-bytes.work)} of {(scow %ud max-input-bytes.work)} bytes
+        ;p: Output: {(scow %ud consumed-output-bytes.work)} of {(scow %ud max-output-bytes.work)} bytes
         ;p
           ;+  ;/("Deadline: ")
           ;+  ?~  deadline.work  ;span: Not started
               (local-time u.deadline.work)
         ==
-        ;p: Redirects followed: {<redirects.work>}
+        ;p: Redirects followed: {(scow %ud redirects.work)}
         ;p: Reported usage: {?~(usage.work "Unavailable" (scow %ud u.usage.work))}
         ;p: Reported cost: {?~(cost.work "Unavailable" (scow %ud u.cost.work))}
         ;p: Stop code: {?~(stop-reason.work "None" (trip u.stop-reason.work))}
@@ -841,7 +841,7 @@
     ;details.context-panel.task-sources
       =data-persist  "work-context|{(trip -.scope)}|{(trip id.scope)}"
       ;summary.context-summary
-        ;span.context-title: Sources for this draft · {<(lent rows)>}
+        ;span.context-title: Sources for this draft · {(scow %ud (lent rows))}
       ==
       ;div.context-body
         ;p.muted: Add the notes, files, or pages the assistant should use. Choose who may read each source before sending a request.
@@ -1084,7 +1084,7 @@
       ;details.reveal
         ;summary: Remove unused sources
         ;div.disclosure-body
-          ;p: {<(lent orphans)>} {?:(=((lent orphans) 1) "source belongs" "sources belong")} to cards, stacks, or drafts that have been removed.
+          ;p: {(scow %ud (lent orphans))} {?:(=((lent orphans) 1) "source belongs" "sources belong")} to cards, stacks, or drafts that have been removed.
           ;*  %+  turn  (scag 20 ^-((list [@tas context-source]) orphans))
               |=  [id=@tas source=context-source]
               ;p: {(trip label.source)}
@@ -1297,6 +1297,12 @@
                       ? item
                       : null;
                   }
+                  // A stack card is one ring stop: its summary speaks for
+                  // every control inside the card.
+                  function cardOf(el) {
+                    var card = el && el.closest(".item");
+                    return card && card.querySelector(".item-summary");
+                  }
                   function selectedItem() {
                     var t = activeTarget();
                     return t && t.matches("[data-key-item]")
@@ -1364,9 +1370,7 @@
                     if (!el) { return; }
                     clearTarget();
                     el.setAttribute("data-vim-active", "");
-                    var card = el.matches(".item-summary")
-                      ? el.closest(".item")
-                      : null;
+                    var card = el.closest(".item");
                     if (card) { card.setAttribute("data-vim-selected", ""); }
                     if (!el.hasAttribute("tabindex")
                       && !el.matches(
@@ -1401,7 +1405,7 @@
                   function moveTarget(step) {
                     var cards = qa(".item-list .item-summary").filter(visible);
                     if (cards.length) {
-                      var cardIndex = cards.indexOf(activeTarget());
+                      var cardIndex = cards.indexOf(cardOf(activeTarget()));
                       cardIndex = cardIndex < 0
                         ? (step > 0 ? 0 : cards.length - 1)
                         : (cardIndex + step + cards.length) % cards.length;
@@ -1967,13 +1971,13 @@
                     var t = e.target;
                     if (typing(t)) {
                       if (e.key === "Escape") {
-                        var form = t.closest("form");
+                        var back = cardOf(t) || t.closest("form");
                         var owner = keyItem(t);
                         t.blur();
                         if (owner) {
                           focusTarget(owner, true);
-                        } else if (form && form.matches(TARGETS)) {
-                          focusTarget(form);
+                        } else if (back && back.matches(TARGETS)) {
+                          focusTarget(back);
                         }
                       }
                       return;
@@ -2040,10 +2044,10 @@
                     }
                     if (key === "h" || key === "Escape") {
                       var ae = document.activeElement;
-                      var host = key === "Escape" && keyItem(ae);
+                      var host = key === "Escape" && (keyItem(ae) || cardOf(ae));
                       if (host && ae !== host) {
                         e.preventDefault();
-                        focusTarget(host, true);
+                        focusTarget(host, host.matches("[data-key-item]"));
                         return;
                       }
                       if (setFold("close")) { e.preventDefault(); return; }
@@ -4190,7 +4194,13 @@
                  .stack-menu { position: static; }
                  .stack-page { position: relative; }
                  .stack-options { inset: auto 0 auto 0; width: 100%; margin-top: .5rem; }
-                 .item-summary { padding-inline: .5rem; }
+                 /* The keyboard ring scrolls a card into view: keep it
+                    clear of the fixed title bar and tab bar. */
+                 .item-summary {
+                   padding-inline: .5rem;
+                   scroll-margin-block: calc(4.25rem + env(safe-area-inset-top))
+                     calc(5.05rem + env(safe-area-inset-bottom));
+                 }
                  .item-actions button { padding-inline: .45rem; }
                  .card-form { padding: .875rem; }
                }
@@ -4276,7 +4286,7 @@
                   ;span: Review
                   ;kbd.nav-key(aria-hidden "true"): g r
                 ==
-                ;span#review-count.nav-count: {<(lent reviews)>}
+                ;span#review-count.nav-count: {(scow %ud (lent reviews))}
               ==
               ;a
                 =class         ?:(inbox-active "nav-link active" "nav-link")
@@ -4286,7 +4296,7 @@
                   ;span: Inbox
                   ;kbd.nav-key(aria-hidden "true"): g i
                 ==
-                ;span#inbox-count.nav-count: {<inbox-count>}
+                ;span#inbox-count.nav-count: {(scow %ud inbox-count)}
               ==
               ;a
                 =class         ?:(library-active "nav-link active" "nav-link")
@@ -4296,7 +4306,7 @@
                   ;span: Library
                   ;kbd.nav-key(aria-hidden "true"): g l
                 ==
-                ;span.nav-count: {<stack-count>}
+                ;span.nav-count: {(scow %ud stack-count)}
               ==
               ;a
                 =class         ?:(shared-active "nav-link active" "nav-link")
@@ -4306,7 +4316,7 @@
                   ;span: Shared
                   ;kbd.nav-key(aria-hidden "true"): g s
                 ==
-                ;span.nav-count: {<subscription-count>}
+                ;span.nav-count: {(scow %ud subscription-count)}
               ==
             ==
             ;button.app-menu-button.secondary(type "button", popovertarget "app-menu"): More
@@ -4739,7 +4749,7 @@
           ;div.disclosure-body
             ;p: {(trip title.session)} · {(trip goal.session)}
             ;+  ?:  =(0 approved.session)  ;span.hidden;
-                ;p: {<approved.session>} added to library
+                ;p: {(scow %ud approved.session)} added to library
             ;p
               ;+  ;/("Created ")
               ;+  (local-time created-at.session)
@@ -4768,7 +4778,7 @@
       =/  packet  (~(get by packets.evidence) u.ref)
       ?~  packet  0
       (lent entries.u.packet)
-    ;span: {<count>} {?:(=(count 1) "source" "sources")}
+    ;span: {(scow %ud count)} {?:(=(count 1) "source" "sources")}
   ::
   ++  proposal-row
     |=  [capture-id=@tas proposal-id=@tas draft=proposal]
@@ -4856,7 +4866,7 @@
           ==
         ==
         ;div.row-end
-          ;span: {<approved.session>} approved · {<rejected.session>} rejected
+          ;span: {(scow %ud approved.session)} approved · {(scow %ud rejected.session)} rejected
           ;form.inline(hx-confirm "Remove this completed draft from history? Approved cards stay in your library.", data-key-actions "")
             =method   "post"
             =action   "/apps/seer/actions/delete-capture"
@@ -4879,7 +4889,7 @@
       ;*  rwkv-loader
       ;header.session-bar
         ;h1.session-title: Review
-        ;span.session-tally: · {<total>} left
+        ;span.session-tally: · {(scow %ud total)} left
       ==
       ;div.session-progress(data-progress "", aria-hidden "true")
         ;div.session-progress-fill(data-progress-fill "");
@@ -5106,7 +5116,7 @@
           ;+  ?:  waiting
                 ;span.meta: Waiting
               ?:  ?=(^ rows)
-                ;span.pill: {<(lent rows)>} asked
+                ;span.pill: {(scow %ud (lent rows))} asked
               ;kbd.key-hint: i
         ==
       ==
@@ -5582,7 +5592,7 @@
         ;div.library-actions
           ;button.secondary(type "button", popovertarget "create"): New stack
           ;+  ?~  reviews  ;span.hidden;
-              ;a.button(href "/apps/seer/review"): Review {<(lent reviews)>}
+              ;a.button(href "/apps/seer/review"): Review {(scow %ud (lent reviews))}
         ==
       ==
       ;+  (creation-popup "New stack" new-stack-form)
@@ -5639,7 +5649,7 @@
     ;div.stack-facts
       ;span: {(card-count count)}
       ;+  ?:  =(due 0)  ;span.hidden;
-          ;span.due: {<due>} due
+          ;span.due: {(scow %ud due)} due
       ;+  ?:  =(owner our)  ;span.hidden;
           ;span: from {(scow %p owner)}
     ==
@@ -5664,7 +5674,7 @@
     |=  n=@ud
     ^-  tape
     ?:  =(n 1)  "1 card"
-    "{<n>} cards"
+    "{(scow %ud n)} cards"
   ::
   ++  stack-page
     |=  [owner=@p name=@tas]
@@ -5788,7 +5798,7 @@
           ;span.context-title: Sharing
           ;span.context-purpose: Files any ship can read.
         ==
-        ;span.context-count: {<count>} shared
+        ;span.context-count: {(scow %ud count)} shared
       ==
       ;div.context-body
         ;+  ?~  rows
@@ -6048,7 +6058,7 @@
         ;span.context-summary-copy
           ;span.context-title: {panel-title}
         ==
-        ;span.context-count: {<count>} {source-word}
+        ;span.context-count: {(scow %ud count)} {source-word}
       ==
       ;div.context-body
         ;+
@@ -6179,8 +6189,8 @@
     =/  summary-copy=tape
       ?:  =(total 1)  "1 file · attach if needed"
       ?:  =(total (lent shown))
-        "{<total>} files · attach the ones you need"
-      "{<(lent shown)>} of {<total>} files · attach the ones you need"
+        "{(scow %ud total)} files · attach the ones you need"
+      "{(scow %ud (lent shown))} of {(scow %ud total)} files · attach the ones you need"
     ;details.context-members
       ;summary.context-members-summary
         ;+  ;/  summary-copy
@@ -6647,7 +6657,7 @@
       ?:  =(context-count 0)  ""
       ?:  =(context-count 1)
         " · 1 source"
-      " · {<context-count>} sources"
+      " · {(scow %ud context-count)} sources"
     =/  head-meta=tape
       ;:  weld
         "{(trip label.profile.job)}"
