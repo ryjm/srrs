@@ -1572,8 +1572,9 @@
   [i.codes +.res]
 ::
 ::  the predictions POST decodes any card key, including ids the
-::  importer makes, and rejects a malformed batch whole (400) or a stale
-::  head (409) without touching the stored predictions
+::  importer makes and another ship's cards, whose scores leave ours
+::  alone, and rejects a malformed batch whole (400) or a stale head
+::  (409) without touching the stored predictions
 ::
 ++  test-rwkv-predictions-post
   ^-  tang
@@ -1587,6 +1588,7 @@
     %-  crip
     ;:  weld
       "[\{\"owner\":\"~zod\",\"stack\":\"s1\",\"item\":\"0v5-q3les-klmn1-ljt4k\",\"ppm\":100000},"
+      "\{\"owner\":\"~sampel-palnet\",\"stack\":\"s1\",\"item\":\"c1\",\"ppm\":1},"
       "\{\"owner\":\"~zod\",\"stack\":\"s1\",\"item\":\"c2\",\"ppm\":200000}]"
     ==
   =/  bad=@t

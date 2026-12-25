@@ -1826,10 +1826,19 @@
   ^-  (unit action)
   =/  top  (rush (form-got fields 'head') dem)
   =/  artifact  (rush (form-got fields 'artifact') hex)
+  ::  the replay takes only answers to our own cards, so every row the
+  ::  loader sends names our ship: match its text before parsing a ship
+  ::
+  =/  our-text  (scot %p our.bol)
+  =/  parse-owner
+    |=  owner=@t
+    ^-  (unit @p)
+    ?:  =(our-text owner)  `our.bol
+    (rush owner ;~(pfix sig fed:ag))
   =/  rows
     %+  biff  (de:json:html (form-got fields 'predictions'))
     =,  dejs-soft:format
-    (ar (ot ~[owner+(su ;~(pfix sig fed:ag)) stack+so item+so ppm+ni]))
+    (ar (ot ~[owner+(ci parse-owner so) stack+so item+so ppm+ni]))
   ?~  top  ~
   ?~  artifact  ~
   ?~  rows  ~
