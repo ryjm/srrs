@@ -89,6 +89,14 @@ test("real artifact: weights.bin and engine.wasm are the pinned files, and the m
     engine: { url: "engine.wasm", sha256: engine },
     weights: { url: "weights.bin", sha256: weights },
   });
+  for (const name of ["LICENSE", "NOTICE", "WEIGHTS-NOTICE.md"]) {
+    assert.deepEqual(read(name), new Uint8Array(readFileSync(new URL(`../rwkv-engine/${name}`, import.meta.url))),
+      `${name} must accompany this build unchanged`);
+  }
+  const source = spawnSync("tar", ["-xOf", join(dir, "rwkv-engine-source.tar"), "rwkv-engine/engine.wasm.sha256"],
+    { encoding: "utf8" });
+  assert.equal(source.status, 0, source.stderr);
+  assert.equal(source.stdout.trim(), engine, "the distributed source must pin the published engine");
 });
 
 test("parity refuses a work directory that aliases its golden fixtures", { skip }, (t) => {
@@ -361,16 +369,21 @@ test("real artifact: an engine kept across reviews predicts what a fresh one doe
   const load = () => wasmEngine(read("engine.wasm"), read("weights.bin"));
   const kept = await load();
   const first = key(events[0]);
-  const inputs = [
-    ...[events.length - 3, events.length - 2, events.length]
-      .map((n) => ({ now_ms, events: events.slice(0, n) })),
-    { now_ms: now_ms + 15 * MINUTE, events },
-    { now_ms, events: events.filter((event) => key(event) !== first) },
-  ];
-  for (const input of inputs) {
-    assert.deepEqual(kept.predict(input), (await load()).predict(input),
-      `${input.events.length} answers at ${input.now_ms}`);
+  const compare = async (input) => {
+    const rows = kept.predict(input);
+    assert.deepEqual(rows, (await load()).predict(input), `${input.events.length} answers at ${input.now_ms}`);
+    return rows;
+  };
+  for (const n of [events.length - 3, events.length - 2]) {
+    await compare({ now_ms, events: events.slice(0, n) });
   }
+  const early = { now_ms: events.at(-1).answered_at - 1, events };
+  assert.throws(() => kept.predict(early), /predict failed/, "reject a query before the new answer");
+  const resumed = await compare({ now_ms, events });
+  assert.ok(maxDiff(resumed, fork) <= 1e-4, "scores after rejection must match the fork");
+  await compare({ now_ms: now_ms + 15 * MINUTE, events });
+  const remaining = await compare({ now_ms, events: events.filter((event) => key(event) !== first) });
+  assert.deepEqual(new Set(remaining.map(key)), new Set([...cards].filter((card) => card !== first)));
 });
 
 test("real artifact: the worker engine posts what the page-thread engine would", { skip }, async () => {

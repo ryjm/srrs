@@ -1,0 +1,197 @@
+{
+  "purpose": "Seer lets Urbit users build and share card libraries, study due cards privately, and review evidence-backed changes before applying them.",
+  "sources": ["README.md", "RWKV.md", "SYSTEM_DESIGN.md: Observable acceptance scenarios", "Gall and engine interfaces, 2026-12-23", "Owner confirmation pending"],
+  "flows": [
+    {
+      "id": "install",
+      "name": "Install Seer and open the library",
+      "priority": "critical",
+      "door": "Commit and install the desk, then open /apps/seer as its owner.",
+      "real_inputs": "The desk with the compatible base-dev imports on a fresh ship.",
+      "effects": "The agent starts, binds its routes and serves the first usable page.",
+      "tests": [
+        {"id": "tools/desk-imports.test.mjs::every desk import and every installed base-dev mark import resolves to an installed file", "not_real": ["Checks source dependencies, not Clay installation or page delivery."]}
+      ],
+      "gap": "Requires a ship; compiling the agent does not exercise installation."
+    },
+    {
+      "id": "reload",
+      "name": "Resume a saved library after an agent upgrade",
+      "priority": "critical",
+      "door": "Gall passes a saved vase to Seer's on-load; clients read the restored library.",
+      "real_inputs": "A recognized save with a studied card, its review history and command receipts.",
+      "effects": "A fresh agent returns the same card, progress and receipts and can save them again.",
+      "tests": [
+        {
+          "id": "desk/tests/seer.hoon::test-reload-resumes-study",
+          "read_on": "2026-12-23",
+          "proof": {"breaks": ["forget-history", "forget-receipts"], "caught": ["forget-history", "forget-receipts"], "report": ""}
+        },
+        {"id": "desk/tests/seer.hoon::test-on-load-upgrades-v1-state", "not_real": ["Constructs a legacy shape and checks migration, not a persisted command replay."]}
+      ],
+      "gap": ""
+    },
+    {
+      "id": "review",
+      "name": "Grade a due card exactly once, even after a lost response",
+      "priority": "critical",
+      "door": "The Seer agent receives a conditional grade from the review form and serves the client's next read.",
+      "real_inputs": "An owned stack, a queued card, the advertised head revision and a resubmitted grade.",
+      "effects": "The receipt, queue and live review history show one grade. An obsolete submission cannot grade another card.",
+      "tests": [
+        {
+          "id": "desk/tests/seer.hoon::test-conditional-answer-replay-keeps-its-receipt",
+          "stand_ins": ["The page renderer's Toil discovery is simulated by with-toil."],
+          "proof": {"breaks": ["wrong-grade", "lost-conflict"], "caught": ["wrong-grade", "lost-conflict"], "report": ""}
+        }
+      ],
+      "gap": "Exercise the served form on an installed desk, including a retry after the queue moves."
+    },
+    {
+      "id": "cloze",
+      "name": "Study a masked card without revealing its answer early",
+      "priority": "important",
+      "door": "Open Review in a browser, reveal the current head and return to Review.",
+      "real_inputs": "A card with multiple deletions, a hint and identifying text in other fields.",
+      "effects": "Only the correct reveal shows the answers. Navigation does not restore a revealed page.",
+      "tests": [
+        {"id": "desk/tests/seer-cloze.hoon::test-review-html", "not_real": ["No browser navigation."]},
+        {"id": "tools/review-reveal.test.mjs::revealing a cloze card keeps the address and history, and Back masks it again", "stand_ins": ["Local HTTP server with hand-written review pages."]}
+      ],
+      "gap": "Run Chromium against Seer's own served cloze pages."
+    },
+    {
+      "id": "publish",
+      "name": "Share card content without publishing study history",
+      "priority": "critical",
+      "door": "A subscriber watches /stack/<name> through the Gall agent's on-watch interface.",
+      "real_inputs": "A publisher's stack containing a reviewed card and a queued card, requested by the owner and a remote reader.",
+      "effects": "The public fact contains the content with new-card defaults and no queue. The owner still receives their actual progress.",
+      "tests": [
+        {
+          "id": "desk/tests/seer.hoon::test-stack-feed-snapshot",
+          "read_on": "2026-12-23",
+          "proof": {"breaks": ["leak-progress", "leak-queue"], "caught": ["leak-progress", "leak-queue"], "report": ""}
+        }
+      ],
+      "gap": ""
+    },
+    {
+      "id": "copy",
+      "name": "Merge a followed stack into a local library",
+      "priority": "important",
+      "door": "Follow another ship's stack and choose Copy stack.",
+      "real_inputs": "An updated remote card, a new card and a local-only card with study history.",
+      "effects": "The copy gains the publisher's edits and new content without overwriting local grades or dropping local cards.",
+      "tests": [
+        {"id": "desk/tests/seer.hoon::test-copy-stack-merges-local-progress", "stand_ins": ["Injects an import fact and timer wake, and simulates Toil discovery."]}
+      ],
+      "gap": "Follow a live peer through an edit and a copy."
+    },
+    {
+      "id": "approve",
+      "name": "Approve an exact library plan without partial changes",
+      "priority": "critical",
+      "door": "A planner stages a change and the owner approves the preview in Inbox.",
+      "real_inputs": "A multi-operation plan, its digest and an intervening edit before approval.",
+      "effects": "Only an approved current plan changes the library. A conflict leaves no partial effects and has a reconcilable receipt.",
+      "tests": [
+        {
+          "id": "desk/tests/seer.hoon::test-inbox-plan-approval",
+          "stand_ins": ["The real Inbox and form handler run with simulated Toil discovery."],
+          "proof": {"breaks": ["ignore-digest", "drop-commit"], "caught": ["ignore-digest", "drop-commit"], "report": ""}
+        },
+        {"id": "desk/tests/seer.hoon::test-atomic-change-validation", "not_real": ["Direct operator commands do not submit the Inbox preview."]},
+        {"id": "desk/tests/seer.hoon::test-provider-card-plan-approval", "stand_ins": ["Injected provider response."]}
+      ],
+      "gap": "Approve a planner's exact preview from a live Inbox, including a stale approval."
+    },
+    {
+      "id": "capture",
+      "name": "Turn selected evidence into a reviewed card",
+      "priority": "important",
+      "door": "A schema-3 MCP client prepares a capture and stages a cited card for Inbox review.",
+      "real_inputs": "An existing stack, an immutable source range and the frozen packet reference.",
+      "effects": "The approved card and provenance are readable; a rejected suggestion does not enter the library.",
+      "tests": [
+        {"id": "desk/tests/seer.hoon::test-inbox-confirms-only-applied-decisions", "stand_ins": ["Fixture provider catalogue and Toil lookup."], "not_real": ["Checks the page notice rather than reading the card back through MCP."]}
+      ],
+      "gap": "Stage through MCP and read the reviewed card and provenance back."
+    },
+    {
+      "id": "resume",
+      "name": "Resume bounded MCP work and reconcile an ambiguous result",
+      "priority": "important",
+      "door": "Connect to the imported tool catalogue, orient and read pages and an operation result.",
+      "real_inputs": "A populated library, limits, a returned watermark and an unknown operation ID.",
+      "effects": "The tool reports unchanged data without repeating bodies and does not authorize retry on an unknown result.",
+      "tests": [
+        {"id": "tools/check-ship-alignment.test.mjs::release canary accepts live schema-3 orientation, bounded resume, and an identity-preserving unknown receipt without mutations", "stand_ins": ["Local JSON-RPC responder."]}
+      ],
+      "gap": "The post-install alignment canary needs an actual MCP endpoint."
+    },
+    {
+      "id": "assistant",
+      "name": "Ask a signed-in provider about a card with selected evidence",
+      "priority": "important",
+      "door": "Sign in through Settings and submit a question from the card's Assistant panel.",
+      "real_inputs": "A provider account, a question and source text with explicit provider permission.",
+      "effects": "Only authorized context leaves the ship. The answer or failure remains readable on the card without exposing credentials.",
+      "tests": [
+        {"id": "desk/tests/seer.hoon::test-codex-answer-is-stored-with-usage", "stand_ins": ["Synthetic Iris response."]},
+        {"id": "desk/tests/seer.hoon::test-source-egress-requires-owner-grant", "not_real": ["Inspects authorization without an actual provider."]}
+      ],
+      "gap": "No isolated signed-in provider and ship to inspect delivery and the saved answer."
+    },
+    {
+      "id": "artifact",
+      "name": "Build a pinned RWKV artifact for local evaluation",
+      "priority": "important",
+      "door": "Run tools/build-rwkv-artifact and open the resulting manifest and distribution files.",
+      "real_inputs": "The pinned compiler, engine sources, dependencies and upstream SM98 weights.",
+      "effects": "The manifest identifies the exact engine and weights, with notices, licenses and corresponding source alongside them.",
+      "tests": [
+        {
+          "id": "tools/rwkv-artifact.test.mjs::real artifact: weights.bin and engine.wasm are the pinned files, and the manifest names them",
+          "read_on": "2026-12-23",
+          "proof": {"breaks": ["manifest-location", "missing-notice"], "caught": ["manifest-location", "missing-notice"], "report": ""}
+        }
+      ],
+      "gap": ""
+    },
+    {
+      "id": "predict",
+      "name": "Score an evolving review history in the released WebAssembly engine",
+      "priority": "important",
+      "door": "A host loads weights and calls predict through the published engine.wasm ABI.",
+      "real_inputs": "Pinned weights and a multi-card live revlog with appended answers, invalid input and a removed card.",
+      "effects": "The host reads the correct recall scores for exactly the live cards, including after replay changes and rejected input.",
+      "tests": [
+        {
+          "id": "tools/rwkv-artifact.test.mjs::real artifact: an engine kept across reviews predicts what a fresh one does",
+          "read_on": "2026-12-23",
+          "proof": {"breaks": ["lost-score", "silent-rejection"], "caught": ["lost-score", "silent-rejection"], "report": ""}
+        },
+        {
+          "id": "rwkv-engine::replay::a_rejected_input_leaves_the_last_replay",
+          "not_real": ["Native replay rather than the released WASM interface."],
+          "proof": {"breaks": ["lost-answers", "lost-state"], "caught": ["lost-answers", "lost-state"], "report": ""}
+        }
+      ],
+      "gap": ""
+    },
+    {
+      "id": "schedule",
+      "name": "Study with fresh browser predictions and fall back when stale",
+      "priority": "important",
+      "door": "Enable the pinned artifact and open Review in a browser.",
+      "real_inputs": "The ship's revlog, a verified manifest, worker scores and a subsequent answer or expiry.",
+      "effects": "An accepted batch reorders the review queue; stale results cannot suppress due SM-2 cards.",
+      "tests": [
+        {"id": "tools/rwkv-artifact.test.mjs::real artifact: verified, predicted, and poked as RWKV.md says", "stand_ins": ["stubShip handles reads and acknowledges the POST."]},
+        {"id": "desk/tests/seer.hoon::test-rwkv-stale-predictions-fall-back", "not_real": ["Supplies scores directly rather than running the browser worker."]}
+      ],
+      "gap": "Run the page worker with a live ship and observe both the stored batch and the fallback queue."
+    }
+  ]
+}

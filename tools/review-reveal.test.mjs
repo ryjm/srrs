@@ -12,7 +12,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -231,8 +231,9 @@ function chromium() {
 // or never answers holds every http request, the first navigation included,
 // so the profile keeps its key itself.
 async function tab(t, exe) {
-  // Chromium also creates a socket under TMPDIR. Keep its path short.
-  const profile = await mkdtemp(join(tmpdir(), "sr-"));
+  // Chromium puts a Unix socket under TMPDIR. A long absolute name can
+  // exceed the socket limit, so resolve "." inside the private profile.
+  const profile = await mkdtemp(resolve(tmpdir(), "sr-"));
   let proc, exited, socket;
   let closed = false;
   t.after(async () => {
@@ -241,11 +242,11 @@ async function tab(t, exe) {
     await exited;
     await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
-  proc = spawn(exe, [
+  proc = spawn(exe.includes("/") ? resolve(exe) : exe, [
     "--headless=new", "--no-sandbox", "--remote-debugging-port=0", `--user-data-dir=${profile}`,
     "--no-first-run", "--no-default-browser-check", "--disable-gpu",
     "--password-store=basic", "--use-mock-keychain", "about:blank",
-  ], { env: { ...process.env, TMPDIR: profile }, stdio: ["ignore", "ignore", "pipe"] });
+  ], { cwd: profile, env: { ...process.env, TMPDIR: "." }, stdio: ["ignore", "ignore", "pipe"] });
   let port = null;
   let stderr = "";
   proc.stderr.setEncoding("utf8").on("data", chunk => {
@@ -390,7 +391,7 @@ test("Chromium startup failures report stderr or the spawn error", async (t) => 
   t.after(() => rm(dir, { recursive: true, force: true }));
   const exe = join(dir, "browser");
   await writeFile(exe, `#!/bin/sh
-printf %s "$TMPDIR" > "$0.tmp"
+printf %s "$(cd "$TMPDIR" && pwd)" > "$0.tmp"
 echo "Socket path too long" >&2
 exit 1
 `, { mode: 0o755 });

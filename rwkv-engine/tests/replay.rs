@@ -145,7 +145,13 @@ fn a_rejected_input_leaves_the_last_replay() {
     restart["answered_at"] = json!(at);
     let rejected = [&events[..n], std::slice::from_ref(&restart)].concat();
     assert!(kept.predict(&input(&rejected)).is_err());
-    assert_eq!(needs(&mut kept, &input(&events)), 1);
+    let resumed = input(&events);
+    assert_eq!(needs(&mut kept, &resumed), 1);
+    assert_eq!(
+        scores(&mut kept, &resumed),
+        scores(&mut fresh(), &resumed),
+        "a rejected restart must not change recall after the next valid answer"
+    );
 }
 
 #[test]

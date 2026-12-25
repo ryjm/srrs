@@ -1,0 +1,34 @@
+{
+  "optional_tier": {
+    "command": "tools/check-rwkv-build && rwkv-engine/parity/run.sh",
+    "runs_when": "Before releasing an engine, tools/verify-rwkv --release runs these checks after the required build and tests.",
+    "review_by": "2027-03-23"
+  },
+  "entries": [
+    {
+      "match": "desk/tests/*.hoon::*",
+      "action": "keep",
+      "reason": "The desk runner selects every test arm. Preserve migration, receipt, authorization and scheduling checks, including paths that need a ship for end-to-end coverage."
+    },
+    {
+      "match": "rwkv-engine::*",
+      "action": "keep",
+      "reason": "Keep the independent translation and fork comparisons. Replay must preserve both incremental work and actual scores after an invalid input."
+    },
+    {
+      "match": "tools/*.test.mjs::*",
+      "action": "keep",
+      "reason": "The required gate runs every Node test. A real WASM guard does not replace the browser, transport, and failure-path checks."
+    },
+    {
+      "match": "tools/build-rwkv-artifact.test.mjs::the build refuses weights other than the pinned file before it builds anything",
+      "action": "keep",
+      "reason": "The partial-download break left an unverified weights file behind. The normal successful build cannot exercise this refusal."
+    },
+    {
+      "match": "tools/build-rwkv-artifact.test.mjs::a rebuild sweeps abandoned manifests only in its output directory",
+      "action": "keep",
+      "reason": "The recursive-cleanup break deleted a nested manifest. Checking the published files alone does not detect this loss."
+    }
+  ]
+}
